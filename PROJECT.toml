@@ -1,0 +1,7 @@
+# PROJECT.toml — project manifest
+
+name = "cbtdag"
+description = "Contract-Based Task DAG: parallel-ready task graphs where contract freezing replaces dependency completion as the build gate."
+long_description = "Successor to tdag. Freeze interface contracts before implementations exist, then build chunks in parallel against frozen stubs. Three phases: plan (contract-annotated DAG), build (parallel chunks), verify (per-chunk then integration). Supports three operating modes from spec-only to fully enforced with stub generation and fixture testing. Includes cbtdag-cli.py for surgical DAG access."
+status = "in-progress"
+tags = ["taskdags", "DbC"]

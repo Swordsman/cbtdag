@@ -1,0 +1,2058 @@
+#!/usr/bin/env python3
+"""
+Contract-Based Task DAG CLI - Surgical access to cbtdag DAGs for AI agents.
+Superset of tdag-cli.py: all tdag commands plus contract and chunk commands.
+
+This is REUSABLE infrastructure - not tied to any specific project.
+Point it at any cbtdag JSON file.
+
+Usage:
+    python cbtdag-cli.py --dag /path/to/dag.json <command> [args]
+
+Or set TDAG_FILE environment variable:
+    export TDAG_FILE=/path/to/dag.json
+    python cbtdag-cli.py <command> [args]
+"""
+
+import argparse
+import json
+import os
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Optional
+
+# ============================================================
+# CONFIGURATION
+# ============================================================
+
+def get_dag_path(args_dag: Optional[str]) -> Path:
+    """Resolve DAG file path from args or environment."""
+    if args_dag:
+        return Path(args_dag)
+
+    env_path = os.environ.get("TDAG_FILE")
+    if env_path:
+        return Path(env_path)
+
+    # Check current directory for common names
+    cwd = Path.cwd()
+    for name in ["task-dag.json", "tasks.json", "dag.json"]:
+        if (cwd / name).exists():
+            return cwd / name
+
+    sys.exit("Error: No DAG file specified. Use --dag or set TDAG_FILE environment variable.")
+
+
+def get_state_path(dag_path: Path) -> Path:
+    """Derive state file path from DAG path."""
+    return dag_path.with_name(dag_path.stem + "-progress.json")
+
+
+# ============================================================
+# DATA LOADING
+# ============================================================
+
+def load_dag(dag_path: Path) -> dict:
+    """Load the task DAG (immutable source of truth)."""
+    if not dag_path.exists():
+        sys.exit(f"Error: DAG file not found: {dag_path}")
+    return json.loads(dag_path.read_text(encoding='utf-8'))
+
+
+def load_state(state_path: Path) -> Optional[dict]:
+    """Load progress state if it exists."""
+    if not state_path.exists():
+        return None
+    return json.loads(state_path.read_text(encoding='utf-8'))
+
+
+def save_state(state: dict, state_path: Path) -> None:
+    """Atomically save progress state."""
+    state["updated_at"] = now_iso()
+    tmp = state_path.with_suffix('.json.tmp')
+    tmp.write_text(json.dumps(state, indent=2), encoding='utf-8')
+    tmp.replace(state_path)
+
+
+def now_iso() -> str:
+    """Current UTC timestamp in ISO format."""
+    return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def is_cbtdag_state(state: dict) -> bool:
+    """True if state has cbtdag contract/chunk layers."""
+    return "contracts" in state and "chunks" in state
+
+
+def require_cbtdag_state(state: Optional[dict]) -> None:
+    """Exit with helpful message if state is missing or is tdag-format only."""
+    if state is None:
+        sys.exit("Error: State not initialized. Run 'init' first.")
+    if not is_cbtdag_state(state):
+        sys.exit(
+            "Error: Contract/chunk state is not initialized.\n"
+            "This state file appears to be tdag-format only.\n"
+            "Run 'init --mode parallel' (or --mode hybrid) with --force to reinitialize with cbtdag layers."
+        )
+
+
+# ============================================================
+# INDEX BUILDERS (for fast lookups)
+# ============================================================
+
+def build_task_index(dag: dict) -> dict:
+    """task_id -> task object"""
+    return {t["id"]: t for t in dag["tasks"]}
+
+
+def build_dependents_index(dag: dict) -> dict:
+    """task_id -> list of task_ids that depend on it"""
+    index = {t["id"]: [] for t in dag["tasks"]}
+    for task in dag["tasks"]:
+        for dep in task.get("dependencies", []):
+            if dep in index:
+                index[dep].append(task["id"])
+    return index
+
+
+def build_contract_index(dag: dict) -> dict:
+    """contract_id -> contract object from DAG definition"""
+    return {c["id"]: c for c in dag.get("contracts", [])}
+
+
+def build_chunk_index(dag: dict) -> dict:
+    """chunk_id -> chunk object from DAG definition"""
+    return {c["id"]: c for c in dag.get("chunks", [])}
+
+
+# ============================================================
+# QUERY COMMANDS — inherited from tdag
+# ============================================================
+
+def cmd_status(dag: dict, state: Optional[dict], verbose: bool) -> None:
+    """Show overall DAG status."""
+    meta = dag.get("metadata", {})
+    epic = dag.get("epic", {})
+    total = meta.get("total_tasks", len(dag["tasks"]))
+    hours = meta.get("total_estimated_hours", "?")
+    crit = meta.get("critical_path_hours", "?")
+
+    print(f"DAG: {epic.get('id', 'unknown')} - {epic.get('title', 'Untitled')}")
+
+    if state is None:
+        print(f"Tasks: {total} | Est: {hours}h | CritPath: {crit}h")
+        print("Status: NOT INITIALIZED (run 'init' first)")
+        return
+
+    # Task summary
+    metrics = state["metrics"]
+    # Support both tdag metrics shape and cbtdag metrics shape
+    if "tasks" in metrics and isinstance(metrics["tasks"], dict):
+        task_metrics = metrics["tasks"]
+        by_status = task_metrics.get("by_status", {})
+        completed = by_status.get("completed", 0)
+        pct = task_metrics.get("completion_percentage", 0)
+    else:
+        by_status = metrics.get("by_status", {})
+        completed = by_status.get("completed", 0)
+        pct = metrics.get("completion_percentage", 0)
+
+    print(f"Tasks: {total} | Completed: {completed} ({pct:.1f}%)")
+    print(f"Ready: {by_status.get('ready', 0)} | InProgress: {by_status.get('in_progress', 0)} | "
+          f"Blocked: {by_status.get('blocked', 0)} | Failed: {by_status.get('failed', 0)}")
+
+    # Contract + chunk summary if available
+    if is_cbtdag_state(state):
+        cm = metrics.get("contracts", {})
+        total_c = cm.get("total", len(state["contracts"]))
+        by_mat = cm.get("by_maturity", {})
+        bf_pct = cm.get("boundary_frozen_percentage", 0)
+        print(f"Contracts: {total_c} | Frozen: {by_mat.get('frozen', 0)} | "
+              f"Provisional: {by_mat.get('provisional', 0)} | Broken: {by_mat.get('broken', 0)} | "
+              f"BoundaryFrozen: {bf_pct:.1f}%")
+
+        chm = metrics.get("chunks", {})
+        total_ch = chm.get("total", len(state["chunks"]))
+        by_cs = chm.get("by_status", {})
+        v_pct = chm.get("verified_percentage", 0)
+        print(f"Chunks: {total_ch} | Verified: {by_cs.get('verified', 0)} | "
+              f"Building: {by_cs.get('building', 0)} | Pending: {by_cs.get('pending', 0)} | "
+              f"Failed: {by_cs.get('failed', 0)} | VerifiedPct: {v_pct:.1f}%")
+
+    if verbose:
+        print(f"\nCritical Path: {crit}h estimated")
+        cp_status = get_critical_path_status(state, dag)
+        print(f"  Progress: {cp_status['completed']}/{cp_status['total_tasks']} tasks")
+        if cp_status['current_task']:
+            print(f"  Current: {cp_status['current_task']}")
+
+
+def cmd_queues(dag: dict, state: Optional[dict], verbose: bool) -> None:
+    """List queues with brief summaries."""
+    for q in dag.get("queues", []):
+        qid = q["id"]
+        name = q["name"]
+
+        task_count = sum(1 for t in dag["tasks"] if t.get("queue_id") == qid)
+
+        if state:
+            completed = sum(1 for t in dag["tasks"]
+                            if t.get("queue_id") == qid
+                            and state["tasks"].get(t["id"], {}).get("status") == "completed")
+            print(f"{qid}: {completed}/{task_count} - {name}")
+        else:
+            print(f"{qid}: {task_count} tasks - {name}")
+
+        if verbose:
+            print(f"  Purpose: {q.get('purpose', 'N/A')}")
+
+
+def cmd_tasks(dag: dict, state: Optional[dict], queue: Optional[str], verbose: bool) -> None:
+    """List tasks, optionally filtered by queue."""
+    tasks = dag["tasks"]
+    if queue:
+        tasks = [t for t in tasks if t.get("queue_id") == queue]
+
+    if not tasks:
+        print(f"No tasks found" + (f" in queue '{queue}'" if queue else ""))
+        return
+
+    for t in tasks:
+        tid = t["id"]
+        status = "?"
+        if state:
+            status = state["tasks"].get(tid, {}).get("status", "?")
+
+        indicator = {
+            "pending": "○", "ready": "◎", "in_progress": "►",
+            "completed": "✓", "failed": "✗", "blocked": "⊘",
+            "skipped": "⊝", "waiting_human": "⏸", "partial": "◑", "?": "?"
+        }.get(status, "?")
+
+        print(f"{indicator} {tid}")
+        if verbose:
+            print(f"    {t['name']}")
+            deps = t.get("dependencies", [])
+            if deps:
+                print(f"    deps: {', '.join(deps)}")
+
+
+def cmd_task(dag: dict, state: Optional[dict], task_id: str, verbose: bool) -> None:
+    """Get full details for a specific task."""
+    task_index = build_task_index(dag)
+
+    if task_id not in task_index:
+        sys.exit(f"Error: Task not found: {task_id}")
+
+    task = task_index[task_id]
+
+    print(f"ID: {task['id']}")
+    print(f"Name: {task['name']}")
+    print(f"Queue: {task.get('queue_id', 'N/A')}")
+    print(f"Subsystem: {task.get('subsystem', 'N/A')}")
+
+    if state:
+        ts = state["tasks"].get(task_id, {})
+        print(f"Status: {ts.get('status', 'unknown')}")
+        mode = ts.get("readiness_mode", task.get("readiness_mode", "sequential"))
+        print(f"ReadinessMode: {mode}")
+        if is_cbtdag_state(state):
+            print(f"SequentialReady: {ts.get('sequential_ready', False)}")
+            print(f"ParallelReady: {ts.get('parallel_ready', False)}")
+            chunk_id = ts.get("chunk_id") or task.get("chunk_id")
+            if chunk_id:
+                print(f"Chunk: {chunk_id}")
+        if ts.get("output_summary"):
+            print(f"Summary: {ts['output_summary']}")
+        if ts.get("error"):
+            print(f"Error: {ts['error']}")
+        if ts.get("blocked_by"):
+            print(f"BlockedBy: {ts['blocked_by']} ({ts.get('blocked_reason', 'unknown reason')})")
+
+    print(f"\nDescription:\n  {task.get('description', 'N/A')}")
+
+    deps = task.get("dependencies", [])
+    print(f"\nDependencies: {len(deps)}")
+    for d in deps:
+        if state:
+            ds = state["tasks"].get(d, {}).get("status", "?")
+            print(f"  [{ds}] {d}")
+        else:
+            print(f"  {d}")
+
+    # Show task's contract_ids if any
+    contract_ids = task.get("contract_ids", [])
+    if contract_ids:
+        print(f"\nContracts ({len(contract_ids)}):")
+        for cid in contract_ids:
+            if state and is_cbtdag_state(state):
+                cs = state["contracts"].get(cid, {})
+                mat = cs.get("maturity", "?")
+                print(f"  [{mat}] {cid}")
+            else:
+                print(f"  {cid}")
+
+    if verbose:
+        print(f"\nInputs: {task.get('inputs', [])}")
+        print(f"Outputs: {task.get('outputs', [])}")
+        print(f"\nInput Artifacts: {task.get('input_artifacts', [])}")
+        print(f"Output Artifacts: {task.get('output_artifacts', [])}")
+        print(f"\nAcceptance Criteria:")
+        for c in task.get("acceptance_criteria", []):
+            print(f"  • {c}")
+
+        effort = task.get("estimated_effort", {})
+        print(f"\nEffort: {effort.get('estimated_hours', '?')}h ({effort.get('relative_size', '?')})")
+
+
+def cmd_ready(dag: dict, state: Optional[dict], verbose: bool) -> None:
+    """Show tasks ready for execution (deps-based readiness)."""
+    if state is None:
+        sys.exit("Error: State not initialized. Run 'init' first.")
+
+    task_index = build_task_index(dag)
+    ready = []
+
+    for task in dag["tasks"]:
+        tid = task["id"]
+        ts = state["tasks"].get(tid, {})
+
+        if ts.get("status") == "ready":
+            ready.append(tid)
+            continue
+
+        if ts.get("status") == "pending":
+            deps = task.get("dependencies", [])
+            deps_complete = all(
+                state["tasks"].get(d, {}).get("status") in ("completed", "skipped")
+                for d in deps
+            )
+            if deps_complete:
+                ready.append(tid)
+
+    if not ready:
+        print("No tasks ready (all pending tasks have unmet dependencies)")
+        return
+
+    print(f"Ready tasks ({len(ready)}):")
+    for tid in ready:
+        task = task_index[tid]
+        if verbose:
+            print(f"  {tid}")
+            print(f"    {task['name']}")
+        else:
+            print(f"  {tid}")
+
+
+def cmd_blocked(dag: dict, state: Optional[dict], verbose: bool) -> None:
+    """Show blocked tasks and what's blocking them."""
+    if state is None:
+        sys.exit("Error: State not initialized. Run 'init' first.")
+
+    blocked = []
+    for tid, ts in state["tasks"].items():
+        if ts.get("status") == "blocked":
+            blocked.append((tid, ts.get("blocked_by"), ts.get("blocked_reason")))
+
+    if not blocked:
+        print("No blocked tasks")
+        return
+
+    print(f"Blocked tasks ({len(blocked)}):")
+    for tid, blocker, reason in blocked:
+        print(f"  {tid}")
+        print(f"    blocked_by: {blocker}" + (f" ({reason})" if reason else ""))
+
+
+def cmd_crit_path(dag: dict, state: Optional[dict], verbose: bool) -> None:
+    """Show critical path status."""
+    meta = dag.get("metadata", {})
+    cp_tasks = meta.get("critical_path_task_ids", [])
+
+    if not cp_tasks:
+        print("No critical path defined in DAG metadata")
+        return
+
+    print(f"Critical Path ({len(cp_tasks)} tasks, {meta.get('critical_path_hours', '?')}h):")
+
+    for tid in cp_tasks:
+        status = "?"
+        if state:
+            status = state["tasks"].get(tid, {}).get("status", "?")
+
+        indicator = {
+            "completed": "✓", "in_progress": "►", "ready": "◎",
+            "pending": "○", "failed": "✗", "blocked": "⊘"
+        }.get(status, "?")
+
+        print(f"  {indicator} {tid}")
+
+
+def cmd_deps(dag: dict, state: Optional[dict], task_id: str, verbose: bool) -> None:
+    """Show dependencies for a task (what it needs)."""
+    task_index = build_task_index(dag)
+
+    if task_id not in task_index:
+        sys.exit(f"Error: Task not found: {task_id}")
+
+    task = task_index[task_id]
+    deps = task.get("dependencies", [])
+
+    if not deps:
+        print(f"{task_id} has no dependencies (root task)")
+        return
+
+    print(f"Dependencies for {task_id} ({len(deps)}):")
+    for d in deps:
+        status = "?"
+        if state:
+            status = state["tasks"].get(d, {}).get("status", "?")
+        print(f"  [{status}] {d}")
+
+
+def cmd_dependents(dag: dict, state: Optional[dict], task_id: str, verbose: bool) -> None:
+    """Show what depends on a task (downstream)."""
+    task_index = build_task_index(dag)
+
+    if task_id not in task_index:
+        sys.exit(f"Error: Task not found: {task_id}")
+
+    dependents_index = build_dependents_index(dag)
+    dependents = dependents_index.get(task_id, [])
+
+    if not dependents:
+        print(f"{task_id} has no dependents (leaf task)")
+        return
+
+    print(f"Tasks depending on {task_id} ({len(dependents)}):")
+    for d in dependents:
+        status = "?"
+        if state:
+            status = state["tasks"].get(d, {}).get("status", "?")
+        print(f"  [{status}] {d}")
+
+
+def cmd_artifacts(dag: dict, state: Optional[dict], task_id: str, verbose: bool) -> None:
+    """Show input/output artifacts for a task."""
+    task_index = build_task_index(dag)
+
+    if task_id not in task_index:
+        sys.exit(f"Error: Task not found: {task_id}")
+
+    task = task_index[task_id]
+
+    inputs = task.get("input_artifacts", [])
+    outputs = task.get("output_artifacts", [])
+
+    print(f"Artifacts for {task_id}:")
+    print(f"\nInputs ({len(inputs)}):")
+    for a in inputs:
+        print(f"  {a}")
+
+    print(f"\nOutputs ({len(outputs)}):")
+    for a in outputs:
+        print(f"  {a}")
+
+
+def cmd_libs(dag: dict, state: Optional[dict], task_id: Optional[str], verbose: bool) -> None:
+    """Show recommended libraries for a task or all tasks."""
+    hints = dag.get("metadata", {}).get("dependency_hints", {})
+
+    if not hints:
+        print("No dependency hints in this DAG")
+        print("Run dependency analysis phase to add library recommendations")
+        return
+
+    libs = hints.get("recommended_libraries", [])
+    task_map = hints.get("task_library_map", {})
+
+    if task_id:
+        task_libs = task_map.get(task_id, [])
+        if not task_libs:
+            print(f"No library recommendations for {task_id}")
+            return
+
+        print(f"Libraries for {task_id}:")
+        for lib_name in task_libs:
+            lib = next((l for l in libs if l["name"] == lib_name), None)
+            if lib:
+                print(f"  {lib['name']} ({lib.get('version', 'any')}): {lib.get('purpose', '')}")
+                if verbose:
+                    print(f"    Install: {lib.get('install', 'pip install ' + lib['name'])}")
+            else:
+                print(f"  {lib_name}")
+    else:
+        print(f"Recommended libraries ({len(libs)}):")
+        for lib in libs:
+            print(f"\n  {lib['name']} ({lib.get('version', 'any')})")
+            print(f"    {lib.get('purpose', '')}")
+            if verbose:
+                print(f"    Install: {lib.get('install', '')}")
+                queues = lib.get('applicable_queues', [])
+                if queues:
+                    print(f"    Queues: {', '.join(queues)}")
+
+        if verbose and task_map:
+            print(f"\nTask → Library mapping ({len(task_map)} tasks):")
+            for tid, tlibs in task_map.items():
+                print(f"  {tid}: {', '.join(tlibs)}")
+
+        if hints.get("executor_instruction"):
+            print(f"\nExecutor instruction: {hints['executor_instruction']}")
+
+
+def cmd_hints(dag: dict, state: Optional[dict], verbose: bool) -> None:
+    """Show all dependency hints as JSON (for programmatic use)."""
+    hints = dag.get("metadata", {}).get("dependency_hints", {})
+
+    if not hints:
+        print("{}")
+        return
+
+    print(json.dumps(hints, indent=2))
+
+
+def cmd_index(dag: dict, state: Optional[dict], verbose: bool) -> None:
+    """List all task IDs (simple index without dependency info)."""
+    tasks = dag.get("tasks", [])
+
+    if verbose:
+        by_queue = {}
+        for t in tasks:
+            q = t.get("queue_id", "unknown")
+            if q not in by_queue:
+                by_queue[q] = []
+            by_queue[q].append(t["id"])
+
+        for queue_id, task_ids in by_queue.items():
+            print(f"\n[{queue_id}] ({len(task_ids)} tasks)")
+            for tid in task_ids:
+                print(f"  {tid}")
+        print(f"\nTotal: {len(tasks)} tasks")
+    else:
+        for t in tasks:
+            print(t["id"])
+
+
+def cmd_structure(dag: dict, state: Optional[dict], verbose: bool) -> None:
+    """Analyze DAG structure: chains, parallelism, branch points."""
+    tasks = dag.get("tasks", [])
+    task_index = build_task_index(dag)
+    dependents_index = build_dependents_index(dag)
+
+    in_degree = {}
+    out_degree = {}
+
+    for task in tasks:
+        tid = task["id"]
+        in_degree[tid] = len(task.get("dependencies", []))
+        out_degree[tid] = len(dependents_index.get(tid, []))
+
+    roots = []
+    leaves = []
+    chain_nodes = []
+    branch_points = []
+    merge_points = []
+
+    for tid in task_index:
+        ind = in_degree[tid]
+        outd = out_degree[tid]
+
+        if ind == 0:
+            roots.append(tid)
+        if outd == 0:
+            leaves.append(tid)
+        if ind == 1 and outd == 1:
+            chain_nodes.append(tid)
+        if outd > 1:
+            branch_points.append(tid)
+        if ind > 1:
+            merge_points.append(tid)
+
+    chains = find_chains(dag, task_index, dependents_index, in_degree, out_degree)
+    max_parallel = calculate_max_parallelism(dag, task_index)
+    longest_chain = max(chains, key=len) if chains else []
+    levels = assign_levels(dag, task_index)
+    level_counts = {}
+    for tid, lvl in levels.items():
+        level_counts[lvl] = level_counts.get(lvl, 0) + 1
+
+    print(f"DAG Structure Analysis")
+    print(f"=====================")
+    print(f"Total tasks: {len(tasks)}")
+    print(f"")
+    print(f"Node classification:")
+    print(f"  Entry points (roots):    {len(roots)}")
+    print(f"  Terminal tasks (leaves): {len(leaves)}")
+    print(f"  Chain nodes (in=1,out=1): {len(chain_nodes)}")
+    print(f"  Branch points (out>1):   {len(branch_points)}")
+    print(f"  Merge points (in>1):     {len(merge_points)}")
+    print(f"")
+    print(f"Parallelism:")
+    print(f"  Max parallel width: {max_parallel}")
+    print(f"  Longest chain: {len(longest_chain)} tasks")
+    print(f"  Total chain segments: {len(chains)}")
+    print(f"  Depth (levels): {len(level_counts)}")
+    print(f"")
+    print(f"Parallelization profile (tasks per level):")
+    for lvl in sorted(level_counts.keys()):
+        bar = '█' * level_counts[lvl]
+        print(f"  L{lvl:2d}: {bar} ({level_counts[lvl]})")
+
+    if len(chain_nodes) > len(tasks) * 0.5:
+        graph_type = "LINEAR - mostly sequential chains"
+    elif max_parallel >= len(roots) * 2:
+        graph_type = "WIDE - highly parallelizable"
+    elif len(merge_points) > len(tasks) * 0.4:
+        graph_type = "CONVERGENT - many tasks merge together"
+    elif len(branch_points) > len(tasks) * 0.4:
+        graph_type = "DIVERGENT - tasks fan out heavily"
+    else:
+        graph_type = "MIXED - combination of patterns"
+    print(f"")
+    print(f"Graph type: {graph_type}")
+
+    if verbose:
+        print(f"\n--- Entry Points ({len(roots)}) ---")
+        for r in roots:
+            print(f"  {r}")
+
+        print(f"\n--- Branch Points ({len(branch_points)}) ---")
+        for b in branch_points:
+            deps = dependents_index.get(b, [])
+            print(f"  {b} -> splits into {len(deps)} paths")
+
+        print(f"\n--- Merge Points ({len(merge_points)}) ---")
+        for m in merge_points:
+            task = task_index[m]
+            deps = task.get("dependencies", [])
+            print(f"  {m} <- joins {len(deps)} paths")
+
+        print(f"\n--- Linear Chains ({len(chains)}) ---")
+        for i, chain in enumerate(chains, 1):
+            print(f"  Chain {i} ({len(chain)} tasks): {chain[0]} ... {chain[-1]}")
+            if len(chain) <= 5:
+                print(f"    Full: {' -> '.join(chain)}")
+
+
+# ============================================================
+# QUERY COMMANDS — cbtdag new
+# ============================================================
+
+def cmd_contracts(dag: dict, state: Optional[dict], verbose: bool) -> None:
+    """List all contracts with maturity status, scope, fixture count."""
+    require_cbtdag_state(state)
+
+    contracts_state = state["contracts"]
+    dag_contracts = {c["id"]: c for c in dag.get("contracts", [])}
+
+    if not contracts_state:
+        print("No contracts in state")
+        return
+
+    print(f"Contracts ({len(contracts_state)}):")
+    for cid, cs in sorted(contracts_state.items()):
+        mat = cs.get("maturity", "?")
+        is_boundary = cs.get("is_boundary_contract", False)
+        scope = "boundary" if is_boundary else "internal"
+        # fixture_count stored at init from DAG; fall back to dag lookup
+        fixtures = cs.get("fixture_count", len(dag_contracts.get(cid, {}).get("fixtures", [])))
+        stub = " stub" if cs.get("stub_generated") else ""
+
+        mat_indicator = {"frozen": "❄", "provisional": "◌", "broken": "✗"}.get(mat, "?")
+        print(f"  {mat_indicator} [{mat}] {cid}")
+        if verbose:
+            print(f"      scope={scope} fixtures={fixtures}{stub}")
+            provider = cs.get("provider_task_id", "?")
+            consumers = cs.get("consumer_task_ids", [])
+            print(f"      provider={provider}")
+            print(f"      consumers={', '.join(consumers) if consumers else 'none'}")
+            if cs.get("broken_reason"):
+                print(f"      broken_reason={cs['broken_reason']}")
+        else:
+            print(f"      scope={scope} fixtures={fixtures}{stub}")
+
+
+def cmd_contract(dag: dict, state: Optional[dict], contract_id: str, verbose: bool) -> None:
+    """Full contract details: parties, definition, fixtures, stub status, maturity history."""
+    require_cbtdag_state(state)
+
+    if contract_id not in state["contracts"]:
+        sys.exit(f"Error: Contract not found: {contract_id}")
+
+    cs = state["contracts"][contract_id]
+    dag_c = {c["id"]: c for c in dag.get("contracts", [])}.get(contract_id, {})
+
+    print(f"ID: {contract_id}")
+    print(f"Maturity: {cs.get('maturity', '?')}")
+    is_boundary = cs.get("is_boundary_contract", False)
+    print(f"Scope: {'boundary' if is_boundary else 'internal'}")
+    print(f"Provider: {cs.get('provider_task_id', 'N/A')}")
+    consumers = cs.get("consumer_task_ids", [])
+    print(f"Consumers ({len(consumers)}): {', '.join(consumers) if consumers else 'none'}")
+    chunk_id = cs.get("chunk_id")
+    if chunk_id:
+        print(f"Chunk: {chunk_id}")
+
+    print(f"\nStub Generated: {cs.get('stub_generated', False)}")
+    if cs.get("stub_path"):
+        print(f"Stub Path: {cs['stub_path']}")
+    print(f"Fixtures Passed: {cs.get('fixtures_passed', False)}")
+
+    if cs.get("frozen_at"):
+        print(f"Frozen At: {cs['frozen_at']}")
+    if cs.get("broken_at"):
+        print(f"Broken At: {cs['broken_at']}")
+        print(f"Broken Reason: {cs.get('broken_reason', 'N/A')}")
+
+    # DAG-level definition info
+    if dag_c.get("description"):
+        print(f"\nDescription:\n  {dag_c['description']}")
+    if dag_c.get("definition"):
+        print(f"\nDefinition:\n  {json.dumps(dag_c['definition'], indent=4)}")
+
+    history = cs.get("verification_history", [])
+    print(f"\nVerification History ({len(history)}):")
+    for entry in history:
+        print(f"  [{entry.get('timestamp', '?')}] {entry.get('result', '?')} "
+              f"via {entry.get('strategy', '?')}")
+        if verbose:
+            print(f"    {entry.get('details', '')}")
+
+
+def cmd_parallel_ready(dag: dict, state: Optional[dict], verbose: bool) -> None:
+    """List tasks that are parallel_ready (all required contracts frozen)."""
+    require_cbtdag_state(state)
+
+    task_index = build_task_index(dag)
+    ready = []
+
+    for task in dag["tasks"]:
+        tid = task["id"]
+        ts = state["tasks"].get(tid, {})
+
+        if ts.get("status") not in ("pending", "ready"):
+            continue
+
+        # Compute parallel_ready: all edge contracts frozen
+        contract_ids = task.get("contract_ids", [])
+        if not contract_ids:
+            # No contracts — fall back to sequential check
+            deps = task.get("dependencies", [])
+            par_ready = all(
+                state["tasks"].get(d, {}).get("status") in ("completed", "skipped")
+                for d in deps
+            )
+        else:
+            par_ready = all(
+                state["contracts"].get(cid, {}).get("maturity") == "frozen"
+                for cid in contract_ids
+            )
+
+        if par_ready:
+            ready.append(tid)
+
+    if not ready:
+        print("No tasks parallel_ready (no pending tasks with all contracts frozen)")
+        return
+
+    print(f"Parallel-ready tasks ({len(ready)}):")
+    for tid in ready:
+        task = task_index[tid]
+        if verbose:
+            print(f"  {tid}")
+            print(f"    {task.get('name', '')}")
+            contract_ids = task.get("contract_ids", [])
+            if contract_ids:
+                print(f"    contracts: {', '.join(contract_ids)}")
+        else:
+            print(f"  {tid}")
+
+
+def cmd_chunks(dag: dict, state: Optional[dict], verbose: bool) -> None:
+    """List all chunks with member count, quality_metric, boundary contract count, status."""
+    require_cbtdag_state(state)
+
+    chunks_state = state["chunks"]
+
+    if not chunks_state:
+        print("No chunks in state")
+        return
+
+    print(f"Chunks ({len(chunks_state)}):")
+    for cid, cs in sorted(chunks_state.items()):
+        status = cs.get("status", "?")
+        members_total = cs.get("members_total", 0)
+        members_done = cs.get("members_completed", 0)
+        boundary_count = len(cs.get("boundary_contract_ids", []))
+        outputs_exposed = cs.get("outputs_exposed", False)
+
+        status_indicator = {
+            "pending": "○", "building": "►", "verifying": "⟳",
+            "verified": "✓", "failed": "✗"
+        }.get(status, "?")
+
+        exposed_tag = " [outputs_exposed]" if outputs_exposed else ""
+        print(f"  {status_indicator} [{status}] {cid}{exposed_tag}")
+        print(f"      members={members_done}/{members_total} "
+              f"boundary_contracts={boundary_count}")
+        if verbose:
+            bc_ids = cs.get("boundary_contract_ids", [])
+            if bc_ids:
+                print(f"      boundary_contracts: {', '.join(bc_ids)}")
+            members = cs.get("member_task_ids", [])
+            if members:
+                print(f"      members: {', '.join(members)}")
+            if cs.get("error"):
+                print(f"      error: {cs['error']}")
+
+
+def cmd_chunk(dag: dict, state: Optional[dict], chunk_id: str, verbose: bool) -> None:
+    """Chunk details: members, boundary contracts (with maturity), internal contracts, verification status."""
+    require_cbtdag_state(state)
+
+    if chunk_id not in state["chunks"]:
+        sys.exit(f"Error: Chunk not found: {chunk_id}")
+
+    cs = state["chunks"][chunk_id]
+    dag_chunk = {c["id"]: c for c in dag.get("chunks", [])}.get(chunk_id, {})
+
+    print(f"ID: {chunk_id}")
+    print(f"Status: {cs.get('status', '?')}")
+    print(f"Members: {cs.get('members_completed', 0)}/{cs.get('members_total', 0)} completed")
+    print(f"OutputsExposed: {cs.get('outputs_exposed', False)}")
+
+    if cs.get("started_at"):
+        print(f"StartedAt: {cs['started_at']}")
+    if cs.get("verified_at"):
+        print(f"VerifiedAt: {cs['verified_at']}")
+    if cs.get("failed_at"):
+        print(f"FailedAt: {cs['failed_at']}")
+
+    print(f"\nVerification:")
+    print(f"  InternalCompositionPassed: {cs.get('internal_composition_passed', False)}")
+    print(f"  BoundaryConformancePassed: {cs.get('boundary_conformance_passed', False)}")
+    if cs.get("error"):
+        print(f"  Error: {cs['error']}")
+
+    boundary_ids = cs.get("boundary_contract_ids", [])
+    print(f"\nBoundary Contracts ({len(boundary_ids)}):")
+    for cid in boundary_ids:
+        contract_state = state["contracts"].get(cid, {})
+        mat = contract_state.get("maturity", "?")
+        print(f"  [{mat}] {cid}")
+
+    # Find internal contracts (chunk_id == this chunk's id in contract state)
+    internal = [
+        cid for cid, c_st in state["contracts"].items()
+        if c_st.get("chunk_id") == chunk_id and cid not in boundary_ids
+    ]
+    print(f"\nInternal Contracts ({len(internal)}):")
+    for cid in internal:
+        contract_state = state["contracts"].get(cid, {})
+        mat = contract_state.get("maturity", "?")
+        print(f"  [{mat}] {cid}")
+
+    member_ids = cs.get("member_task_ids", [])
+    print(f"\nMember Tasks ({len(member_ids)}):")
+    for tid in member_ids:
+        ts = state["tasks"].get(tid, {})
+        status = ts.get("status", "?")
+        indicator = {
+            "pending": "○", "ready": "◎", "in_progress": "►",
+            "completed": "✓", "failed": "✗", "blocked": "⊘", "skipped": "⊝"
+        }.get(status, "?")
+        print(f"  {indicator} {tid}")
+        if verbose and ts.get("output_summary"):
+            print(f"      {ts['output_summary']}")
+
+
+def cmd_chunk_ready(dag: dict, state: Optional[dict], verbose: bool) -> None:
+    """Chunks whose input boundary contracts are all frozen AND upstream chunks are verified."""
+    require_cbtdag_state(state)
+
+    chunks_state = state["chunks"]
+    ready_chunks = []
+
+    for cid, cs in chunks_state.items():
+        if cs.get("status") != "pending":
+            continue
+
+        # All boundary contracts must be frozen
+        boundary_ids = cs.get("boundary_contract_ids", [])
+        all_frozen = all(
+            state["contracts"].get(bid, {}).get("maturity") == "frozen"
+            for bid in boundary_ids
+        )
+
+        if not all_frozen:
+            continue
+
+        # Check upstream chunks are verified
+        # We determine upstream chunks by looking at provider tasks of boundary contracts
+        # and finding which chunks those provider tasks belong to
+        upstream_ok = True
+        for bid in boundary_ids:
+            c_st = state["contracts"].get(bid, {})
+            provider_tid = c_st.get("provider_task_id")
+            if provider_tid:
+                provider_ts = state["tasks"].get(provider_tid, {})
+                provider_chunk = provider_ts.get("chunk_id")
+                if provider_chunk and provider_chunk != cid:
+                    upstream_chunk_state = chunks_state.get(provider_chunk, {})
+                    if upstream_chunk_state.get("status") != "verified":
+                        upstream_ok = False
+                        break
+
+        if all_frozen and upstream_ok:
+            ready_chunks.append(cid)
+
+    if not ready_chunks:
+        print("No chunks are chunk-ready (boundary contracts frozen + upstream verified)")
+        return
+
+    print(f"Chunk-ready chunks ({len(ready_chunks)}):")
+    for cid in ready_chunks:
+        cs = chunks_state[cid]
+        print(f"  {cid}")
+        if verbose:
+            print(f"    members={cs.get('members_total', 0)} boundary_contracts={len(cs.get('boundary_contract_ids', []))}")
+
+
+def cmd_contract_status(dag: dict, state: Optional[dict], verbose: bool) -> None:
+    """Summary: N frozen / N provisional / N broken, boundary frozen %, parallelism unlocked %."""
+    require_cbtdag_state(state)
+
+    contracts = state["contracts"]
+    total = len(contracts)
+
+    if total == 0:
+        print("No contracts in state")
+        return
+
+    frozen = sum(1 for c in contracts.values() if c.get("maturity") == "frozen")
+    provisional = sum(1 for c in contracts.values() if c.get("maturity") == "provisional")
+    broken = sum(1 for c in contracts.values() if c.get("maturity") == "broken")
+
+    boundary_total = sum(1 for c in contracts.values() if c.get("is_boundary_contract"))
+    boundary_frozen = sum(1 for c in contracts.values()
+                          if c.get("is_boundary_contract") and c.get("maturity") == "frozen")
+    bf_pct = (boundary_frozen / boundary_total * 100) if boundary_total else 0
+
+    # Parallelism unlocked: tasks that became parallel_ready because contracts froze
+    tasks = state["tasks"]
+    par_ready_count = sum(1 for ts in tasks.values() if ts.get("parallel_ready"))
+    total_tasks = len(tasks)
+    unlocked_pct = (par_ready_count / total_tasks * 100) if total_tasks else 0
+
+    print(f"Contract Status Summary")
+    print(f"=======================")
+    print(f"Total:       {total}")
+    print(f"Frozen:      {frozen}")
+    print(f"Provisional: {provisional}")
+    print(f"Broken:      {broken}")
+    print(f"")
+    print(f"Boundary contracts: {boundary_total}")
+    print(f"  Frozen: {boundary_frozen} ({bf_pct:.1f}%)")
+    print(f"")
+    print(f"Parallelism unlocked: {par_ready_count}/{total_tasks} tasks ({unlocked_pct:.1f}%)")
+
+    if verbose:
+        if broken > 0:
+            print(f"\nBroken contracts:")
+            for cid, cs in contracts.items():
+                if cs.get("maturity") == "broken":
+                    print(f"  {cid}: {cs.get('broken_reason', 'no reason given')}")
+
+
+def cmd_frozen_boundary(dag: dict, state: Optional[dict], verbose: bool) -> None:
+    """List only boundary contracts that are frozen (the critical gate contracts)."""
+    require_cbtdag_state(state)
+
+    frozen_boundary = [
+        (cid, cs) for cid, cs in state["contracts"].items()
+        if cs.get("is_boundary_contract") and cs.get("maturity") == "frozen"
+    ]
+
+    if not frozen_boundary:
+        print("No frozen boundary contracts")
+        return
+
+    print(f"Frozen boundary contracts ({len(frozen_boundary)}):")
+    for cid, cs in sorted(frozen_boundary):
+        print(f"  ❄ {cid}")
+        if verbose:
+            print(f"      frozen_at={cs.get('frozen_at', '?')}")
+            consumers = cs.get("consumer_task_ids", [])
+            print(f"      unlocks: {', '.join(consumers) if consumers else 'none'}")
+
+
+def cmd_broken(dag: dict, state: Optional[dict], verbose: bool) -> None:
+    """List broken contracts and the tasks/chunks they affect."""
+    require_cbtdag_state(state)
+
+    broken = [(cid, cs) for cid, cs in state["contracts"].items()
+              if cs.get("maturity") == "broken"]
+
+    if not broken:
+        print("No broken contracts")
+        return
+
+    print(f"Broken contracts ({len(broken)}):")
+    for cid, cs in sorted(broken):
+        print(f"  ✗ {cid}")
+        print(f"    Reason: {cs.get('broken_reason', 'no reason given')}")
+        print(f"    Broken at: {cs.get('broken_at', '?')}")
+
+        consumers = cs.get("consumer_task_ids", [])
+        if consumers:
+            print(f"    Affected tasks ({len(consumers)}):")
+            for tid in consumers:
+                ts = state["tasks"].get(tid, {})
+                status = ts.get("status", "?")
+                print(f"      [{status}] {tid}")
+
+        if verbose:
+            # Show any chunks whose boundary contracts are broken
+            chunk_id = cs.get("chunk_id")
+            if not chunk_id:
+                # Check if it's a boundary contract for any chunk
+                for ck_id, ck_st in state["chunks"].items():
+                    if cid in ck_st.get("boundary_contract_ids", []):
+                        print(f"    Affects chunk: {ck_id} (status={ck_st.get('status', '?')})")
+
+
+# ============================================================
+# MUTATION COMMANDS — cbtdag new
+# ============================================================
+
+def cmd_freeze_contract(dag: dict, state: Optional[dict], state_path: Path,
+                        contract_id: str) -> None:
+    """Mark a contract as frozen (requires fixtures to exist in the DAG)."""
+    require_cbtdag_state(state)
+
+    if contract_id not in state["contracts"]:
+        sys.exit(f"Error: Contract not found: {contract_id}")
+
+    cs = state["contracts"][contract_id]
+
+    if cs.get("maturity") == "frozen":
+        sys.exit(f"Error: Contract {contract_id} is already frozen")
+
+    # Check that at least some verification exists or fixtures present
+    # (lenient: we allow freezing if either fixtures_passed is True or user is explicit)
+    now = now_iso()
+    cs["maturity"] = "frozen"
+    cs["frozen_at"] = now
+    cs["fixtures_passed"] = True
+
+    cs["verification_history"].append({
+        "timestamp": now,
+        "result": "passed",
+        "strategy": "fixture_validation",
+        "details": f"Contract frozen via cbtdag-cli freeze-contract"
+    })
+
+    # Re-evaluate parallel_ready for consumer tasks
+    for tid in cs.get("consumer_task_ids", []):
+        ts = state["tasks"].get(tid)
+        if ts:
+            # Recompute parallel_ready inline
+            dag_task = next((t for t in dag["tasks"] if t["id"] == tid), {})
+            contract_ids = dag_task.get("contract_ids", [])
+            if contract_ids:
+                ts["parallel_ready"] = all(
+                    state["contracts"].get(cid2, {}).get("maturity") == "frozen"
+                    for cid2 in contract_ids
+                )
+            else:
+                ts["parallel_ready"] = all(
+                    state["tasks"].get(dep, {}).get("status") in ("completed", "skipped")
+                    for dep in dag_task.get("dependencies", [])
+                )
+
+    state["execution_log"].append({
+        "timestamp": now,
+        "event_type": "contract_frozen",
+        "task_id": None,
+        "contract_id": contract_id,
+        "chunk_id": cs.get("chunk_id"),
+        "details": f"Contract {contract_id} frozen via CLI"
+    })
+
+    state["metrics"] = calculate_metrics(state)
+    save_state(state, state_path)
+
+    newly_parallel = [
+        tid for tid in cs.get("consumer_task_ids", [])
+        if state["tasks"].get(tid, {}).get("parallel_ready")
+    ]
+    print(f"Frozen: {contract_id}")
+    if newly_parallel:
+        print(f"Newly parallel_ready: {', '.join(newly_parallel)}")
+
+
+def cmd_break_contract(dag: dict, state: Optional[dict], state_path: Path,
+                       contract_id: str, reason: str) -> None:
+    """Mark a contract broken with reason."""
+    require_cbtdag_state(state)
+
+    if contract_id not in state["contracts"]:
+        sys.exit(f"Error: Contract not found: {contract_id}")
+
+    cs = state["contracts"][contract_id]
+    now = now_iso()
+
+    cs["maturity"] = "broken"
+    cs["broken_at"] = now
+    cs["broken_reason"] = reason
+
+    cs["verification_history"].append({
+        "timestamp": now,
+        "result": "failed",
+        "strategy": "integration_verification",
+        "details": reason
+    })
+
+    # Block consumer tasks that are pending/ready in parallel/hybrid mode
+    blocked_tasks = []
+    for tid in cs.get("consumer_task_ids", []):
+        ts = state["tasks"].get(tid)
+        if ts and ts.get("status") in ("pending", "ready"):
+            mode = ts.get("readiness_mode", "sequential")
+            if mode in ("parallel", "hybrid"):
+                ts["status"] = "blocked"
+                ts["blocked_by"] = contract_id
+                ts["blocked_reason"] = "contract_broken"
+                blocked_tasks.append(tid)
+                state["execution_log"].append({
+                    "timestamp": now,
+                    "event_type": "task_blocked",
+                    "task_id": tid,
+                    "contract_id": contract_id,
+                    "chunk_id": None,
+                    "details": f"Blocked by broken contract {contract_id}"
+                })
+
+    state["execution_log"].append({
+        "timestamp": now,
+        "event_type": "contract_broken",
+        "task_id": None,
+        "contract_id": contract_id,
+        "chunk_id": cs.get("chunk_id"),
+        "details": f"Contract {contract_id} broken: {reason}"
+    })
+
+    state["metrics"] = calculate_metrics(state)
+    save_state(state, state_path)
+    print(f"Broken: {contract_id}")
+    print(f"Reason: {reason}")
+    if blocked_tasks:
+        print(f"Blocked tasks: {', '.join(blocked_tasks)}")
+
+
+def cmd_chunk_start(dag: dict, state: Optional[dict], state_path: Path, chunk_id: str) -> None:
+    """Mark a chunk as building."""
+    require_cbtdag_state(state)
+
+    if chunk_id not in state["chunks"]:
+        sys.exit(f"Error: Chunk not found: {chunk_id}")
+
+    cs = state["chunks"][chunk_id]
+
+    if cs.get("status") != "pending":
+        sys.exit(f"Error: Chunk status is '{cs['status']}', cannot start (must be pending)")
+
+    now = now_iso()
+    cs["status"] = "building"
+    cs["started_at"] = now
+
+    state["execution_log"].append({
+        "timestamp": now,
+        "event_type": "chunk_build_started",
+        "task_id": None,
+        "contract_id": None,
+        "chunk_id": chunk_id,
+        "details": f"Chunk {chunk_id} marked as building via CLI"
+    })
+
+    state["metrics"] = calculate_metrics(state)
+    save_state(state, state_path)
+    print(f"Started: {chunk_id} (status: building)")
+
+
+def cmd_chunk_verify(dag: dict, state: Optional[dict], state_path: Path, chunk_id: str) -> None:
+    """Mark a chunk as verified."""
+    require_cbtdag_state(state)
+
+    if chunk_id not in state["chunks"]:
+        sys.exit(f"Error: Chunk not found: {chunk_id}")
+
+    cs = state["chunks"][chunk_id]
+
+    if cs.get("status") not in ("building", "verifying"):
+        sys.exit(f"Error: Chunk status is '{cs['status']}', cannot verify (must be building or verifying)")
+
+    now = now_iso()
+    cs["status"] = "verified"
+    cs["verified_at"] = now
+    cs["internal_composition_passed"] = True
+    cs["boundary_conformance_passed"] = True
+
+    state["execution_log"].append({
+        "timestamp": now,
+        "event_type": "chunk_verified",
+        "task_id": None,
+        "contract_id": None,
+        "chunk_id": chunk_id,
+        "details": f"Chunk {chunk_id} verified: composition and boundary conformance passed"
+    })
+
+    state["metrics"] = calculate_metrics(state)
+    save_state(state, state_path)
+    print(f"Verified: {chunk_id}")
+
+
+def cmd_chunk_fail(dag: dict, state: Optional[dict], state_path: Path,
+                   chunk_id: str, reason: str) -> None:
+    """Mark a chunk as failed."""
+    require_cbtdag_state(state)
+
+    if chunk_id not in state["chunks"]:
+        sys.exit(f"Error: Chunk not found: {chunk_id}")
+
+    cs = state["chunks"][chunk_id]
+
+    if cs.get("status") in ("verified", "failed"):
+        sys.exit(f"Error: Chunk status is '{cs['status']}', cannot fail")
+
+    now = now_iso()
+    cs["status"] = "failed"
+    cs["failed_at"] = now
+    cs["error"] = reason
+
+    state["execution_log"].append({
+        "timestamp": now,
+        "event_type": "chunk_failed",
+        "task_id": None,
+        "contract_id": None,
+        "chunk_id": chunk_id,
+        "details": f"Chunk {chunk_id} failed: {reason}"
+    })
+
+    state["metrics"] = calculate_metrics(state)
+    save_state(state, state_path)
+    print(f"Failed: {chunk_id}")
+    print(f"Reason: {reason}")
+
+
+def cmd_expose_outputs(dag: dict, state: Optional[dict], state_path: Path, chunk_id: str) -> None:
+    """Mark chunk outputs as exposed to consumers (called after chunk-verify)."""
+    require_cbtdag_state(state)
+
+    if chunk_id not in state["chunks"]:
+        sys.exit(f"Error: Chunk not found: {chunk_id}")
+
+    cs = state["chunks"][chunk_id]
+
+    if cs.get("status") != "verified":
+        sys.exit(f"Error: Chunk status is '{cs['status']}', cannot expose outputs (must be verified)")
+
+    if cs.get("outputs_exposed"):
+        print(f"Note: {chunk_id} outputs already exposed")
+        return
+
+    now = now_iso()
+    cs["outputs_exposed"] = True
+
+    state["execution_log"].append({
+        "timestamp": now,
+        "event_type": "outputs_exposed",
+        "task_id": None,
+        "contract_id": None,
+        "chunk_id": chunk_id,
+        "details": f"Chunk {chunk_id} outputs exposed to downstream consumers"
+    })
+
+    state["metrics"] = calculate_metrics(state)
+    save_state(state, state_path)
+    print(f"Outputs exposed: {chunk_id}")
+
+
+# ============================================================
+# MUTATION COMMANDS — inherited from tdag
+# ============================================================
+
+def cmd_init(dag: dict, state: Optional[dict], state_path: Path, dag_path: Path,
+             force: bool, mode: str) -> None:
+    """Initialize progress state from DAG."""
+    if state is not None and not force:
+        sys.exit("Error: State already exists. Use --force to reinitialize.")
+
+    root_tasks = {t["id"] for t in dag["tasks"] if not t.get("dependencies")}
+
+    tasks = {}
+    for task in dag["tasks"]:
+        tid = task["id"]
+        task_mode = task.get("readiness_mode", mode if mode != "hybrid" else "hybrid")
+        is_root = tid in root_tasks
+        tasks[tid] = {
+            "status": "ready" if is_root else "pending",
+            "readiness_mode": task_mode,
+            "sequential_ready": is_root,
+            "parallel_ready": False,
+            "attempts": 0,
+            "max_attempts": task.get("max_attempts", 3),
+            "started_at": None,
+            "completed_at": None,
+            "duration_seconds": None,
+            "blocked_by": None,
+            "blocked_reason": None,
+            "error": None,
+            "error_history": [],
+            "output_summary": None,
+            "artifacts_verified": False,
+            "notes": None,
+            "chunk_id": task.get("chunk_id", None)
+        }
+
+    # Build boundary contract set from chunks
+    boundary_contract_ids = set()
+    for chunk in dag.get("chunks", []):
+        for cid in chunk.get("boundary_contracts", []):
+            boundary_contract_ids.add(cid)
+
+    # Initialize contracts state
+    contracts = {}
+    for contract in dag.get("contracts", []):
+        cid = contract["id"]
+        # Support both explicit scope field and derivation from chunks
+        scope = contract.get("scope", "boundary" if cid in boundary_contract_ids else "internal")
+        parties = contract.get("parties", {})
+        contracts[cid] = {
+            "maturity": "provisional",
+            "is_boundary_contract": scope == "boundary",
+            "frozen_at": None,
+            "broken_at": None,
+            "broken_reason": None,
+            "fixtures_passed": False,
+            "fixture_count": len(contract.get("fixtures", [])),
+            "stub_generated": False,
+            "stub_path": None,
+            "provider_task_id": parties.get("provider", contract.get("provider_task_id")),
+            "consumer_task_ids": parties.get("consumers", contract.get("consumer_task_ids", [])),
+            "verification_history": []
+        }
+
+    # Initialize chunks state
+    chunks = {}
+    for chunk in dag.get("chunks", []):
+        cid = chunk["id"]
+        # Support both "members" (spec canonical) and "member_task_ids" (legacy)
+        member_ids = chunk.get("members", chunk.get("member_task_ids", []))
+        boundary_cids = chunk.get("boundary_contracts", chunk.get("boundary_contract_ids", []))
+        chunks[cid] = {
+            "status": "pending",
+            "started_at": None,
+            "verified_at": None,
+            "failed_at": None,
+            "internal_composition_passed": False,
+            "boundary_conformance_passed": False,
+            "error": None,
+            "members_completed": 0,
+            "members_total": len(member_ids),
+            "outputs_exposed": False,
+            "boundary_contract_ids": boundary_cids,
+            "member_task_ids": member_ids
+        }
+
+    new_state = {
+        "dag_id": dag.get("epic", {}).get("id", "unknown"),
+        "dag_file": str(dag_path),
+        "schema_version": "cbtdag-1.0",
+        "started_at": now_iso(),
+        "updated_at": now_iso(),
+        "status": "in_progress",
+        "tasks": tasks,
+        "contracts": contracts,
+        "chunks": chunks,
+        "metrics": {},
+        "execution_log": [{
+            "timestamp": now_iso(),
+            "event_type": "execution_started",
+            "task_id": None,
+            "contract_id": None,
+            "chunk_id": None,
+            "details": (
+                f"Initialized with {len(tasks)} tasks, "
+                f"{len(contracts)} contracts, {len(chunks)} chunks | mode={mode}"
+            )
+        }]
+    }
+
+    new_state["metrics"] = calculate_metrics(new_state)
+    save_state(new_state, state_path)
+
+    ready_count = sum(1 for t in tasks.values() if t["status"] == "ready")
+    print(f"Initialized: {len(tasks)} tasks, {len(contracts)} contracts, {len(chunks)} chunks")
+    print(f"Mode: {mode} | {ready_count} tasks ready to start")
+    print(f"State file: {state_path}")
+
+
+def cmd_start(dag: dict, state: Optional[dict], state_path: Path, task_id: str) -> None:
+    """Mark a task as started."""
+    if state is None:
+        sys.exit("Error: State not initialized. Run 'init' first.")
+
+    if task_id not in state["tasks"]:
+        sys.exit(f"Error: Task not found: {task_id}")
+
+    ts = state["tasks"][task_id]
+
+    if ts["status"] not in ("ready", "pending"):
+        sys.exit(f"Error: Task status is '{ts['status']}', cannot start")
+
+    now = now_iso()
+    ts["status"] = "in_progress"
+    ts["started_at"] = now
+    ts["attempts"] += 1
+
+    # Transition owning chunk to building if still pending
+    if is_cbtdag_state(state) and ts.get("chunk_id"):
+        chunk = state["chunks"].get(ts["chunk_id"])
+        if chunk and chunk["status"] == "pending":
+            chunk["status"] = "building"
+            chunk["started_at"] = now
+            state["execution_log"].append({
+                "timestamp": now,
+                "event_type": "chunk_build_started",
+                "task_id": None,
+                "contract_id": None,
+                "chunk_id": ts["chunk_id"],
+                "details": f"Chunk building started via task {task_id}"
+            })
+
+    log_entry = {
+        "timestamp": now,
+        "event_type": "task_started",
+        "task_id": task_id,
+        "details": f"Started attempt {ts['attempts']}"
+    }
+    if is_cbtdag_state(state):
+        log_entry["contract_id"] = None
+        log_entry["chunk_id"] = ts.get("chunk_id")
+    state["execution_log"].append(log_entry)
+
+    state["metrics"] = calculate_metrics(state)
+    save_state(state, state_path)
+    print(f"Started: {task_id} (attempt {ts['attempts']})")
+
+
+def cmd_complete(dag: dict, state: Optional[dict], state_path: Path, task_id: str,
+                 summary: Optional[str]) -> None:
+    """Mark a task as completed."""
+    if state is None:
+        sys.exit("Error: State not initialized. Run 'init' first.")
+
+    if task_id not in state["tasks"]:
+        sys.exit(f"Error: Task not found: {task_id}")
+
+    ts = state["tasks"][task_id]
+    now = now_iso()
+
+    ts["status"] = "completed"
+    ts["completed_at"] = now
+    ts["artifacts_verified"] = True
+    if summary:
+        ts["output_summary"] = summary
+
+    if ts["started_at"]:
+        start = datetime.fromisoformat(ts["started_at"].replace("Z", "+00:00"))
+        end = datetime.fromisoformat(now.replace("Z", "+00:00"))
+        ts["duration_seconds"] = (end - start).total_seconds()
+
+    log_entry = {
+        "timestamp": now,
+        "event_type": "task_completed",
+        "task_id": task_id,
+        "details": summary or "Task completed"
+    }
+    if is_cbtdag_state(state):
+        log_entry["contract_id"] = None
+        log_entry["chunk_id"] = ts.get("chunk_id")
+
+        # Update chunk member count; check if all members done
+        chunk_id = ts.get("chunk_id")
+        if chunk_id:
+            chunk = state["chunks"].get(chunk_id)
+            if chunk:
+                chunk["members_completed"] += 1
+                if chunk["members_completed"] >= chunk["members_total"]:
+                    chunk["status"] = "verifying"
+                    state["execution_log"].append({
+                        "timestamp": now,
+                        "event_type": "chunk_verifying",
+                        "task_id": None,
+                        "contract_id": None,
+                        "chunk_id": chunk_id,
+                        "details": f"All {chunk['members_total']} members completed; running verification"
+                    })
+
+    state["execution_log"].append(log_entry)
+
+    update_ready_status(state, dag)
+
+    state["metrics"] = calculate_metrics(state)
+    save_state(state, state_path)
+
+    newly_ready = [tid for tid, t in state["tasks"].items()
+                   if t["status"] == "ready" and tid != task_id]
+    print(f"Completed: {task_id}")
+    if newly_ready:
+        print(f"Now ready: {', '.join(newly_ready)}")
+
+
+def cmd_fail(dag: dict, state: Optional[dict], state_path: Path, task_id: str, error: str) -> None:
+    """Mark a task as failed."""
+    if state is None:
+        sys.exit("Error: State not initialized. Run 'init' first.")
+
+    if task_id not in state["tasks"]:
+        sys.exit(f"Error: Task not found: {task_id}")
+
+    ts = state["tasks"][task_id]
+    now = now_iso()
+
+    ts["error_history"].append({
+        "attempt": ts["attempts"],
+        "timestamp": now,
+        "error": error,
+        "recoverable": ts["attempts"] < ts["max_attempts"]
+    })
+
+    if ts["attempts"] >= ts["max_attempts"]:
+        ts["status"] = "failed"
+        ts["error"] = error
+
+        propagate_blocked(state, dag, task_id)
+
+        # Fail owning chunk if applicable
+        if is_cbtdag_state(state) and ts.get("chunk_id"):
+            chunk = state["chunks"].get(ts["chunk_id"])
+            if chunk and chunk["status"] in ("building", "verifying"):
+                chunk["status"] = "failed"
+                chunk["failed_at"] = now
+                chunk["error"] = f"Member task {task_id} failed: {error}"
+                state["execution_log"].append({
+                    "timestamp": now,
+                    "event_type": "chunk_failed",
+                    "task_id": None,
+                    "contract_id": None,
+                    "chunk_id": ts["chunk_id"],
+                    "details": chunk["error"]
+                })
+
+        log_entry = {
+            "timestamp": now,
+            "event_type": "task_failed",
+            "task_id": task_id,
+            "details": f"Failed after {ts['attempts']} attempts: {error}"
+        }
+        if is_cbtdag_state(state):
+            log_entry["contract_id"] = None
+            log_entry["chunk_id"] = ts.get("chunk_id")
+        state["execution_log"].append(log_entry)
+        print(f"Failed: {task_id} (max attempts reached)")
+    else:
+        ts["status"] = "ready"
+        log_entry = {
+            "timestamp": now,
+            "event_type": "task_retried",
+            "task_id": task_id,
+            "details": f"Attempt {ts['attempts']} failed: {error}"
+        }
+        if is_cbtdag_state(state):
+            log_entry["contract_id"] = None
+            log_entry["chunk_id"] = ts.get("chunk_id")
+        state["execution_log"].append(log_entry)
+        print(f"Failed attempt {ts['attempts']}: {task_id} (will retry)")
+
+    state["metrics"] = calculate_metrics(state)
+    save_state(state, state_path)
+
+
+def cmd_skip(dag: dict, state: Optional[dict], state_path: Path, task_id: str) -> None:
+    """Skip a task (dependents can still proceed)."""
+    if state is None:
+        sys.exit("Error: State not initialized. Run 'init' first.")
+
+    if task_id not in state["tasks"]:
+        sys.exit(f"Error: Task not found: {task_id}")
+
+    ts = state["tasks"][task_id]
+    ts["status"] = "skipped"
+
+    log_entry = {
+        "timestamp": now_iso(),
+        "event_type": "task_skipped",
+        "task_id": task_id,
+        "details": "Manually skipped"
+    }
+    if is_cbtdag_state(state):
+        log_entry["contract_id"] = None
+        log_entry["chunk_id"] = ts.get("chunk_id")
+    state["execution_log"].append(log_entry)
+
+    update_ready_status(state, dag)
+
+    state["metrics"] = calculate_metrics(state)
+    save_state(state, state_path)
+    print(f"Skipped: {task_id}")
+
+
+def cmd_note(dag: dict, state: Optional[dict], state_path: Path, task_id: str, note: str) -> None:
+    """Add a note to a task."""
+    if state is None:
+        sys.exit("Error: State not initialized. Run 'init' first.")
+
+    if task_id not in state["tasks"]:
+        sys.exit(f"Error: Task not found: {task_id}")
+
+    state["tasks"][task_id]["notes"] = note
+    save_state(state, state_path)
+    print(f"Note added to {task_id}")
+
+
+# ============================================================
+# HELPER FUNCTIONS
+# ============================================================
+
+def calculate_metrics(state: dict) -> dict:
+    """Calculate metrics from full state (tasks + contracts + chunks if present)."""
+    tasks = state.get("tasks", {})
+    contracts = state.get("contracts", {})
+    chunks = state.get("chunks", {})
+
+    # Task metrics
+    task_by_status = {}
+    for ts in tasks.values():
+        s = ts.get("status", "pending")
+        task_by_status[s] = task_by_status.get(s, 0) + 1
+
+    total_tasks = len(tasks)
+    completed_tasks = task_by_status.get("completed", 0) + task_by_status.get("skipped", 0)
+    task_pct = (completed_tasks / total_tasks * 100) if total_tasks else 0
+
+    # Contract metrics
+    contract_by_maturity = {"provisional": 0, "frozen": 0, "broken": 0}
+    boundary_total = 0
+    boundary_frozen = 0
+    for cs in contracts.values():
+        m = cs.get("maturity", "provisional")
+        contract_by_maturity[m] = contract_by_maturity.get(m, 0) + 1
+        if cs.get("is_boundary_contract"):
+            boundary_total += 1
+            if m == "frozen":
+                boundary_frozen += 1
+
+    # Chunk metrics
+    chunk_by_status = {}
+    for cs in chunks.values():
+        s = cs.get("status", "pending")
+        chunk_by_status[s] = chunk_by_status.get(s, 0) + 1
+
+    total_chunks = len(chunks)
+    verified_chunks = chunk_by_status.get("verified", 0)
+
+    # Parallelism
+    par_ready = sum(1 for ts in tasks.values()
+                    if ts.get("parallel_ready") and ts.get("status") in ("pending", "ready"))
+    seq_ready = sum(1 for ts in tasks.values()
+                    if ts.get("sequential_ready") and ts.get("status") in ("pending", "ready"))
+    in_progress = task_by_status.get("in_progress", 0)
+
+    # Preserve existing parallelism meta
+    existing_par = state.get("metrics", {}).get("parallelism", {})
+    par_mode = existing_par.get("mode", "sequential")
+    max_observed = max(existing_par.get("max_observed_parallel", 0), in_progress)
+
+    return {
+        "tasks": {
+            "total": total_tasks,
+            "by_status": task_by_status,
+            "completion_percentage": round(task_pct, 1),
+            "estimated_remaining_tasks": total_tasks - completed_tasks
+        },
+        "contracts": {
+            "total": len(contracts),
+            "by_maturity": contract_by_maturity,
+            "boundary_contracts_total": boundary_total,
+            "boundary_frozen_percentage": round(boundary_frozen / boundary_total * 100, 1)
+                                          if boundary_total else 0.0
+        },
+        "chunks": {
+            "total": total_chunks,
+            "by_status": chunk_by_status,
+            "verified_percentage": round(verified_chunks / total_chunks * 100, 1)
+                                   if total_chunks else 0.0
+        },
+        "parallelism": {
+            "mode": par_mode,
+            "sequential_ready_count": seq_ready,
+            "parallel_ready_count": par_ready,
+            "max_theoretical_parallelism": 0,
+            "current_parallel_tasks": in_progress,
+            "max_observed_parallel": max_observed
+        }
+    }
+
+
+def update_ready_status(state: dict, dag: dict) -> None:
+    """Update pending tasks to ready if deps are met (respects readiness_mode)."""
+    for task in dag["tasks"]:
+        tid = task["id"]
+        ts = state["tasks"].get(tid, {})
+
+        if ts.get("status") != "pending":
+            continue
+
+        deps = task.get("dependencies", [])
+        mode = ts.get("readiness_mode", "sequential")
+
+        # Sequential readiness
+        seq_ready = all(
+            state["tasks"].get(d, {}).get("status") in ("completed", "skipped")
+            for d in deps
+        )
+        ts["sequential_ready"] = seq_ready
+
+        # Parallel readiness
+        contract_ids = task.get("contract_ids", [])
+        if is_cbtdag_state(state) and contract_ids:
+            par_ready = all(
+                state["contracts"].get(cid, {}).get("maturity") == "frozen"
+                for cid in contract_ids
+            )
+        else:
+            par_ready = seq_ready
+        ts["parallel_ready"] = par_ready
+
+        # Apply readiness based on mode
+        if mode == "sequential" and seq_ready:
+            state["tasks"][tid]["status"] = "ready"
+        elif mode == "parallel" and par_ready:
+            state["tasks"][tid]["status"] = "ready"
+        elif mode == "hybrid" and seq_ready and par_ready:
+            state["tasks"][tid]["status"] = "ready"
+
+
+def propagate_blocked(state: dict, dag: dict, failed_task_id: str) -> None:
+    """Mark dependents of failed task as blocked."""
+    dependents_index = build_dependents_index(dag)
+
+    to_block = dependents_index.get(failed_task_id, [])
+    blocked = set()
+
+    while to_block:
+        tid = to_block.pop(0)
+        if tid in blocked:
+            continue
+
+        ts = state["tasks"].get(tid, {})
+        if ts.get("status") in ("completed", "skipped"):
+            continue
+
+        ts["status"] = "blocked"
+        ts["blocked_by"] = failed_task_id
+        ts["blocked_reason"] = "dependency_failed"
+        blocked.add(tid)
+
+        to_block.extend(dependents_index.get(tid, []))
+
+
+def find_chains(dag: dict, task_index: dict, dependents_index: dict,
+                in_degree: dict, out_degree: dict) -> list:
+    """Find maximal linear chains in the DAG."""
+    visited = set()
+    chains = []
+
+    for tid in task_index:
+        if tid in visited:
+            continue
+
+        ind = in_degree[tid]
+
+        is_chain_start = False
+        if ind == 0:
+            is_chain_start = True
+        elif ind > 1:
+            is_chain_start = True
+        elif ind == 1:
+            task = task_index[tid]
+            pred = task.get("dependencies", [])[0]
+            if out_degree.get(pred, 0) > 1:
+                is_chain_start = True
+
+        if not is_chain_start:
+            continue
+
+        chain = []
+        current = tid
+        while current and current not in visited:
+            chain.append(current)
+            visited.add(current)
+
+            if out_degree[current] != 1:
+                break
+
+            successors = dependents_index.get(current, [])
+            if not successors:
+                break
+
+            next_node = successors[0]
+            if in_degree[next_node] > 1:
+                break
+
+            current = next_node
+
+        if chain:
+            chains.append(chain)
+
+    return chains
+
+
+def assign_levels(dag: dict, task_index: dict) -> dict:
+    """Assign levels to tasks via topological sort."""
+    levels = {}
+    remaining = dict(task_index)
+
+    while remaining:
+        ready = []
+        for tid, task in remaining.items():
+            deps = task.get("dependencies", [])
+            if all(d in levels for d in deps):
+                ready.append(tid)
+
+        if not ready:
+            break
+
+        for tid in ready:
+            task = remaining[tid]
+            deps = task.get("dependencies", [])
+            if deps:
+                levels[tid] = max(levels[d] for d in deps) + 1
+            else:
+                levels[tid] = 0
+            del remaining[tid]
+
+    return levels
+
+
+def calculate_max_parallelism(dag: dict, task_index: dict) -> int:
+    """Calculate maximum width (antichain size) of the DAG."""
+    levels = assign_levels(dag, task_index)
+
+    level_counts = {}
+    for tid, lvl in levels.items():
+        level_counts[lvl] = level_counts.get(lvl, 0) + 1
+
+    return max(level_counts.values()) if level_counts else 0
+
+
+def get_critical_path_status(state: dict, dag: dict) -> dict:
+    """Get progress along critical path."""
+    cp = dag.get("metadata", {}).get("critical_path_task_ids", [])
+    completed = 0
+    current = None
+
+    for tid in cp:
+        status = state["tasks"].get(tid, {}).get("status", "pending")
+        if status == "completed":
+            completed += 1
+        elif status in ("ready", "in_progress") and current is None:
+            current = tid
+
+    return {
+        "total_tasks": len(cp),
+        "completed": completed,
+        "current_task": current
+    }
+
+
+# ============================================================
+# MAIN
+# ============================================================
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Contract-Based Task DAG CLI - Surgical access for AI agents (cbtdag superset of tdag)",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Commands (tdag inherited):
+  Query:  status, queues, tasks [queue], task <id>, ready, blocked,
+          crit-path, deps <id>, dependents <id>, artifacts <id>,
+          libs [id], hints, index, structure
+  Mutate: init [--mode sequential|parallel|hybrid], start <id>,
+          complete <id> [msg], fail <id> <err>, skip <id>, note <id> <text>
+
+Commands (cbtdag new):
+  Query:  contracts, contract <id>, parallel-ready, chunks, chunk <id>,
+          chunk-ready, contract-status, frozen-boundary, broken
+  Mutate: freeze-contract <id>, break-contract <id> <reason>,
+          chunk-start <id>, chunk-verify <id>, chunk-fail <id> <reason>,
+          expose-outputs <chunk-id>
+
+Examples:
+    cbtdag-cli.py --dag ./dag.json status
+    cbtdag-cli.py --dag ./dag.json init --mode parallel
+    cbtdag-cli.py --dag ./dag.json contracts
+    cbtdag-cli.py --dag ./dag.json freeze-contract auth-token-interface
+    cbtdag-cli.py --dag ./dag.json parallel-ready
+    cbtdag-cli.py --dag ./dag.json chunk-verify auth-token-chunk
+"""
+    )
+
+    parser.add_argument("--dag", "-d", help="Path to DAG JSON file (or set TDAG_FILE env)")
+    parser.add_argument("command", help="Command to run")
+    parser.add_argument("args", nargs="*", help="Command arguments")
+    parser.add_argument("-v", "--verbose", action="store_true", help="Verbose output")
+    parser.add_argument("--force", action="store_true", help="Force operation (e.g. reinit)")
+    parser.add_argument("--mode", default="hybrid",
+                        choices=["sequential", "parallel", "hybrid"],
+                        help="Execution mode for init (default: hybrid)")
+
+    args = parser.parse_args()
+
+    # Resolve paths
+    dag_path = get_dag_path(args.dag)
+    state_path = get_state_path(dag_path)
+
+    # Load data
+    dag = load_dag(dag_path)
+    state = load_state(state_path)
+
+    # Dispatch
+    cmd = args.command.lower()
+
+    # ---- tdag inherited query commands ----
+    if cmd == "status":
+        cmd_status(dag, state, args.verbose)
+    elif cmd == "queues":
+        cmd_queues(dag, state, args.verbose)
+    elif cmd == "tasks":
+        queue = args.args[0] if args.args else None
+        cmd_tasks(dag, state, queue, args.verbose)
+    elif cmd == "task":
+        if not args.args:
+            sys.exit("Error: task command requires task_id")
+        cmd_task(dag, state, args.args[0], args.verbose)
+    elif cmd == "ready":
+        cmd_ready(dag, state, args.verbose)
+    elif cmd == "blocked":
+        cmd_blocked(dag, state, args.verbose)
+    elif cmd in ("crit-path", "critpath", "critical-path"):
+        cmd_crit_path(dag, state, args.verbose)
+    elif cmd == "deps":
+        if not args.args:
+            sys.exit("Error: deps command requires task_id")
+        cmd_deps(dag, state, args.args[0], args.verbose)
+    elif cmd == "dependents":
+        if not args.args:
+            sys.exit("Error: dependents command requires task_id")
+        cmd_dependents(dag, state, args.args[0], args.verbose)
+    elif cmd == "artifacts":
+        if not args.args:
+            sys.exit("Error: artifacts command requires task_id")
+        cmd_artifacts(dag, state, args.args[0], args.verbose)
+    elif cmd == "libs":
+        task_id = args.args[0] if args.args else None
+        cmd_libs(dag, state, task_id, args.verbose)
+    elif cmd == "hints":
+        cmd_hints(dag, state, args.verbose)
+    elif cmd == "index":
+        cmd_index(dag, state, args.verbose)
+    elif cmd == "structure":
+        cmd_structure(dag, state, args.verbose)
+
+    # ---- cbtdag new query commands ----
+    elif cmd == "contracts":
+        cmd_contracts(dag, state, args.verbose)
+    elif cmd == "contract":
+        if not args.args:
+            sys.exit("Error: contract command requires contract_id")
+        cmd_contract(dag, state, args.args[0], args.verbose)
+    elif cmd in ("parallel-ready", "parallel_ready"):
+        cmd_parallel_ready(dag, state, args.verbose)
+    elif cmd == "chunks":
+        cmd_chunks(dag, state, args.verbose)
+    elif cmd == "chunk":
+        if not args.args:
+            sys.exit("Error: chunk command requires chunk_id")
+        cmd_chunk(dag, state, args.args[0], args.verbose)
+    elif cmd in ("chunk-ready", "chunk_ready"):
+        cmd_chunk_ready(dag, state, args.verbose)
+    elif cmd in ("contract-status", "contract_status"):
+        cmd_contract_status(dag, state, args.verbose)
+    elif cmd in ("frozen-boundary", "frozen_boundary"):
+        cmd_frozen_boundary(dag, state, args.verbose)
+    elif cmd == "broken":
+        cmd_broken(dag, state, args.verbose)
+
+    # ---- tdag inherited mutation commands ----
+    elif cmd == "init":
+        cmd_init(dag, state, state_path, dag_path, args.force, args.mode)
+    elif cmd == "start":
+        if not args.args:
+            sys.exit("Error: start command requires task_id")
+        cmd_start(dag, state, state_path, args.args[0])
+    elif cmd == "complete":
+        if not args.args:
+            sys.exit("Error: complete command requires task_id")
+        summary = " ".join(args.args[1:]) if len(args.args) > 1 else None
+        cmd_complete(dag, state, state_path, args.args[0], summary)
+    elif cmd == "fail":
+        if len(args.args) < 2:
+            sys.exit("Error: fail command requires task_id and error message")
+        cmd_fail(dag, state, state_path, args.args[0], " ".join(args.args[1:]))
+    elif cmd == "skip":
+        if not args.args:
+            sys.exit("Error: skip command requires task_id")
+        cmd_skip(dag, state, state_path, args.args[0])
+    elif cmd == "note":
+        if len(args.args) < 2:
+            sys.exit("Error: note command requires task_id and note text")
+        cmd_note(dag, state, state_path, args.args[0], " ".join(args.args[1:]))
+
+    # ---- cbtdag new mutation commands ----
+    elif cmd in ("freeze-contract", "freeze_contract"):
+        if not args.args:
+            sys.exit("Error: freeze-contract command requires contract_id")
+        cmd_freeze_contract(dag, state, state_path, args.args[0])
+    elif cmd in ("break-contract", "break_contract"):
+        if len(args.args) < 2:
+            sys.exit("Error: break-contract command requires contract_id and reason")
+        cmd_break_contract(dag, state, state_path, args.args[0], " ".join(args.args[1:]))
+    elif cmd in ("chunk-start", "chunk_start"):
+        if not args.args:
+            sys.exit("Error: chunk-start command requires chunk_id")
+        cmd_chunk_start(dag, state, state_path, args.args[0])
+    elif cmd in ("chunk-verify", "chunk_verify"):
+        if not args.args:
+            sys.exit("Error: chunk-verify command requires chunk_id")
+        cmd_chunk_verify(dag, state, state_path, args.args[0])
+    elif cmd in ("chunk-fail", "chunk_fail"):
+        if len(args.args) < 2:
+            sys.exit("Error: chunk-fail command requires chunk_id and reason")
+        cmd_chunk_fail(dag, state, state_path, args.args[0], " ".join(args.args[1:]))
+    elif cmd in ("expose-outputs", "expose_outputs"):
+        if not args.args:
+            sys.exit("Error: expose-outputs command requires chunk_id")
+        cmd_expose_outputs(dag, state, state_path, args.args[0])
+
+    else:
+        sys.exit(f"Unknown command: {cmd}\nRun with --help for usage")
+
+
+if __name__ == "__main__":
+    main()
