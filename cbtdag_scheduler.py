@@ -369,10 +369,10 @@ def run_scheduler(
     dag_path: Path,
     trunk_path: Path,
     output_dir: Path,
-    max_parallel: int = 16,
+    max_parallel: int = 64,
     model: str = "flash",
     dry_run: bool = False,
-    adaptive: bool = True,
+    allow_net: bool = False,
     worker_timeout: float = 600,
     heartbeat_interval: float = 30,
 ) -> int:
@@ -393,8 +393,19 @@ def run_scheduler(
     if state_path.exists():
         state = Scheduler.load_state(state_path)
         sched = Scheduler(dag, state)
-        current_parallel = state.get("current_parallel", 1)
-        _log(f"Resumed from state: {sched.state['completed']}/{sched.state['total']} complete")
+        reset_count = 0
+        for fid, fstate in sched.state["files"].items():
+            if fstate["status"] in ("building", "failed", "blocked"):
+                fstate["status"] = "pending"
+                fstate["worker_pid"] = None
+                fstate["error"] = None
+                reset_count += 1
+                old_session = sessions_dir / f"{fid}.jsonl"
+                if old_session.exists():
+                    old_session.unlink()
+        sched.state["failed"] = 0
+        sched.state["blocked"] = 0
+        _log(f"Resumed from state: {sched.state['completed']}/{sched.state['total']} complete, {reset_count} reset to pending")
     else:
         sched = Scheduler(dag)
         sched.place_stubs(output_dir)
@@ -424,13 +435,13 @@ def run_scheduler(
     except OSError as e:
         _log(f"Alert pipe unavailable ({e}), running without alerts")
 
-    current_parallel = 1 if adaptive else max_parallel
+    current_parallel = max_parallel
     sched.state["current_parallel"] = current_parallel
     active_workers: Dict[str, subprocess.Popen] = {}
     stall_checked: Set[str] = set()
     last_heartbeat = time.time()
 
-    _log(f"Adaptive concurrency: starting at {current_parallel} (cap {max_parallel})")
+    _log(f"Concurrency: {current_parallel}")
     _log(f"Worker timeout: {_format_duration(worker_timeout)}, heartbeat every {_format_duration(heartbeat_interval)}")
 
     while not sched.is_done():
@@ -453,32 +464,27 @@ def run_scheduler(
                         _log(f"COMPLETE: {fid} ({fdef['path']}) [{_format_duration(rt)}, {turns}t]")
                         if alert:
                             alert.send("complete", fid, f"{fdef['path']} {_format_duration(rt)} {turns}t")
-                        if current_parallel < max_parallel:
-                            old = current_parallel
-                            current_parallel = min(max_parallel, current_parallel * 2)
-                            sched.state["current_parallel"] = current_parallel
-                            _log(f"ADAPT: {old} -> {current_parallel}")
-                            if alert:
-                                alert.send("adapt", "", f"{old}->{current_parallel}")
                     except ValueError as e:
-                        _log(f"FATAL: {fid} - {e} [{turns}t]")
+                        sched.mark_failed(fid, str(e))
+                        _log(f"FAILED: {fid} - {e} [{turns}t]")
                         if alert:
-                            alert.send("fatal", fid, str(e))
-                        sched.save_state(state_path)
-                        _kill_all(active_workers)
-                        if alert:
-                            alert.close()
-                        return 1
+                            alert.send("failed", fid, str(e))
                 else:
-                    sched.mark_failed(fid, f"worker exited {ret}")
-                    _log(f"FATAL: {fid} - exit code {ret} [{turns}t]")
-                    if alert:
-                        alert.send("fatal", fid, f"exit {ret}")
-                    sched.save_state(state_path)
-                    _kill_all(active_workers)
-                    if alert:
-                        alert.close()
-                    return 1
+                    if turns == 0 and sched.state["files"][fid].get("retries", 0) < 3:
+                        sched.state["files"][fid]["retries"] = sched.state["files"][fid].get("retries", 0) + 1
+                        sched.state["files"][fid]["status"] = "pending"
+                        sched.state["files"][fid]["worker_pid"] = None
+                        old_session = sessions_dir / f"{fid}.jsonl"
+                        if old_session.exists():
+                            old_session.unlink()
+                        _log(f"RETRY: {fid} - exit code {ret}, 0 turns (infra failure), attempt {sched.state['files'][fid]['retries']}")
+                        if alert:
+                            alert.send("retry", fid, f"exit {ret} 0t")
+                    else:
+                        sched.mark_failed(fid, f"worker exited {ret}")
+                        _log(f"FAILED: {fid} - exit code {ret} [{turns}t]")
+                        if alert:
+                            alert.send("failed", fid, f"exit {ret}")
                 sched.save_state(state_path)
             else:
                 # Idle-based tiered timeout:
@@ -520,14 +526,10 @@ def run_scheduler(
                 proc.kill()
             fdef = sched.files_by_id[fid]
             sched.mark_failed(fid, f"timeout: {reason}")
-            _log(f"FATAL: {fid} ({fdef['path']}) — {reason}")
+            _log(f"FAILED: {fid} ({fdef['path']}) — {reason}")
             if alert:
-                alert.send("fatal", fid, reason)
+                alert.send("failed", fid, reason)
             sched.save_state(state_path)
-            _kill_all(active_workers)
-            if alert:
-                alert.close()
-            return 1
 
         for fid in completed_ids:
             del active_workers[fid]
@@ -546,7 +548,7 @@ def run_scheduler(
                 cmd = [
                     "ds",
                     "--session", str(sessions_dir / f"{fid}.jsonl"),
-                    "--mcp", f"{lockbox_server} {output_dir} --log {lockbox_log}",
+                    "--mcp", f"{lockbox_server} {output_dir} --log {lockbox_log}{' --allow-net' if allow_net else ''}",
                     "--mcp-config", str(mcp_config_path),
                     "--context", str(trunk_path),
                     "--context", str(brief_path),
@@ -557,7 +559,11 @@ def run_scheduler(
                     "--think-out", str(out_dir / f"{fid}.think"),
                     "--usage-out", str(out_dir / f"{fid}.usage"),
                     f"Implement {fdef['path']} according to the contract. "
-                    f"Write the file to {fdef['path']} using your write_file tool.",
+                    f"Write the file to {fdef['path']} using your write_file tool. "
+                    f"For large files, build incrementally: write a skeleton with "
+                    f"stubs first, verify it loads/compiles, then fill in each "
+                    f"function one at a time using edit_file. Do not try to write "
+                    f"the entire file in one shot.",
                 ]
 
                 sched.state["files"][fid]["status"] = "building"
@@ -648,17 +654,17 @@ def main():
     parser.add_argument("dag", type=Path, help="Path to cbtdag JSON with files[]")
     parser.add_argument("trunk", type=Path, help="Path to trunk context (mimepack)")
     parser.add_argument("output_dir", type=Path, help="Output directory for built files")
-    parser.add_argument("--max-parallel", type=int, default=16, help="concurrency ceiling")
-    parser.add_argument("--no-adaptive", action="store_true", help="disable adaptive concurrency, use --max-parallel directly")
+    parser.add_argument("--max-parallel", type=int, default=64, help="concurrency ceiling")
     parser.add_argument("--model", default="flash")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--allow-net", action="store_true", help="allow network access in lockbox sandbox")
     parser.add_argument("--timeout", type=float, default=600, help="per-worker timeout in seconds (default 600)")
     parser.add_argument("--heartbeat", type=float, default=30, help="heartbeat interval in seconds (default 30)")
     args = parser.parse_args()
     sys.exit(run_scheduler(
         args.dag, args.trunk, args.output_dir,
         args.max_parallel, args.model, args.dry_run,
-        adaptive=not args.no_adaptive,
+        allow_net=args.allow_net,
         worker_timeout=args.timeout,
         heartbeat_interval=args.heartbeat,
     ))
