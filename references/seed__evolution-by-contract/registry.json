@@ -1,0 +1,317 @@
+{
+  "version": "1.0.0",
+  "generated": "2026-07-26",
+  "generated_by": "cbtdag seed",
+  "description": "Evolution by Contract — capability category registry. Every category has a frozen abstract interface. Implementations satisfy it structurally and pass the validation suite.",
+  "stability_tiers": {
+    "stable": "Interface is frozen. Breaking changes require a major version bump and migration guide.",
+    "evolving": "New methods may be added. Existing methods will not be removed without a migration path.",
+    "experimental": "Interface may change or be removed. Use in production at your own risk."
+  },
+  "categories": [
+    {
+      "name": "Transport",
+      "layer": 4,
+      "stability": "stable",
+      "description": "Sequential request/response pipe. Every transport in the system implements this interface.",
+      "abstract_methods": [
+        {"name": "start", "signature": "(handler: RequestHandler) -> None", "description": "Begin accepting requests. Handler is called for each incoming request."},
+        {"name": "stop", "signature": "() -> None", "description": "Gracefully stop accepting new requests. Drain in-flight."},
+        {"name": "handle", "signature": "(request: Request) -> Response", "description": "Process a single request. Used programmatically when not in server mode."}
+      ],
+      "known_implementations": [
+        {"name": "RESTTransport", "language": "python", "description": "HTTP REST API via FastHTML or Flask. Browser, curl, any HTTP client.", "tradeoffs": "Ubiquitous, well-understood. Overhead per request. Stateless by default."},
+        {"name": "MCPTransport", "language": "python", "description": "Model Context Protocol server. AI agents discover and call tools.", "tradeoffs": "Agent-native. Emerging standard. Smaller ecosystem than REST."},
+        {"name": "WSTransport", "language": "python", "description": "WebSocket bidirectional pipe for real-time push.", "tradeoffs": "Persistent connection, low latency. Needs connection management. Overkill for request/response."},
+        {"name": "FUSETransport", "language": "python", "description": "Filesystem operations mapped to internal handlers. read/write/list → handler calls.", "tradeoffs": "Zero-protocol: standard file tools just work. FUSE has platform quirks. Slow for many small ops."},
+        {"name": "StdioTransport", "language": "python", "description": "stdin/stdout pipe for CLI and Unix composability.", "tradeoffs": "Dead simple. No network needed. Single-connection only."},
+        {"name": "SocketTransport", "language": "python", "description": "Unix domain socket for local IPC.", "tradeoffs": "Fast local communication. Unix-only. No auth by default."}
+      ],
+      "validate_suite": ["start_stop_cycle", "handle_returns_response", "concurrent_handlers"],
+      "notes": "All transports are congruent: same interface, different wire format. Swapping REST for MCP is a one-line config change."
+    },
+    {
+      "name": "DocumentStore",
+      "layer": 1,
+      "stability": "stable",
+      "description": "Searchable document CRUD with filtering. The universal storage abstraction.",
+      "abstract_methods": [
+        {"name": "get", "signature": "(id: str) -> Document | None", "description": "Retrieve a document by ID. Returns None if not found."},
+        {"name": "put", "signature": "(doc: Document) -> str", "description": "Create or update a document. Returns the document ID."},
+        {"name": "search", "signature": "(query: str, limit: int = 20) -> SearchResult", "description": "Full-text search. SearchResult must expose .items (list) and .total_count (int)."},
+        {"name": "list", "signature": "(filter: dict | None = None) -> list[DocumentSummary]", "description": "List documents, optionally filtered. DocumentSummary is id + title + updated_at."},
+        {"name": "delete", "signature": "(id: str) -> bool", "description": "Delete a document. Returns True if it existed."}
+      ],
+      "known_implementations": [
+        {"name": "SQLiteDocumentStore", "language": "python", "description": "SQLite-backed, FTS5 full-text search. WAL mode for concurrent reads.", "tradeoffs": "Zero-config, single-machine. Not distributed. ~100MB practical ceiling before perf tuning."},
+        {"name": "MemoryDocumentStore", "language": "python", "description": "In-memory dict-backed store. No persistence.", "tradeoffs": "Fastest possible. Data lost on restart. For testing and ephemeral use only."}
+      ],
+      "validate_suite": ["put_get_roundtrip", "search_returns_searchresult", "empty_search_doesnt_crash", "list_respects_filter", "get_nonexistent_returns_none", "put_empty_document"],
+      "notes": "SearchResult is a named type with .items and .total_count, not a raw list. This distinction matters for pagination."
+    },
+    {
+      "name": "SearchProvider",
+      "layer": 2,
+      "stability": "stable",
+      "description": "Full-text or semantic search over a document corpus. Wrapped by DocumentStore, not called directly by consumers.",
+      "abstract_methods": [
+        {"name": "index", "signature": "(doc: Document) -> None", "description": "Add or update a document in the search index."},
+        {"name": "search", "signature": "(query: str, limit: int = 20) -> SearchResult", "description": "Execute a search query. Returns ranked SearchResult."},
+        {"name": "reindex", "signature": "() -> None", "description": "Rebuild the entire search index from the backing DocumentStore."},
+        {"name": "deindex", "signature": "(id: str) -> None", "description": "Remove a document from the index."}
+      ],
+      "known_implementations": [
+        {"name": "FTS5Search", "language": "python", "description": "SQLite FTS5-backed full-text search. Zero external dependencies.", "tradeoffs": "Fast, simple. No semantic understanding. CJK needs tokenizer configuration."},
+        {"name": "VectorSearch", "language": "python", "description": "Semantic search via embedding vectors. Needs an embedding model.", "tradeoffs": "Catches synonyms and conceptual matches. Slower indexing. Requires embedding model (local or API)."},
+        {"name": "HybridSearch", "language": "python", "description": "Combines FTS5 and VectorSearch with Reciprocal Rank Fusion.", "tradeoffs": "Best of both. Most complex. Requires both backends. Recommended for production when exact + semantic both matter."}
+      ],
+      "validate_suite": ["index_then_search_finds_document", "search_returns_searchresult", "empty_search_doesnt_crash", "deindex_removes_from_search", "reindex_restores_deindexed"],
+      "notes": "SearchProvider is a lower-level interface than DocumentStore.search(). DocumentStore may delegate to SearchProvider internally, but consumers only call DocumentStore."
+    },
+    {
+      "name": "GraphIndex",
+      "layer": 2,
+      "stability": "stable",
+      "description": "Directed graph of relationships between entities. Used for wikilinks, backlinks, knowledge graphs.",
+      "abstract_methods": [
+        {"name": "add_edge", "signature": "(source: str, target: str, edge_type: str) -> None", "description": "Add a directed edge. edge_type indicates the relationship kind (wikilink, embed, tag)."},
+        {"name": "backlinks", "signature": "(node: str) -> list[Edge]", "description": "All edges that point TO this node."},
+        {"name": "outlinks", "signature": "(node: str) -> list[Edge]", "description": "All edges that point FROM this node."},
+        {"name": "subgraph", "signature": "(node: str, depth: int = 1) -> Graph", "description": "The subgraph centered on node, expanded to depth hops."},
+        {"name": "remove_node", "signature": "(node: str) -> None", "description": "Remove a node and all its edges."}
+      ],
+      "known_implementations": [
+        {"name": "SQLiteGraphIndex", "language": "python", "description": "SQLite-backed edges table with source/target/type columns.", "tradeoffs": "Simple, same DB as everything else. Graph traversal requires recursive CTEs. Not optimized for pathfinding."},
+        {"name": "MemoryGraphIndex", "language": "python", "description": "In-memory adjacency list. No persistence.", "tradeoffs": "Fastest traversal. Data lost on restart. For testing only."}
+      ],
+      "validate_suite": ["add_edge_then_backlinks", "outlinks_symmetric", "remove_node_removes_edges", "subgraph_depth_bounds"],
+      "notes": "Node IDs are typically document IDs or paths. Edge types are domain-specific (wikilink, embed, tag, parent, etc.)."
+    },
+    {
+      "name": "BlobStore",
+      "layer": 1,
+      "stability": "stable",
+      "description": "Binary large object storage. Attachments, exports, backups, cached renders.",
+      "abstract_methods": [
+        {"name": "put", "signature": "(key: str, data: bytes, content_type: str = 'application/octet-stream') -> str", "description": "Store a blob. Returns the key."},
+        {"name": "get", "signature": "(key: str) -> tuple[bytes, str] | None", "description": "Retrieve a blob. Returns (data, content_type) or None."},
+        {"name": "delete", "signature": "(key: str) -> bool", "description": "Delete a blob. Returns True if it existed."},
+        {"name": "list", "signature": "(prefix: str = '') -> list[str]", "description": "List blob keys with the given prefix."}
+      ],
+      "known_implementations": [
+        {"name": "FilesystemBlobStore", "language": "python", "description": "Directory on disk. Keys map to file paths.", "tradeoffs": "Zero config. Works with any filesystem tool. Not distributed. Directory structure is the API."},
+        {"name": "MemoryBlobStore", "language": "python", "description": "In-memory dict. No persistence.", "tradeoffs": "Fastest. Data lost on restart. For testing and caching only."}
+      ],
+      "validate_suite": ["put_get_roundtrip", "delete_removes", "list_respects_prefix", "get_nonexistent_returns_none"],
+      "notes": "Keys are opaque strings, typically path-like ('attachments/2026/img.png'). The implementation decides how to map keys to storage."
+    },
+    {
+      "name": "KVConfig",
+      "layer": 1,
+      "stability": "stable",
+      "description": "Typed key-value configuration with optional schema validation.",
+      "abstract_methods": [
+        {"name": "get", "signature": "(key: str) -> Any", "description": "Retrieve a config value. Raises KeyError if not found."},
+        {"name": "set", "signature": "(key: str, value: Any) -> None", "description": "Set a config value. Validates against schema if one is registered."},
+        {"name": "schema", "signature": "() -> dict | None", "description": "Return the JSON Schema for all known keys, or None if no schema is registered."},
+        {"name": "all", "signature": "() -> dict[str, Any]", "description": "Return all config as a dict."}
+      ],
+      "known_implementations": [
+        {"name": "JSONFileKVConfig", "language": "python", "description": "JSON file on disk. Atomic writes.", "tradeoffs": "Human-readable, git-diffable. Not suitable for high-frequency writes."},
+        {"name": "EnvVarConfig", "language": "python", "description": "Environment variables with prefix namespacing.", "tradeoffs": "12-factor app compatible. No persistence. String values only."}
+      ],
+      "validate_suite": ["set_then_get_roundtrip", "schema_enforces_types", "all_returns_copy"],
+      "notes": "Use JSONFileKVConfig for persistent config (theme, preferences). Use EnvVarConfig for runtime overrides (port, vault path). Stack them: EnvVarConfig overrides JSONFileKVConfig."
+    },
+    {
+      "name": "EventBus",
+      "layer": 3,
+      "stability": "stable",
+      "description": "Internal publish/subscribe messaging. Components communicate without direct coupling.",
+      "abstract_methods": [
+        {"name": "publish", "signature": "(topic: str, payload: Any) -> None", "description": "Publish an event to a topic. All subscribers are notified."},
+        {"name": "subscribe", "signature": "(topic: str, handler: Callable) -> None", "description": "Register a handler for a topic. Handler receives (topic, payload)."},
+        {"name": "unsubscribe", "signature": "(topic: str, handler: Callable) -> None", "description": "Remove a handler from a topic."}
+      ],
+      "known_implementations": [
+        {"name": "InProcessEventBus", "language": "python", "description": "Single-process pub/sub with synchronous dispatch.", "tradeoffs": "Zero dependencies. Synchronous: slow handlers block publishers. For single-process use only."}
+      ],
+      "validate_suite": ["publish_delivers_to_subscriber", "unsubscribe_stops_delivery", "no_subscribers_doesnt_crash"],
+      "notes": "The EventBus is the connective tissue of a hypergranular system. Without it, modules couple directly. With it, they don't need to know about each other."
+    },
+    {
+      "name": "SyncEngine",
+      "layer": 3,
+      "stability": "evolving",
+      "description": "Bidirectional reconciliation between two data stores.",
+      "abstract_methods": [
+        {"name": "reconcile", "signature": "(store_a: DocumentStore, store_b: Any, strategy: SyncStrategy) -> SyncReport", "description": "Reconcile two stores. Changes flow both ways per the strategy. Returns what was changed."},
+        {"name": "dry_run", "signature": "(store_a: DocumentStore, store_b: Any, strategy: SyncStrategy) -> SyncReport", "description": "Preview what reconcile() would do without making changes."}
+      ],
+      "known_implementations": [
+        {"name": "BidirectionalSync", "language": "python", "description": "Full bidirectional reconciliation. Changes in either store propagate to the other.", "tradeoffs": "Complete sync. Higher latency. Needs change detection on both sides."}
+      ],
+      "validate_suite": ["reconcile_empty_stores", "reconcile_new_in_a_propagates_to_b", "reconcile_conflict_uses_strategy"],
+      "notes": "The store_b type is intentionally loose — it could be a filesystem, a remote API, another database. The SyncEngine doesn't care about the implementation, only that it supports get/put/delete."
+    },
+    {
+      "name": "SyncStrategy",
+      "layer": 3,
+      "stability": "stable",
+      "description": "Conflict resolution policy for SyncEngine. Pure strategy: no state, no dependencies.",
+      "abstract_methods": [
+        {"name": "resolve", "signature": "(conflict: SyncConflict) -> Resolution", "description": "Given a conflict (two versions of the same document), return a resolution."}
+      ],
+      "known_implementations": [
+        {"name": "LastWriteWins", "language": "python", "description": "Whichever version has the newer timestamp wins.", "tradeoffs": "Simple. Can lose data if clocks are skewed. Good enough for single-user."},
+        {"name": "ThreeWayMerge", "language": "python", "description": "Diff-based merge with common ancestor. Produces a merged document.", "tradeoffs": "Preserves both changes. Needs ancestor tracking. Best for collaborative editing."},
+        {"name": "ManualConflict", "language": "python", "description": "Flag the conflict for human resolution. Both versions preserved.", "tradeoffs": "Safest. Blocks automation. Good for high-stakes data."}
+      ],
+      "validate_suite": ["resolve_empty_conflict", "resolve_identical_versions"],
+      "notes": "SyncConflict carries (doc_id, version_a, version_b, common_ancestor). Resolution carries (resolved_doc, strategy_used, note)."
+    },
+    {
+      "name": "ChangeDetector",
+      "layer": 3,
+      "stability": "stable",
+      "description": "Watches a resource for changes and notifies subscribers. Used by SyncEngine to know when to reconcile.",
+      "abstract_methods": [
+        {"name": "watch", "signature": "(path: str) -> None", "description": "Start watching a path for changes."},
+        {"name": "on_change", "signature": "(callback: Callable) -> None", "description": "Register a callback for change events. Callback receives (path, change_type)."},
+        {"name": "unwatch", "signature": "(path: str) -> None", "description": "Stop watching a path."}
+      ],
+      "known_implementations": [
+        {"name": "InotifyWatcher", "language": "python", "description": "Linux inotify-based file watcher.", "tradeoffs": "Kernel-level, near-zero latency. Linux only."},
+        {"name": "PollingDetector", "language": "python", "description": "Periodic mtime comparison. Works everywhere.", "tradeoffs": "Portable. Latency = polling interval. CPU cost for large directory trees."},
+        {"name": "ContentHashDetector", "language": "python", "description": "SHA256 comparison. Detects content changes, not just mtime.", "tradeoffs": "Most accurate. Most expensive. For high-integrity use cases."},
+        {"name": "MtimeDetector", "language": "python", "description": "mtime comparison. Fast, simple, misses changes that don't update mtime.", "tradeoffs": "Cheapest. Can miss changes (some tools preserve mtime). Good default."}
+      ],
+      "validate_suite": ["watch_then_modify_triggers_callback", "unwatch_stops_callbacks", "watch_nonexistent_path_handled"],
+      "notes": "On Windows, use ReadDirectoryChangesW via ctypes instead of inotify. The abstract interface is the same; the implementation detail is per-platform."
+    },
+    {
+      "name": "Cache",
+      "layer": 0,
+      "stability": "stable",
+      "description": "Time-to-live key-value cache. For expensive computations whose results can be reused.",
+      "abstract_methods": [
+        {"name": "get", "signature": "(key: str) -> Any | None", "description": "Retrieve a cached value. Returns None if expired or not found."},
+        {"name": "set", "signature": "(key: str, value: Any, ttl: float | None = None) -> None", "description": "Cache a value. ttl in seconds. None = use default TTL."},
+        {"name": "invalidate", "signature": "(key: str) -> None", "description": "Remove a key from the cache."},
+        {"name": "clear", "signature": "() -> None", "description": "Remove all entries."}
+      ],
+      "known_implementations": [
+        {"name": "LRUCache", "language": "python", "description": "Least-recently-used eviction with TTL support.", "tradeoffs": "Bounded memory. Evicts cold entries. Good general-purpose cache."},
+        {"name": "TTLCache", "language": "python", "description": "Time-to-live only. No eviction based on access patterns.", "tradeoffs": "Simpler than LRU. Unbounded if TTLs are long. Good when access patterns don't matter."},
+        {"name": "NoOpCache", "language": "python", "description": "Accepts everything, returns nothing. For disabling caching without code changes.", "tradeoffs": "Zero overhead. Useful in dev to ensure you're not accidentally relying on stale cache."}
+      ],
+      "validate_suite": ["set_then_get_within_ttl", "get_expired_returns_none", "invalidate_returns_none", "clear_removes_all"],
+      "notes": "Each cache instance is independent. The graph layout cache and the frontmatter parse cache can use different TTLs and eviction policies."
+    },
+    {
+      "name": "Queue",
+      "layer": 1,
+      "stability": "evolving",
+      "description": "Async work queue for jobs that shouldn't block the request cycle.",
+      "abstract_methods": [
+        {"name": "enqueue", "signature": "(job: dict) -> str", "description": "Add a job to the queue. Returns the job ID."},
+        {"name": "dequeue", "signature": "() -> dict | None", "description": "Claim the next available job. Returns None if queue is empty."},
+        {"name": "ack", "signature": "(job_id: str, result: Any | None = None) -> None", "description": "Mark a job as completed with an optional result."},
+        {"name": "nack", "signature": "(job_id: str, error: str) -> None", "description": "Mark a job as failed with an error message."}
+      ],
+      "known_implementations": [
+        {"name": "InMemoryQueue", "language": "python", "description": "In-process queue with FIFO ordering.", "tradeoffs": "Zero dependencies. Jobs lost on restart. For dev and single-process use only."},
+        {"name": "SQLiteQueue", "language": "python", "description": "SQLite-backed persistent queue.", "tradeoffs": "Survives restarts. Same DB as everything else. Single-reader by default."}
+      ],
+      "validate_suite": ["enqueue_then_dequeue", "empty_queue_returns_none", "ack_removes_job", "nack_preserves_for_retry"],
+      "notes": "Job is a dict with at minimum: {type: str, payload: Any}. Implementations may add metadata (created_at, attempts, priority)."
+    },
+    {
+      "name": "Serializer",
+      "layer": 0,
+      "stability": "stable",
+      "description": "Convert between internal objects and wire/disk formats.",
+      "abstract_methods": [
+        {"name": "serialize", "signature": "(obj: Any) -> bytes | str", "description": "Convert an object to its serialized form (bytes for binary, str for text)."},
+        {"name": "deserialize", "signature": "(data: bytes | str) -> Any", "description": "Convert serialized data back to an object."}
+      ],
+      "known_implementations": [
+        {"name": "JSONSerializer", "language": "python", "description": "JSON serialization. The universal interchange format.", "tradeoffs": "Every language has a JSON parser. No binary support. No comments."},
+        {"name": "YAMLSerializer", "language": "python", "description": "YAML 1.2 serialization. Human-writable config format.", "tradeoffs": "Readable, supports comments. Slower than JSON. Security concerns with unsafe YAML."},
+        {"name": "MarkdownSerializer", "language": "python", "description": "Markdown with YAML frontmatter. Note format.", "tradeoffs": "Human-readable, LLM-native. Lossy for complex nested data. Frontmatter handles metadata."},
+        {"name": "HTMLSerializer", "language": "python", "description": "HTML output for rendering. Used by the static site exporter.", "tradeoffs": "Renderable in any browser. Not round-trippable — HTML → markdown is lossy."}
+      ],
+      "validate_suite": ["serialize_deserialize_roundtrip", "empty_object", "special_characters"],
+      "notes": "Prefer str output when the format is human-readable (JSON, YAML, Markdown). Prefer bytes when it's binary or the consumer expects bytes."
+    },
+    {
+      "name": "Parser",
+      "layer": 0,
+      "stability": "stable",
+      "description": "Parse raw text into structured ASTs.",
+      "abstract_methods": [
+        {"name": "parse", "signature": "(input: str) -> AST", "description": "Parse raw text into an abstract syntax tree. The AST type varies by parser."}
+      ],
+      "known_implementations": [
+        {"name": "MarkdownParser", "language": "python", "description": "CommonMark + GFM + Obsidian extensions (callouts, wikilinks, embeds).", "tradeoffs": "Standard markdown with vault-specific extensions. The most-used parser in Dragonglass."},
+        {"name": "YAMLParser", "language": "python", "description": "YAML 1.2 frontmatter extraction from markdown files.", "tradeoffs": "Extracts the --- delimited block. Returns (frontmatter_dict, body_text)."},
+        {"name": "WikilinkParser", "language": "python", "description": "Extracts [[wikilinks]] from markdown text. Returns link type, target, alias.", "tradeoffs": "Specialized, fast. Used by LinkIndex to populate the graph on write."},
+        {"name": "CanvasJSONParser", "language": "python", "description": ".canvas JSON format parser. Produces nodes and edges.", "tradeoffs": "Obsidian-specific. Stable format, well-documented."}
+      ],
+      "validate_suite": ["parse_empty_string", "parse_valid_input", "parse_malformed_input_graceful"],
+      "notes": "Parsers are pure functions: text in, AST out. No side effects. No state. The AST format is parser-specific and documented per implementation."
+    },
+    {
+      "name": "Renderer",
+      "layer": 0,
+      "stability": "evolving",
+      "description": "Convert structured data to visual output. Frontend-side, but defined here for interface congruity.",
+      "abstract_methods": [
+        {"name": "render", "signature": "(data: Any) -> str", "description": "Render structured data to a displayable format (HTML, SVG, Mermaid string)."}
+      ],
+      "known_implementations": [
+        {"name": "MarkdownRenderer", "language": "javascript", "description": "Markdown AST → HTML. Used by the editor's live preview.", "tradeoffs": "Extensible via plugins. Multiple flavors (CommonMark, GFM, Obsidian extensions)."},
+        {"name": "CodeRenderer", "language": "javascript", "description": "Syntax-highlighted code blocks. Wraps a highlighting library.", "tradeoffs": "Language detection, theme support. Heavy dependency (grammars for 100+ languages)."},
+        {"name": "DiagramRenderer", "language": "javascript", "description": "Mermaid.js → SVG. Inline diagrams in notes.", "tradeoffs": "Mermaid is ubiquitous. D2 and Graphviz could be alternate backends."},
+        {"name": "MathRenderer", "language": "javascript", "description": "LaTeX → rendered math. KaTeX or MathJax.", "tradeoffs": "KaTeX is faster, MathJax is more complete. Both are large dependencies."},
+        {"name": "GraphRenderer", "language": "javascript", "description": "D3.js force-directed graph. Used for knowledge graph and blueprint views.", "tradeoffs": "D3 is powerful but verbose. Cytoscape.js is a simpler alternative for graph-only rendering."},
+        {"name": "MermaidBlueprintSerializer", "language": "python", "description": "BlueprintState → Mermaid graph diagram string. Backend-side, but implements the Renderer interface.", "tradeoffs": "Text output, not DOM. Renders anywhere Mermaid is supported. Static, not interactive."}
+      ],
+      "validate_suite": ["render_empty_input", "render_valid_input", "render_malformed_input_graceful"],
+      "notes": "Most Renderers run in the browser (JavaScript). The interface is defined here for congruity, but implementations may be in different languages and runtimes."
+    },
+    {
+      "name": "Logger",
+      "layer": 0,
+      "stability": "stable",
+      "description": "Structured or unstructured logging with configurable levels.",
+      "abstract_methods": [
+        {"name": "log", "signature": "(level: str, message: str, context: dict | None = None) -> None", "description": "Log a message at the given level with optional structured context."}
+      ],
+      "known_implementations": [
+        {"name": "ConsoleLogger", "language": "python", "description": "Human-readable output to stderr.", "tradeoffs": "Zero config. Good for dev. Hard to parse for automation."},
+        {"name": "StructuredLogger", "language": "python", "description": "JSON Lines output. One JSON object per line.", "tradeoffs": "Machine-parseable. Less readable for humans. Good for production."},
+        {"name": "NoOpLogger", "language": "python", "description": "Accepts everything, outputs nothing.", "tradeoffs": "Zero overhead. For tests and benchmarks."}
+      ],
+      "validate_suite": ["log_all_levels", "context_preserved", "noop_silent"],
+      "notes": "Levels: debug, info, warning, error, critical. Context is arbitrary key-value pairs. The StructuredLogger should include timestamp, level, and logger name automatically."
+    },
+    {
+      "name": "Metrics",
+      "layer": 0,
+      "stability": "evolving",
+      "description": "Application metrics: counters, gauges, histograms.",
+      "abstract_methods": [
+        {"name": "counter", "signature": "(name: str, value: int = 1, tags: dict | None = None) -> None", "description": "Increment a counter by value."},
+        {"name": "gauge", "signature": "(name: str, value: float, tags: dict | None = None) -> None", "description": "Set a gauge to a value."},
+        {"name": "histogram", "signature": "(name: str, value: float, tags: dict | None = None) -> None", "description": "Record a value in a histogram."}
+      ],
+      "known_implementations": [
+        {"name": "InMemoryMetrics", "language": "python", "description": "In-process metrics. Queryable via API, lost on restart.", "tradeoffs": "Zero dependencies. Good for dev and dashboards. Not for production monitoring."},
+        {"name": "NoOpMetrics", "language": "python", "description": "Accepts everything, records nothing. For tests.", "tradeoffs": "Zero overhead."}
+      ],
+      "validate_suite": ["counter_increments", "gauge_sets_value", "histogram_records"],
+      "notes": "The Prometheus implementation (PrometheusMetrics) is a planned addition. Tags map to Prometheus labels."
+    }
+  ]
+}
