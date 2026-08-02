@@ -72,17 +72,43 @@ washes at its own phase boundaries. It does not re-wash the parent's frozen
 boundary contract — that was washed before it froze, and the frozen boundary is
 the recursion invariant.
 
+## How long a cycle runs
+
+However long it takes. There is no way to know how much is in the window until
+you go and look, so a cap set below what is actually in there just stops the
+sweep short of the thing it was for. Only an empty pass ends a cycle.
+
+Observed distribution, for calibration:
+
+| Passes | How common | Reading |
+|---|---|---|
+| 0 — clean immediately | Happens | The window really was clean. Not suspicious on its own. |
+| 1–2 | Typical | Normal healthy cycle. |
+| 15–20 | Unremarkable on a long conversation about a complex system | Fine as long as yields are shrinking. |
+| ~50 | Rare, and strongly associated with the importance qualifier never being applied | The machine now applies it automatically once yields stall, so this failure mode is largely engineered out. |
+| 20+, high volume | Seen once at 243 findings, which produced a 2000-line design spec | Genuinely productive, but a good share were false positives. |
+
+Past roughly 20 passes, treat your own admissions with skepticism rather than
+treating the cycle as broken. The bar for slot A goes up: if you cannot say
+concretely what breaks and where, it is a B. The machine issues this reminder on
+its own at `wash.skepticism_after_passes`.
+
 ## When it will not converge
 
-Yields that stop shrinking are the machine's cue to add the importance
-qualifier, which it does on its own. If passes keep yielding legitimate findings
-past `wash.escalate_after_passes` (default 6), the phase is not merely unwashed —
-it is underspecified. Stop washing and escalate to Type 0 with the outstanding
-findings. A wash that cannot converge is diagnostic information, not a loop to
-grind.
+Pass count is the wrong signal for this. What matters is whether yields are
+shrinking. Twelve passes running 12→9→7→5→3→1→0 is a healthy cycle doing its job;
+six passes running 3→3→4→3→3→4 is stuck, and stuck for a reason no further
+washing will fix.
 
-Note what that threshold is not: it never ends a converging wash early, and it is
-not a licence to declare clean. It routes a stuck cycle to a human.
+Yields that stop shrinking are the machine's cue to add the importance qualifier,
+which it does on its own. When they *still* will not shrink for
+`wash.escalate_after_stalled_passes` consecutive passes with the qualifier
+already in play, the phase is not merely unwashed — it is underspecified. Take
+the outstanding findings to Type 0.
+
+The machine advises this rather than enforcing it. It will keep asking as long as
+you keep finding, because a cycle that is genuinely still producing is not one a
+threshold should be allowed to kill.
 
 ## Presenting results to the user
 

@@ -140,6 +140,37 @@ def _assert_well_formed(question: str) -> None:
             raise AssertionError(f"group needs at least two real words: {group}")
 
 
+# Observed in practice: many cycles run clean on the first pass; most settle in
+# one or two; fifteen to twenty is unremarkable on a long conversation about a
+# complex system. Fifty has happened — reliably in cases where the importance
+# qualifier was never applied, which the machine now applies on its own. One
+# cycle surfaced 243 items and produced a 2000-line design spec, though a good
+# share of those were false positives.
+#
+# So raw pass count is a poor abort signal. There is no way to know how much is
+# in there until you look, and a cap set below what the window actually holds
+# just stops the sweep short of the thing it was for. What a high count *does*
+# warrant is skepticism about admissions: past roughly twenty passes the
+# false-positive rate climbs, and slot A deserves a higher bar.
+#
+# The real stall signal is yields that will not shrink even after the importance
+# qualifier is in play. That is a phase too underspecified to wash, and it goes
+# to a human.
+
+DEFAULT_SKEPTICISM_AFTER = 20
+DEFAULT_ESCALATE_AFTER_STALLED = 5
+
+
+def stalled_run(counts: list[int]) -> int:
+    """Consecutive most-recent passes that did not look like they were converging."""
+    run = 0
+    for i in range(len(counts), 0, -1):
+        if yields_are_dwindling(counts[:i]):
+            break
+        run += 1
+    return run
+
+
 def yields_are_dwindling(counts: list[int]) -> bool:
     """True while the cycle still looks like it is converging on its own.
 
@@ -285,6 +316,8 @@ def cmd_start(args: argparse.Namespace) -> int:
         "about": args.about,
         "started": now(),
         "state": "washing",
+        "skepticism_after": args.skepticism_after,
+        "escalate_after_stalled": args.escalate_after_stalled,
         "passes": [],
     }
     save_cycle(cycle)
@@ -360,8 +393,33 @@ def cmd_load(args: argparse.Namespace) -> int:
     print()
     print(f"  {question}")
     print()
+    _print_notices(cycle, counts, pass_number)
     _print_already_surfaced(cycle)
     return 0
+
+
+def _print_notices(cycle: dict, counts: list[int], pass_number: int) -> None:
+    """Long cycles and stalled cycles are different problems and get different
+    advice. Neither one ends the cycle — that is still the empty pass."""
+    skepticism_after = cycle.get("skepticism_after", DEFAULT_SKEPTICISM_AFTER)
+    escalate_after = cycle.get("escalate_after_stalled", DEFAULT_ESCALATE_AFTER_STALLED)
+
+    if pass_number >= skepticism_after:
+        print(f"NOTE — {pass_number} passes in. Long cycles are legitimate; there is no")
+        print("way to know how much is in there until you look, and cutting the sweep")
+        print("short defeats it. But the false-positive rate climbs out here, so hold")
+        print("slot A to a higher bar from now on: if you cannot say concretely what")
+        print("breaks and where, it belongs in B.")
+        print()
+
+    stalled = stalled_run(counts)
+    if stalled >= escalate_after:
+        print(f"NOTE — yields have not shrunk for {stalled} passes with the importance")
+        print("qualifier already in play. That usually means the phase is too")
+        print("underspecified to wash rather than merely unswept. Consider stopping and")
+        print("taking what you have to a human. Your call, not the machine's — it will")
+        print("keep asking as long as you keep finding.")
+        print()
 
 
 def _print_already_surfaced(cycle: dict) -> None:
@@ -483,6 +541,13 @@ def main() -> int:
                          help="design | blueprint | executor | worker | <your own>")
     p_start.add_argument("--about", default="", help="what is being washed")
     p_start.add_argument("--cycle", help="explicit cycle id")
+    p_start.add_argument("--skepticism-after", type=int, default=DEFAULT_SKEPTICISM_AFTER,
+                         help="pass count past which slot A admissions get a higher bar "
+                              f"(default {DEFAULT_SKEPTICISM_AFTER}); never ends a cycle")
+    p_start.add_argument("--escalate-after-stalled", type=int,
+                         default=DEFAULT_ESCALATE_AFTER_STALLED,
+                         help="consecutive non-converging passes before the machine "
+                              f"suggests escalating (default {DEFAULT_ESCALATE_AFTER_STALLED})")
 
     p_load = sub.add_parser("load", help="submit one pass into slots A/B/C")
     group = p_load.add_mutually_exclusive_group()

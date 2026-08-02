@@ -74,7 +74,8 @@ Override hierarchy: task/chunk metadata (hints) < manifest < CLI overrides.
     "worker": false,
     "machine_path": ".claude/skills/cbtdag/references/washing_machine.py",
     "record_path": ".cbtdag/wash",
-    "escalate_after_passes": 6,
+    "skepticism_after_passes": 20,
+    "escalate_after_stalled_passes": 5,
     "per_task_overrides": { "task-id": true }
   },
   "execution_constraints": {
@@ -132,10 +133,19 @@ without changing the global default, which is the usual way to use it: off
 broadly, on for the handful of tasks where a silent semantic mismatch would be
 expensive.
 
-`escalate_after_passes` bounds non-convergence. A wash still yielding legitimate
-findings after this many passes means the phase is underspecified rather than
-merely unswept — escalate to Type 0 with what you have. It does not cap a wash
-that is converging normally.
+Neither wash threshold caps a cycle. Only an empty pass ends one.
+
+`skepticism_after_passes` (20) is the point at which slot A admissions should get
+a higher bar, because the false-positive rate climbs on long cycles. The machine
+says so and keeps going.
+
+`escalate_after_stalled_passes` (5) watches yields that will not shrink even with
+the importance qualifier in play. That pattern — not raw pass count — is what
+distinguishes a phase too underspecified to wash from a phase that simply had a
+lot in it. Pass count alone is a bad abort signal: cycles that run fifteen or
+twenty passes while steadily converging are ordinary on a complex system, and a
+cap set below what the window actually holds stops the sweep short of its
+purpose.
 
 Configuration decides **whether a cycle runs**. It never decides when a running
 cycle ends — that belongs to the machine, and routing it back through config
