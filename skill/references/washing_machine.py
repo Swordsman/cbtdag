@@ -593,7 +593,7 @@ def cmd_start(args: argparse.Namespace) -> int:
         "state": "washing",
         "skepticism_after": args.skepticism_after,
         "emphasis_after": args.emphasis_after,
-        "required_empty_passes": args.required_empty_passes,
+        "confidence": args.confidence,
         "escalate_after_stalled": args.escalate_after_stalled,
         "passes": [],
     }
@@ -655,7 +655,7 @@ def cmd_load(args: argparse.Namespace) -> int:
         if entry["slot_a"]:
             break
         trailing_empty += 1
-    required = cycle.get("required_empty_passes", DEFAULT_REQUIRED_EMPTY_PASSES)
+    required = cycle.get("confidence", DEFAULT_REQUIRED_EMPTY_PASSES)
 
     if a == 0 and trailing_empty >= required:
         cycle["state"] = "clean"
@@ -897,10 +897,11 @@ def main() -> int:
     p_start.add_argument("--skepticism-after", type=int, default=DEFAULT_SKEPTICISM_AFTER,
                          help="pass count past which slot A admissions get a higher bar "
                               f"(default {DEFAULT_SKEPTICISM_AFTER}); never ends a cycle")
-    p_start.add_argument("--required-empty-passes", type=int,
+    p_start.add_argument("--confidence", type=int,
                          default=DEFAULT_REQUIRED_EMPTY_PASSES,
-                         help="consecutive empty passes needed to close a cycle "
-                              f"(default {DEFAULT_REQUIRED_EMPTY_PASSES})")
+                         help="closure-confidence level, set by the executor from "
+                              "wash.closure_confidence in the manifest. Higher is "
+                              "more thorough. Not a knob the washing agent chooses.")
     p_start.add_argument("--emphasis-after", type=int, default=DEFAULT_EMPHASIS_AFTER,
                          help="pass count past which the load-bearing rules are "
                               f"re-asserted every pass (default {DEFAULT_EMPHASIS_AFTER})")

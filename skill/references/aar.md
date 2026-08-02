@@ -141,9 +141,9 @@ why, everything left unresolved in C, and the pass the cycle ran clean on.
 
 Worth pulling into an AAR:
 
-- **Pass counts and yield shapes by phase.** Every threshold in `wash.md`
-  (skepticism at 20, stall at 8, emphasis at 10, trend window 6) is set from
-  anecdote. These records are what would replace guesses with numbers.
+- **Pass counts and yield shapes by phase.** Every wash threshold (`wash.*` in
+  the manifest, semantics in the operator notes) is set from anecdote. These
+  records are what would replace guesses with numbers.
 - **Slot A:B:C ratios.** A sweep admitting everything and rejecting nothing is
   the unbalanced-load signature; the ratio across a project shows whether the
   bar held.

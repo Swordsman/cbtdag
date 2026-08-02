@@ -44,6 +44,7 @@ The script refuses to build on any of these, rather than shipping a broken bundl
 - `description` over 1024 characters
 - a reference file cited in `SKILL.md` that is not in the bundle — catches the common failure where a doc is renamed or added to the routing table but never created
 - a dangling symlink under `skill/`
+- a base64-wrapped doc that fails to decode, or decodes without its end marker — a truncated payload is still *valid* base64 and passes every other check, so the marker (`SENTINEL` in the script) is the only thing that distinguishes a whole document from half of one
 - a shipped `.py` that does not parse — this specifically catches a clone made with `core.symlinks=false` (the Windows default), where `skill/references/cbtdag-cli.py` arrives as a 19-byte text file containing `../../cbtdag-cli.py`. It is a real file, not a dangling symlink, so nothing else notices; without this check the build would succeed and ship a bundle with no CLI in it
 
 ## After building
