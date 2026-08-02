@@ -175,3 +175,22 @@ All accept `--json` for machine-readable output. Archive path: `--archive PATH` 
 ```
 export CBTDAG_FILE=/path/to/dag.json    # default dag path
 ```
+
+## Wash gates
+
+The executor's phases are long-running and interleaved, so "end of phase" is
+anchored to artifact boundaries rather than to the clock:
+
+- Before a chunk verification passes — wash the chunk against its boundary contracts
+- Before whole-DAG integration — wash the composition
+- Before escalating anything to Type 0 — wash it first, so what you escalate is the real list
+
+Each must run clean before the gate opens, with one exception: a wash that will
+not converge is itself grounds for escalation, and escalating it does not require
+first getting it clean. Carry the outstanding findings up as they stand. The rule
+is "do not escalate an unexamined list", not "do not escalate until clean" —
+otherwise the two rules deadlock each other.
+
+See `wash.md`. Workers wash their own
+work independently; that is their business, not yours, and re-washing a worker's
+task on their behalf is the interference `worker_autonomy.md` prohibits.

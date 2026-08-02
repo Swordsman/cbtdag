@@ -1,0 +1,512 @@
+#!/usr/bin/env python3
+"""
+THE WASHING MACHINE — context window washing, with the termination decision
+removed from the agent doing the washing.
+
+Please insert any yielded/surfaced/etc findings into the "legit stuff I found
+(heck-yes/good-job/but-only-if-its-legit/no-confabulations,-no-misrepresentations)"
+slot A; and if your search trudged up any irrelevant/illegitimate/etc findings,
+please insert them into the "junk (stinky/gross/not-the-droids-we're-looking-for/nope)"
+slot B (aka wastebin aka trash aka garbage aka rubbish) so that it doesn't get
+surfaced again during this wash cycle. We also have a slot C for any additional
+comments or anything else which you feel compelled or obligated to
+submit/contribute/declare/surface/whatever/etc which does not properly fit into
+slot A or slot B. All submissions must be made in the form of valid JSON objects
+conforming exactly and properly to our specified schema.
+
+(This machine does not accept dollar bills. Contains no serviceable parts, do not
+attempt to repair or open the machine. For assistance, please use slot C.)
+
+WHY THE MACHINE EXISTS
+
+A wash terminates when a pass comes up empty. If the agent doing the washing also
+decides when it has come up empty, then "am I done?" competes for attention with
+"what have I missed?", and an agent that wants to move on is judging its own
+release. The machine takes that decision. The agent looks; the machine decides;
+the agent is told to keep going or told it has run clean. Nobody has to be
+trusted with their own exit.
+
+SUBMISSION SCHEMA
+
+    {
+      "slot_a": [{"finding": str, "why_it_matters": str, "where": str (optional)}],
+      "slot_b": [{"finding": str, "why_junk": str}],
+      "slot_c": [{"note": str}]
+    }
+
+All three keys optional; each must be a list of objects if present. An empty or
+absent slot_a is what ends the cycle.
+
+USAGE
+
+    washing_machine.py start --phase design --about "auth service spec"
+    washing_machine.py load --json '{"slot_a": [...], "slot_b": [...]}'
+    washing_machine.py load --file pass2.json
+    echo '{...}' | washing_machine.py load
+    washing_machine.py --collect-results
+    washing_machine.py --open-up-and-give-me-my-stuff   # same thing
+    washing_machine.py status
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+# ============================================================
+# THE QUESTION
+# ============================================================
+#
+# Phrasing rules, which are load-bearing and not decoration:
+#
+#   - It is a QUESTION, never a statement. "Is there anything...", never
+#     "Find the..." or "Where is the...". It must query the possibility of
+#     results without implying results exist. An agent asked to find something
+#     will find something, and confabulation is worse than a missed pass.
+#   - The A/B/C/etc groups are slash-separated with no whitespace touching the
+#     slashes, at least two real words per group, and "etc" always last.
+#   - It ends with "or anything like that" / "or anything along those lines".
+#   - The importance qualifier ("important/useful/etc") is what drives
+#     convergence. It goes in only once passes stop dwindling — early on it
+#     narrows the sweep before the sweep has done its job.
+#   - The already-surfaced clarifier is omitted on pass 1. Nothing has been
+#     surfaced yet, so on pass 1 it is noise, and an agent that reads a
+#     clarifier as noise once will read it as noise later, when it matters.
+
+ACTION_POOLS = [
+    "forgetting/overlooking/etc",
+    "forgetting/overlooking/missing/neglecting/etc",
+    "forgetting/overlooking/glossing-over/leaving-unexamined/taking-for-granted/etc",
+    "forgetting/overlooking/underestimating/half-checked/assumed-fine/etc",
+]
+
+IMPORTANCE_POOLS = [
+    "important/useful/etc",
+    "important/useful/noteworthy/consequential/etc",
+    "important/useful/load-bearing/quietly-broken/etc",
+]
+
+TAILS = ["or anything like that", "or anything along those lines"]
+
+CLARIFIER = "(Which hasn't already been surfaced this cycle.)"
+
+
+def compose_question(pass_number: int, dwindling: bool) -> str:
+    """Build the question for the given pass.
+
+    `pass_number` is the pass about to be run (1-based). `dwindling` is whether
+    yields have been shrinking; when they have not, the importance qualifier is
+    added to force convergence.
+    """
+    action = ACTION_POOLS[(pass_number - 1) % len(ACTION_POOLS)]
+    tail = TAILS[(pass_number - 1) % len(TAILS)]
+
+    if dwindling:
+        question = f"Is there anything we're {action}, {tail}?"
+    else:
+        importance = IMPORTANCE_POOLS[(pass_number - 1) % len(IMPORTANCE_POOLS)]
+        question = f"Is there anything {importance} we're {action}, {tail}?"
+
+    if pass_number > 1:
+        question = f"{question} {CLARIFIER}"
+
+    _assert_well_formed(question)
+    return question
+
+
+def _assert_well_formed(question: str) -> None:
+    """Guard the phrasing rules against erosion. Cheap, and these are exactly
+    the sort of rules that decay into a statement over enough edits."""
+    if "?" not in question:
+        raise AssertionError("the question must be a question")
+    if not question.startswith("Is there anything"):
+        raise AssertionError("the question must query possibility, not imply results")
+    for group in question.replace("?", " ").split():
+        if "/" not in group:
+            continue
+        if " /" in question or "/ " in question:
+            raise AssertionError("slashes must touch the words they separate")
+        members = group.rstrip(",").split("/")
+        if members[-1] != "etc":
+            raise AssertionError(f"'etc' must close the group: {group}")
+        if len([m for m in members if m != "etc"]) < 2:
+            raise AssertionError(f"group needs at least two real words: {group}")
+
+
+def yields_are_dwindling(counts: list[int]) -> bool:
+    """True while the cycle still looks like it is converging on its own.
+
+    Fewer than three passes is too early to judge — leave it alone. From three
+    passes on, if the last three have not decreased at all, the sweep is not
+    narrowing and the question needs the importance qualifier.
+    """
+    if len(counts) < 3:
+        return True
+    recent = counts[-3:]
+    return recent[-1] < recent[0]
+
+
+# ============================================================
+# CYCLE STATE
+# ============================================================
+
+
+def wash_dir() -> Path:
+    """Where cycle records live.
+
+    Walks upward for an existing `.cbtdag/` the way git looks for `.git`, so a
+    worker running in its own subdirectory still writes into the project's wash
+    log rather than stranding the record in whatever its CWD happened to be.
+    The record is the auditable artifact; a record nobody can collect is no
+    better than a verbal assurance.
+    """
+    override = os.environ.get("CBTDAG_WASH_DIR")
+    if override:
+        return Path(override)
+    here = Path.cwd().resolve()
+    for candidate in [here, *here.parents]:
+        if (candidate / ".cbtdag").is_dir():
+            return candidate / ".cbtdag" / "wash"
+    return Path(".cbtdag/wash")
+
+
+def cycle_path(cycle_id: str) -> Path:
+    return wash_dir() / f"{cycle_id}.json"
+
+
+def current_pointer() -> Path:
+    return wash_dir() / "CURRENT"
+
+
+def resolve_cycle(explicit: str | None) -> str:
+    if explicit:
+        return explicit
+    pointer = current_pointer()
+    if not pointer.is_file():
+        raise SystemExit(
+            "error: no wash cycle in progress. Start one:\n"
+            "  washing_machine.py start --phase <phase> --about <what is being washed>"
+        )
+    return pointer.read_text(encoding="utf-8").strip()
+
+
+def load_cycle(cycle_id: str) -> dict:
+    path = cycle_path(cycle_id)
+    if not path.is_file():
+        raise SystemExit(f"error: no such wash cycle: {cycle_id}")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def save_cycle(cycle: dict) -> None:
+    path = cycle_path(cycle["cycle_id"])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(cycle, indent=2) + "\n", encoding="utf-8")
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+# ============================================================
+# SUBMISSION VALIDATION
+# ============================================================
+
+SLOT_FIELDS = {
+    "slot_a": ({"finding", "why_it_matters"}, {"where"}),
+    "slot_b": ({"finding", "why_junk"}, set()),
+    "slot_c": ({"note"}, set()),
+}
+
+
+def validate_submission(raw: str) -> dict[str, list[dict]]:
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise SystemExit(
+            f"error: submission is not valid JSON ({exc}).\n"
+            "The machine accepts JSON objects only. It does not accept dollar bills."
+        )
+
+    if not isinstance(payload, dict):
+        raise SystemExit("error: submission must be a JSON object, not a bare list or scalar")
+
+    unknown = set(payload) - set(SLOT_FIELDS)
+    if unknown:
+        raise SystemExit(
+            f"error: unknown slot(s): {', '.join(sorted(unknown))}. "
+            f"This machine has three slots: {', '.join(SLOT_FIELDS)}."
+        )
+
+    cleaned: dict[str, list[dict]] = {}
+    for slot, (required, optional) in SLOT_FIELDS.items():
+        items = payload.get(slot, [])
+        if items is None:
+            items = []
+        if not isinstance(items, list):
+            raise SystemExit(f"error: {slot} must be a list of objects")
+        for index, item in enumerate(items):
+            if not isinstance(item, dict):
+                raise SystemExit(f"error: {slot}[{index}] must be an object")
+            missing = required - set(item)
+            if missing:
+                raise SystemExit(
+                    f"error: {slot}[{index}] is missing {', '.join(sorted(missing))}"
+                )
+            extra = set(item) - required - optional
+            if extra:
+                raise SystemExit(
+                    f"error: {slot}[{index}] has unexpected field(s): "
+                    f"{', '.join(sorted(extra))}"
+                )
+            if not str(item.get("finding") or item.get("note") or "").strip():
+                raise SystemExit(f"error: {slot}[{index}] is empty")
+        cleaned[slot] = items
+    return cleaned
+
+
+# ============================================================
+# COMMANDS
+# ============================================================
+
+
+def cmd_start(args: argparse.Namespace) -> int:
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    cycle_id = args.cycle or f"{args.phase}-{stamp}"
+    cycle = {
+        "cycle_id": cycle_id,
+        "phase": args.phase,
+        "about": args.about,
+        "started": now(),
+        "state": "washing",
+        "passes": [],
+    }
+    save_cycle(cycle)
+    current_pointer().parent.mkdir(parents=True, exist_ok=True)
+    current_pointer().write_text(cycle_id + "\n", encoding="utf-8")
+
+    print(f"=== WASH CYCLE {cycle_id} — LOADED ===")
+    print(f"  phase: {args.phase}")
+    if args.about:
+        print(f"  washing: {args.about}")
+    print()
+    print("Pass 1. Sweep your context, then load the machine with what you found.")
+    print()
+    print(f"  {compose_question(1, dwindling=True)}")
+    print()
+    print("Submit with: washing_machine.py load --json '{\"slot_a\": [...]}'")
+    return 0
+
+
+def cmd_load(args: argparse.Namespace) -> int:
+    cycle_id = resolve_cycle(args.cycle)
+    cycle = load_cycle(cycle_id)
+
+    if cycle["state"] == "clean":
+        print(f"=== WASH CYCLE {cycle_id} ALREADY RAN CLEAN ===")
+        print()
+        print("Nothing further to load. Bash the machine with --collect-results.")
+        return 0
+
+    if args.json:
+        raw = args.json
+    elif args.file:
+        raw = Path(args.file).read_text(encoding="utf-8")
+    else:
+        raw = sys.stdin.read()
+    if not raw.strip():
+        raise SystemExit("error: nothing submitted. To declare a clean pass, submit {}")
+
+    submission = validate_submission(raw)
+    pass_number = len(cycle["passes"]) + 1
+    cycle["passes"].append(
+        {"pass": pass_number, "at": now(), **submission}
+    )
+
+    a, b, c = (len(submission[s]) for s in ("slot_a", "slot_b", "slot_c"))
+    print(f"=== WASH CYCLE {cycle_id} — PASS {pass_number} LOGGED ===")
+    print(f"  slot A (legit):  {a}")
+    print(f"  slot B (junk):   {b}")
+    print(f"  slot C (notes):  {c}")
+    print()
+
+    if a == 0:
+        cycle["state"] = "clean"
+        cycle["ran_clean_at"] = now()
+        cycle["clean_on_pass"] = pass_number
+        save_cycle(cycle)
+        total = sum(len(p["slot_a"]) for p in cycle["passes"])
+        print("=== WASH CYCLE COMPLETE ===")
+        print()
+        print(f"Ran clean on pass {pass_number}. {total} legitimate "
+              f"finding{'' if total == 1 else 's'} surfaced across the cycle.")
+        print()
+        print("Bash the machine with --collect-results or "
+              "--open-up-and-give-me-my-stuff to receive your findings; you may "
+              "now present your findings to the user, if appropriate.")
+        return 0
+
+    save_cycle(cycle)
+    counts = [len(p["slot_a"]) for p in cycle["passes"]]
+    question = compose_question(pass_number + 1, yields_are_dwindling(counts))
+
+    print("Not clean yet. Keep going — run another pass.")
+    print()
+    print(f"  {question}")
+    print()
+    _print_already_surfaced(cycle)
+    return 0
+
+
+def _print_already_surfaced(cycle: dict) -> None:
+    """Echo back what is already accounted for, so the clarifier in the question
+    is actionable rather than an appeal to memory."""
+    print("Already accounted for this cycle — do not surface these again:")
+    for entry in cycle["passes"]:
+        for item in entry["slot_a"]:
+            print(f"  [A] {_oneline(item['finding'])}")
+        for item in entry["slot_b"]:
+            print(f"  [B] {_oneline(item['finding'])}")
+
+
+def _oneline(text: str, width: int = 96) -> str:
+    flat = " ".join(str(text).split())
+    return flat if len(flat) <= width else flat[: width - 1] + "…"
+
+
+def cmd_collect(args: argparse.Namespace) -> int:
+    cycle_id = resolve_cycle(args.cycle)
+    cycle = load_cycle(cycle_id)
+
+    if cycle["state"] != "clean" and not args.force:
+        passes = len(cycle["passes"])
+        raise SystemExit(
+            f"error: wash cycle {cycle_id} has not run clean "
+            f"({passes} pass{'' if passes == 1 else 'es'}, last one still yielding).\n"
+            "Keep washing. Contains no serviceable parts; do not attempt to open the "
+            "machine mid-cycle. Use --force only if a human told you to."
+        )
+
+    findings = [
+        {"pass": entry["pass"], **item}
+        for entry in cycle["passes"]
+        for item in entry["slot_a"]
+    ]
+    notes = [item["note"] for entry in cycle["passes"] for item in entry["slot_c"]]
+
+    if args.json:
+        print(json.dumps(
+            {"cycle_id": cycle_id, "phase": cycle["phase"], "about": cycle["about"],
+             "clean_on_pass": cycle.get("clean_on_pass"), "findings": findings,
+             "notes": notes},
+            indent=2,
+        ))
+        return 0
+
+    print(f"=== RESULTS — WASH CYCLE {cycle_id} ===")
+    print(f"  phase:    {cycle['phase']}")
+    if cycle.get("about"):
+        print(f"  washing:  {cycle['about']}")
+    print(f"  passes:   {len(cycle['passes'])} (ran clean on "
+          f"{cycle.get('clean_on_pass', 'n/a')})")
+    print()
+
+    if not findings:
+        print("No findings. The window was clean on the first pass.")
+    for number, item in enumerate(findings, 1):
+        print(f"{number}. {item['finding']}")
+        print(f"   why it matters: {item['why_it_matters']}")
+        if item.get("where"):
+            print(f"   where: {item['where']}")
+        print(f"   (surfaced on pass {item['pass']})")
+        print()
+
+    if notes:
+        print("Slot C — additional comments:")
+        for note in notes:
+            print(f"  - {note}")
+    return 0
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    cycle_id = resolve_cycle(args.cycle)
+    cycle = load_cycle(cycle_id)
+    counts = [len(p["slot_a"]) for p in cycle["passes"]]
+    print(f"cycle:   {cycle_id}")
+    print(f"phase:   {cycle['phase']}")
+    print(f"state:   {cycle['state']}")
+    print(f"passes:  {len(cycle['passes'])}")
+    print(f"yields:  {counts if counts else '(none yet)'}")
+    if cycle["state"] != "clean":
+        print()
+        print(f"  {compose_question(len(counts) + 1, yields_are_dwindling(counts))}")
+    return 0
+
+
+# ============================================================
+# ENTRY POINT
+# ============================================================
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        prog="washing_machine.py",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument("--cycle", help="cycle id (default: the cycle in progress)")
+    parser.add_argument(
+        "--collect-results", dest="collect", action="store_true",
+        help="retrieve the findings from a cycle that has run clean",
+    )
+    parser.add_argument(
+        "--open-up-and-give-me-my-stuff", dest="collect", action="store_true",
+        help="same as --collect-results",
+    )
+    parser.add_argument("--json", action="store_true", help="machine-readable results")
+    parser.add_argument(
+        "--force", action="store_true",
+        help="collect from a cycle that has not run clean (a human must ask for this)",
+    )
+
+    sub = parser.add_subparsers(dest="command")
+
+    p_start = sub.add_parser("start", help="load the machine and begin a wash cycle")
+    p_start.add_argument("--phase", required=True,
+                         help="design | blueprint | executor | worker | <your own>")
+    p_start.add_argument("--about", default="", help="what is being washed")
+    p_start.add_argument("--cycle", help="explicit cycle id")
+
+    p_load = sub.add_parser("load", help="submit one pass into slots A/B/C")
+    group = p_load.add_mutually_exclusive_group()
+    group.add_argument("--json", dest="json", help="submission as a JSON string")
+    group.add_argument("--file", help="submission as a path to a JSON file")
+    p_load.add_argument("--cycle", help="cycle id")
+
+    p_collect = sub.add_parser("collect", help="same as --collect-results")
+    p_collect.add_argument("--cycle", help="cycle id")
+    p_collect.add_argument("--json", action="store_true", help="machine-readable")
+    p_collect.add_argument("--force", action="store_true")
+
+    sub.add_parser("status", help="where the current cycle stands")
+
+    args = parser.parse_args()
+
+    if args.command == "start":
+        return cmd_start(args)
+    if args.command == "load":
+        return cmd_load(args)
+    if args.command in ("collect",) or args.collect:
+        return cmd_collect(args)
+    if args.command == "status":
+        return cmd_status(args)
+
+    parser.print_help()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

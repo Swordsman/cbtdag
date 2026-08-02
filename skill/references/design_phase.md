@@ -42,9 +42,18 @@ Categories to cover (adapt to the specific project):
 
 When you believe all important decisions have been made, explicitly ask:
 
+Run a wash cycle first — inward, against the decision checklist above, until the
+machine says the window ran clean. See `wash.md`. Address what it surfaces.
+
+Only then turn to the user, and bring them the specific decisions that genuinely
+need a human, not an open-ended sweep. Where nothing specific remains, ask:
+
 "I think we've covered everything important. Is there anything else about this project that we haven't discussed, that you're unsure about, or that you think needs more thought?"
 
 Continue until the user confirms nothing remains.
+
+**The wash must run clean before Phase 1 begins.** The spec is irreplaceable and
+everything downstream derives from it.
 
 ### 4. Write the design spec
 

@@ -83,6 +83,21 @@ Tests are part of this task, not a follow-up. The task is not done until its tes
 - If atomic writes require **separate tool calls**, use them strategically: every tool call re-sends your full context window, so a separate swap call roughly doubles the token cost of the write. Weigh your current token/quota/context situation before choosing.
 - For **very large writes** where quota or tokens could run out mid-operation: chunk the write into several smaller appends/parts so an interruption loses one part, not the whole operation.
 
+## Wash
+
+Before reporting done or stuck, wash this task and let it run clean.
+
+    {washing_machine_path} start --phase worker --about "{task_id}"
+
+Machine: `{washing_machine_path}` (resolved absolute path — the worker may be on
+another machine and cannot resolve skill-relative paths)
+Records to: `{wash_dir}`
+Slots: A = legitimate findings (never padded, never confabulated), B = things
+you considered and rejected, C = anything else. A non-empty slot A means keep
+going; the machine decides when you are done, not you. Scope your sweep to what
+you built against what this order asked for — you cannot see the rest of the
+project, so speculation about it belongs in slot B.
+
 ## Chunk Context
 **Chunk**: {chunk_id} ({chunk_name})
 **Boundary contracts this chunk exposes**: {list of contract_ids}
@@ -109,7 +124,8 @@ The executor generates work orders by:
 8. If replay hit with passing fixtures → skip implementation; the replayed artifact still enters chunk verification and integration testing like any freshly built one (see caution below)
 9. If near-match → include warm start section
 10. If no match → generate standard work order
-11. Writing the .md file to the work orders directory
+11. Rendering the Wash section with the washing machine's resolved absolute path and the project's wash record directory — the worker may be on another machine and cannot resolve skill-relative paths
+12. Writing the .md file to the work orders directory
 
 ## Replay caution
 
@@ -129,7 +145,17 @@ The worker's job is simple:
 4. Write unit tests per the testing requirements; include contract fixtures in the suite
 5. Task is done only when the full test suite passes (fixtures + unit tests)
 6. If mode is `enforced`: include test results in the completion report
-7. Report completion: "done" with a summary of what was built and test results, or "stuck" with what's blocking
+7. Wash before reporting — run a wash cycle over your own implementation against
+   this work order, and let it run clean. Use the washing machine at the path
+   given in the work order's Wash section; see `wash.md`.
+   Your fixtures prove interface compliance, not semantic alignment, and the gap
+   between those two is what the wash is for. Scope it to what you built and what
+   you were asked to build — you cannot see the rest of the project, so
+   speculation about it goes in slot B, not slot A.
+8. Report completion: "done" with a summary of what was built and test results, or "stuck" with what's blocking
+
+A `stuck` report is washed too. It spends executor attention, so it should be the
+real list rather than the first blocker you hit.
 
 The worker does not need to understand DAGs, chunks, executors, or phases. It just implements the contracts in its work order.
 

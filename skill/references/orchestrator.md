@@ -224,3 +224,14 @@ Top-level keys: `epic`, `queues`, `chunks`, `contracts`, `tasks`, `edges`, `meta
   "mode": "spec-only|validated|enforced", "notes": "string"
 }
 ```
+
+## Exit gate: wash before freezing
+
+Assembly is not finished when the JSON validates. Run a wash cycle over the
+graph, the contracts, the chunk cuts and the declared conventions, and let it run
+clean before any boundary contract is frozen. See `wash.md`.
+
+Freezing is the highest-leverage wash point in the system: frozen contracts are
+immutable by design, and a convention missed here becomes stealth anti-symmetry
+at integration — every interface check green, components mutually incompatible.
+After freezing, the same miss costs a `broken` state and a renegotiation.
