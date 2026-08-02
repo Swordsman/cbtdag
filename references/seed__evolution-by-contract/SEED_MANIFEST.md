@@ -19,7 +19,7 @@ This directory is a **seed** — a bootstrap copy of the `evolution-by-contract`
 |---|---|
 | `SKILL.md` | The skill definition: description, activation triggers, core operations, category summary |
 | `registry.json` | The initial category catalog: 17 categories with abstract methods, known implementations, validation suites |
-| `speaks_protocol.py` | `SpeaksProtocol` base class, `ValidationReport`, `HealthReport`, `WiringError`, `wiring_validator()` |
+| `speaks_protocol.py` | `SpeaksProtocol` base class, `ValidationReport`, `HealthReport`, `WiringError`, `wiring_validator()`, `batch_wiring_validator()` |
 | `SEED_MANIFEST.md` | This file |
 
 ## Regeneration Procedure
@@ -54,6 +54,7 @@ When two instances of the registry exist (e.g., from two different projects):
 | Seed Version | Registry Version | Changes |
 |---|---|---|
 | 1.0.0 | 1.0.0 | Initial seed. 17 categories from Dragonglass design session. |
+| 1.1.0 | 1.0.0 | Wash patches (design/08, design/09): query protocol + stability tier governance + validate/health_check rationale in SKILL.md, `batch_wiring_validator()` in speaks_protocol.py, stale `validation.py` references corrected. |
 
 The seed version and registry version are independent. The seed version tracks the seed content (SKILL.md, Python files). The registry version tracks the category catalog. A seed can ship with an updated registry.
 

@@ -1,7 +1,7 @@
 ---
 name: evolution-by-contract
 description: "Registry of swappable capability categories with frozen interfaces. Tracks abstract protocols, their canonical method signatures, known implementations, and validation suites. Consulted by cbtdag during the design phase to prevent interface drift across sessions and projects. Use when the design phase asks 'what category handles this?' or when selecting an implementation for a component."
-version: 1.0.0
+version: 1.1.0
 author: cbtdag seed
 license: MIT
 metadata:
@@ -86,13 +86,20 @@ Find a category by name or by capability need:
 "we need request/response pipes" → search → Transport
 ```
 
+**Query protocol:**
+1. Search `registry.json` category `description` fields for keywords matching the capability need. FTS5 or simple substring match.
+2. Filter by `layer` if the context implies a layer constraint (e.g., "we need storage" → filter to Layer 1).
+3. Present matching categories with their stability tier and one-line summary.
+4. If exactly one match, proceed to implementation selection. If multiple, ask the human to disambiguate. If zero, propose adding a new category (Operation 4).
+5. Log the consultation: which need was queried, which category was selected, timestamp.
+
 ### 2. Select Implementation
 
 Given a category, list known implementations with tradeoffs. The design phase picks one. If the project needs a new implementation, add it to the registry.
 
 ### 3. Validate Selection
 
-Confirm that a selected implementation actually satisfies the category's abstract methods and passes the validation suite. Uses the wiring validator from `validation.py`.
+Confirm that a selected implementation actually satisfies the category's abstract methods and passes the validation suite. Uses the wiring validator from `speaks_protocol.py`.
 
 ### 4. Add Category
 
@@ -110,6 +117,12 @@ When two instances of the registry have diverged:
 - Same category, different interface → conflict (flag for human resolution)
 - New category not present locally → adopt
 - Category present locally, deleted remotely → flag (don't auto-delete)
+
+## Stability Tier Governance
+
+- **Stable:** Interface frozen. Breaking changes require major version bump + migration guide. Only the registry maintainer can promote a category to stable, and only after it has been `evolving` for at least one full project lifecycle.
+- **Evolving:** New methods may be added. Existing methods will not be removed or have their signatures changed without a migration path. Consumers should pin to a minor version.
+- **Experimental:** Interface may change or be removed. No migration guarantees. Consumers accept the risk.
 
 ## Supported Categories (Initial Seed)
 
@@ -143,8 +156,18 @@ Full method signatures, known implementations, and validation suites are in `reg
 - `ValidationReport` — named check results with pass/fail/error
 - `HealthReport` — operational status and diagnostics
 - `wiring_validator(component, expected_type)` — startup validation
+- `batch_wiring_validator(components)` — validate many components at once; collects all errors into one `WiringError`
 
 Every category in the registry has a corresponding class that inherits from `SpeaksProtocol`.
+
+### Validate vs Health Check
+
+`validate()` and `health_check()` are deliberately separate:
+
+- `validate()` = structural: "am I correctly built?" (abstract methods implemented, round-trip tests pass). Runs once at wiring time. Failure is fatal (`WiringError`).
+- `health_check()` = operational: "am I currently functioning?" (disk space, connection health, index freshness). Runs periodically; results publish to the EventBus. Degradation is reported but not fatal.
+
+**Guidance for implementers:** put anything checkable without external state in `validate()` — type conformance, method signatures, self-contained round-trips. Put anything that depends on external state in `health_check()` — disk usage, network connectivity, cache hit rates, sync lag.
 
 ## Regeneration from Seed
 
@@ -152,8 +175,7 @@ If this skill is not installed, cbtdag's design phase can regenerate it from the
 
 - This SKILL.md
 - `registry.json` — the initial category catalog
-- `speaks_protocol.py` — the base class framework
-- `validation.py` — validation infrastructure
+- `speaks_protocol.py` — the base class framework and wiring validators
 - `SEED_MANIFEST.md` — regeneration and merge instructions
 
 The regenerated skill starts with the seed's registry (17 categories, all known implementations). Categories added through use after regeneration are not in the seed — they exist only in the live skill. The seed is the bootstrap, not the authority.

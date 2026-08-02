@@ -1,9 +1,9 @@
 # Transport Congruity & Hypergranular Composition
 
 **Created:** 2026-07-26
-**Last modified:** 2026-07-26
-**Revision:** 1
-**Authoring CLI:** Hermes Agent (DeepSeek deepseek-v4-pro)
+**Last modified:** 2026-08-02
+**Revision:** 2 (added Implementation section per design/09 wash item)
+**Authoring CLI:** Hermes Agent (DeepSeek deepseek-v4-pro); rev 2 by Claude Code
 **Session ID:** deepseek-v4-pro-2026-07-26
 
 > **Context:** These principles emerged during the Dragonglass design conversation and apply universally to all projects planned via cbtdag. They extend cbtdag's core insight — contract freezing replaces dependency completion as the readiness gate — to module interface design. The goal is a reusable library of universal abstractions that compounds across projects.
@@ -181,6 +181,12 @@ When designing any new module for any project, ask:
 5. **Hypergranularity:** Can you describe it in four words? Can you test it with only mocks? If it does two things, split it.
 
 6. **Contract freeze readiness:** Could another team build against this module's interface without seeing the implementation? If yes, it's correctly abstracted. If they'd need to know internal details, the abstraction leaks.
+
+---
+
+## Implementation
+
+Categories are defined as Python classes inheriting from `SpeaksProtocol(ABC)` — see `design/04-negative-attestation.md` for the pattern and `references/seed__evolution-by-contract/speaks_protocol.py` for the implementation. Every category in the universal library is a `SpeaksProtocol` subclass. The authoritative catalog of categories, their abstract methods, and known implementations is `references/seed__evolution-by-contract/registry.json`.
 
 ---
 

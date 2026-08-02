@@ -23,7 +23,10 @@
 | 04 | `04-negative-attestation.md` | Supplementary pattern: declaring that a structurally-similar class explicitly does NOT satisfy a category interface. Activation threshold, mechanism, cross-environment congruity. |
 | 05 | `05-interactive-collaborative-blueprint.md` | Design concept: live, collaborative system blueprint rendered in the browser, co-manipulated by human and AI in real time via MCP + WebSocket. Data model, MCP tools, WebSocket events, renderer behavior, cbtdag phase integration. |
 | 06 | `06-mermaid-blueprint-export.md` | Lightweight Mermaid diagram export for blueprints. Three views: layered, category-first, contract-freeze. Portable, text-based, renders everywhere. Complements the interactive renderer. |
-| 07 | `07-dragonglass-interface-inventory.md` | Dragonglass full interface spec: backend (38 items), frontend (32 items), glue (28 items). Tiered PoC/MVP/Should/Nice/Thorough. Universal library module selections. Ready for cbtdag DAG assembly.
+| 07 | `07-dragonglass-interface-inventory.md` | **Pointer stub.** Content migrated to the Dragonglass repo (`dragonglass:design/01-interface-inventory.md`) when Dragonglass got its own repository. |
+| 08 | `08-open-questions-and-deferred.md` | Items surfaced during context-window wash: validate/health_check rationale, stability tier governance, friction audit remainders, companion skill operational gaps. Applied 2026-08-02 — see doc 10. |
+| 09 | `09-wash-pass-2.md` | Wash pass 2 yield: doc cross-reference gaps, companion skill query protocol, batch wiring validator. Applied 2026-08-02 — see doc 10. |
+| 10 | `10-wash-patch-application-and-dragonglass-reconciliation.md` | Record of applying the 08/09 patches to the seed and design docs; Dragonglass seed reconciliation outcome (registry diff verdict, G2 contract renegotiation, seed vendoring, wiring_validator bug fix). |
 
 *(Numbering starts at 03 because earlier design docs may exist as standalone spec files in the project root — those will be migrated or cross-referenced as needed.)*
 
