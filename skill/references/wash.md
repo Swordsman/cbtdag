@@ -103,7 +103,11 @@ act on has not accomplished anything.
 
 The worker sweep is **narrow by construction**: what you built against what you
 were asked to build. You cannot see the project, the DAG, or other workers'
-territory, so speculation about them is not a finding — that goes in B.
+territory, so nothing out there can be an A of yours — you cannot name what
+breaks. But it is not trash either. If something beyond your wall genuinely looks
+wrong, that is a C: you cannot settle it, and someone with wider sight should.
+B is for things you examined and ruled out, which by definition needs sight you
+do not have out there.
 
 ## Recursion
 

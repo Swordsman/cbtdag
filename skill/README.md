@@ -18,7 +18,7 @@ You describe a project. The AI talks through every architectural and functional 
 
 4. **Verification**: Each chunk verifies internally, then chunks compose together. Contract-based verification catches interface mismatches early.
 
-Each phase ends by *washing*: sweeping repeatedly for anything missed until a pass turns up nothing. An LLM is never aware of everything in its own context, so this is the only reliable way to find what attention skipped. A small tool owns the stop/continue decision, because an agent that judges when it may stop looking is spending effort on its own release rather than on the search.
+Each phase ends by *washing*: a repeated, structured sweep for anything missed. An LLM is never aware of everything in its own context, so this is the only reliable way to find what attention skipped. A small tool owns the stop/continue decision, because an agent that judges when it may stop looking is spending effort on its own release rather than on the search.
 
 ## Key insight
 

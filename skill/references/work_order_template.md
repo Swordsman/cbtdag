@@ -94,7 +94,7 @@ check is broken. Before you report anything, have a proper look for what you
 missed, and keep looking for as long as the machine keeps asking.
 
     {washing_machine_path} start --phase worker --about "{task_id}" \
-      --required-empty-passes {required_empty_passes} \
+      --confidence {closure_confidence} \
       --skepticism-after {skepticism_after} --emphasis-after {emphasis_after} \
       --escalate-after-stalled {escalate_after_stalled}
 
@@ -117,7 +117,9 @@ Three slots, all JSON:
   look at this properly". It survives into the results either way.
 
 Stick to your own patch. You can't see the rest of the project from here, so
-hunches about it go in B.
+nothing out there can be an A of yours. A hunch about it that genuinely worries
+you is a C — someone with wider sight will read those. B is only for what you
+actually examined and ruled out.
 
 Machine: `{washing_machine_path}` (absolute path — you may not be on the same
 machine as whoever wrote this order)
