@@ -140,13 +140,22 @@ cycle. It is to put the load-bearing rules back in front of the agent, loudly:
 
 ```
 ***!!! SLOT A IS FOR THINGS THAT ARE ACTUALLY, GENUINELY WRONG !!!***
-***IF YOU CANNOT NAME WHAT BREAKS, AND WHERE, THEN IT IS A B. NOT AN A.***
-***SAYING AN EARLIER FINDING AGAIN IN DIFFERENT WORDS IS NOT A NEW FINDING!***
+If you cannot name ***WHAT BREAKS, AND WHERE***, then it is a ***B***. Not an A.
+Saying an earlier finding again in different words is ***NOT A NEW FINDING***!
+***ONLY A TRUE EMPTY PASS ENDS THIS CYCLE***. Not a trend. Not a hunch.
 ```
 
 The shouting is functional, not decorative. Plain prose stops landing once a
 context is long enough; emphasis still gets read by a model that has started
-skimming. The machine re-asserts these rules on any drift signature, and
+skimming. It is selective for the same reason — a line shouted end to end has no
+contrast left to spend, so the load-bearing clause is emphasized and the rest
+carries it.
+
+The renderer alternates plain and shouted segments positionally rather than
+wrapping strings, so emphasis markers cannot nest. Nesting produces malformed
+markdown that renders as literal asterisks, which destroys precisely the
+attention it was reaching for — the failure is designed out instead of
+remembered. The machine re-asserts these rules on any drift signature, and
 unconditionally past `wash.emphasis_after_passes` (default 10), on the assumption
 that a cycle running that long has had time to drift whether or not it shows yet.
 

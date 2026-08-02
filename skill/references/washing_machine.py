@@ -253,14 +253,57 @@ def load_is_unbalanced(cycle: dict, window: int = UNBALANCED_WINDOW) -> bool:
     return all(p["slot_a"] and not p["slot_b"] for p in recent)
 
 
-# Wrapped in *** by the printer, so these carry no inner emphasis markers —
-# nesting them produces malformed markdown and reads as literal asterisks.
+EMPH = "***"
+
+
+def emphasize(segments: list[str]) -> str:
+    """Render alternating plain/shouted segments without ever nesting markers.
+
+    Alternation is positional: index 0 plain, 1 shouted, 2 plain, and so on. A
+    line that opens shouting therefore starts with an empty plain segment for the
+    emphasis to open against.
+
+    Nesting emphasis inside emphasis produces malformed markdown that renders as
+    literal asterisks, which destroys the exact attention-getting the shouting
+    exists for. Alternating segments cannot nest by construction, so the failure
+    is designed out rather than remembered.
+
+    Shouted segments are upper-cased here — the caller writes them however reads
+    best in source.
+    """
+    parts = [str(seg).replace("*", "") for seg in segments]
+    if not parts:
+        return ""
+
+    parts = [seg.upper() if i % 2 else seg for i, seg in enumerate(parts)]
+
+    # An empty interior segment would put two delimiters back to back (******),
+    # which is not emphasis, it is six asterisks. Keep the streams from touching.
+    parts = [
+        (" " if i and not seg.strip() else seg)
+        for i, seg in enumerate(parts)
+    ]
+
+    rendered = EMPH.join(parts)
+    # Odd count ends on a plain segment and is already balanced; even count ends
+    # mid-emphasis and needs closing.
+    if len(parts) % 2 == 0:
+        rendered += EMPH
+    return rendered
+
+
+# Each rule is a segment list: index 0 plain, odd indices shouted. Selective
+# emphasis beats shouting every word — the contrast is what gets read.
 LOAD_BEARING_RULES = [
-    "!!! SLOT A IS FOR THINGS THAT ARE ACTUALLY, GENUINELY WRONG !!!",
-    "IF YOU CANNOT NAME WHAT BREAKS, AND WHERE, THEN IT IS A B. NOT AN A.",
-    "SAYING AN EARLIER FINDING AGAIN IN DIFFERENT WORDS IS NOT A NEW FINDING!",
-    "UNSURE IS NOT THE SAME AS MADE UP. UNSURE GOES IN B. NEVER THE FLOOR.",
-    "ONLY A TRUE EMPTY PASS ENDS THIS CYCLE. NOT A TREND. NOT A HUNCH. NOTHING ELSE!!",
+    ["", "!!! slot A is for things that are actually, genuinely wrong !!!"],
+    ["If you cannot name ", "what breaks, and where",
+     ", then it is a ", "B", ". Not an A."],
+    ["Saying an earlier finding again in different words is ",
+     "not a new finding", "!"],
+    ["Unsure is not the same as made up. Unsure goes in ", "B", ". ",
+     "never the floor", "."],
+    ["", "only a true empty pass ends this cycle",
+     ". Not a trend. Not a hunch. ", "nothing else!!"],
 ]
 
 
@@ -270,9 +313,9 @@ def print_load_bearing_rules(reason: str) -> None:
     Plain prose stops landing once a context is long enough; emphasis still gets
     read. This is deliberate shouting, not decoration.
     """
-    print(f"  ***--- ATTENTION ({reason}) ---***")
+    print("  " + emphasize(["", f"--- attention: {reason} ---"]))
     for rule in LOAD_BEARING_RULES:
-        print(f"  ***{rule}***")
+        print("  " + emphasize(rule))
     print()
 
 # How many passes to look across when judging whether the sweep is still moving.
