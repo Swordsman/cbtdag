@@ -161,6 +161,119 @@ def _assert_well_formed(question: str) -> None:
 
 DEFAULT_SKEPTICISM_AFTER = 20
 DEFAULT_ESCALATE_AFTER_STALLED = 8
+DEFAULT_EMPHASIS_AFTER = 10
+
+# What a real stall actually looks like — neither of these is about the shape of
+# the yield curve:
+#
+#   1. UNBALANCED LOAD. Junk going into slot A. Slot B stays empty while A keeps
+#      filling, which means nothing is being rejected, which means the bar has
+#      collapsed. The cycle cannot end, because the agent will always find
+#      "something".
+#   2. RESTATEMENT. The same finding coming back in different words. Not a new
+#      finding, so not progress, but it keeps slot A non-empty forever.
+#
+# Both are symptoms of the same underlying thing: the agent has drifted from its
+# instructions. Long contexts do that. The remedy is not to stop the cycle — it
+# is to put the load-bearing rules back in front of the agent, LOUDLY, because a
+# distracted model reads emphasis when it no longer reads prose.
+
+SIMILARITY_THRESHOLD = 0.7
+UNBALANCED_WINDOW = 3
+
+_STOPWORDS = frozenset(
+    "a an and are as at be by for from has have in is it its of on or that the "
+    "this to was were will with not no but if then than there here we you it's".split()
+)
+
+
+def _stem(word: str) -> str:
+    """Crude suffix stripping. A restatement is usually the same words in a
+    different order with the inflections changed — token/tokens, define/defines/
+    defined — so without this the detector misses the exact case it exists for."""
+    for suffix in ("ing", "ed", "es", "s"):
+        if len(word) - len(suffix) >= 4 and word.endswith(suffix):
+            return word[: -len(suffix)]
+    return word
+
+
+def _tokens(text: str) -> set[str]:
+    cleaned = "".join(c.lower() if c.isalnum() or c.isspace() else " " for c in str(text))
+    return {_stem(w) for w in cleaned.split() if w not in _STOPWORDS and len(w) > 2}
+
+
+def _similarity(a: str, b: str) -> float:
+    """Overlap coefficient, not Jaccard.
+
+    A restatement is often shorter or longer than the original, and Jaccard
+    penalizes that difference as if it were disagreement. Overlap asks the
+    question actually being asked: is one of these substantially contained in
+    the other? Guarded by a minimum length, since short strings overlap by
+    accident.
+    """
+    ta, tb = _tokens(a), _tokens(b)
+    if len(ta) < 3 or len(tb) < 3:
+        return 0.0
+    return len(ta & tb) / min(len(ta), len(tb))
+
+
+def find_restatements(submission: dict, cycle: dict) -> list[tuple[str, str, float]]:
+    """Slot A entries that look like something already surfaced this cycle.
+
+    Detected, never rejected. Near-duplicate matching has false positives — two
+    genuinely different problems in the same file share most of their words — and
+    a machine that silently drops findings would be adjudicating content, which
+    is not its job. It flags; the agent decides.
+    """
+    prior = [
+        item["finding"]
+        for entry in cycle["passes"]
+        for slot in ("slot_a", "slot_b")
+        for item in entry[slot]
+    ]
+    hits = []
+    for item in submission["slot_a"]:
+        for old_finding in prior:
+            score = _similarity(item["finding"], old_finding)
+            if score >= SIMILARITY_THRESHOLD:
+                hits.append((item["finding"], old_finding, score))
+                break
+    return hits
+
+
+def load_is_unbalanced(cycle: dict, window: int = UNBALANCED_WINDOW) -> bool:
+    """True when recent passes admitted findings but rejected nothing at all.
+
+    A sweep that never turns up anything it discards is not sweeping — it is
+    agreeing with itself.
+    """
+    recent = cycle["passes"][-window:]
+    if len(recent) < window:
+        return False
+    return all(p["slot_a"] and not p["slot_b"] for p in recent)
+
+
+# Wrapped in *** by the printer, so these carry no inner emphasis markers —
+# nesting them produces malformed markdown and reads as literal asterisks.
+LOAD_BEARING_RULES = [
+    "!!! SLOT A IS FOR THINGS THAT ARE ACTUALLY, GENUINELY WRONG !!!",
+    "IF YOU CANNOT NAME WHAT BREAKS, AND WHERE, THEN IT IS A B. NOT AN A.",
+    "SAYING AN EARLIER FINDING AGAIN IN DIFFERENT WORDS IS NOT A NEW FINDING!",
+    "UNSURE IS NOT THE SAME AS MADE UP. UNSURE GOES IN B. NEVER THE FLOOR.",
+    "ONLY A TRUE EMPTY PASS ENDS THIS CYCLE. NOT A TREND. NOT A HUNCH. NOTHING ELSE!!",
+]
+
+
+def print_load_bearing_rules(reason: str) -> None:
+    """Re-assert the rules that stalls come from losing.
+
+    Plain prose stops landing once a context is long enough; emphasis still gets
+    read. This is deliberate shouting, not decoration.
+    """
+    print(f"  ***--- ATTENTION ({reason}) ---***")
+    for rule in LOAD_BEARING_RULES:
+        print(f"  ***{rule}***")
+    print()
 
 # How many passes to look across when judging whether the sweep is still moving.
 # Deliberately wide, because yields are not monotonic and a narrow window reads
@@ -331,6 +444,7 @@ def cmd_start(args: argparse.Namespace) -> int:
         "started": now(),
         "state": "washing",
         "skepticism_after": args.skepticism_after,
+        "emphasis_after": args.emphasis_after,
         "escalate_after_stalled": args.escalate_after_stalled,
         "passes": [],
     }
@@ -371,6 +485,7 @@ def cmd_load(args: argparse.Namespace) -> int:
         raise SystemExit("error: nothing submitted. To declare a clean pass, submit {}")
 
     submission = validate_submission(raw)
+    restatements = find_restatements(submission, cycle)
     pass_number = len(cycle["passes"]) + 1
     cycle["passes"].append(
         {"pass": pass_number, "at": now(), **submission}
@@ -407,16 +522,53 @@ def cmd_load(args: argparse.Namespace) -> int:
     print()
     print(f"  {question}")
     print()
-    _print_notices(cycle, counts, pass_number)
+    _print_notices(cycle, counts, pass_number, restatements)
     _print_already_surfaced(cycle)
     return 0
 
 
-def _print_notices(cycle: dict, counts: list[int], pass_number: int) -> None:
+def _print_notices(
+    cycle: dict,
+    counts: list[int],
+    pass_number: int,
+    restatements: list[tuple[str, str, float]],
+) -> None:
     """Long cycles and stalled cycles are different problems and get different
-    advice. Neither one ends the cycle — that is still the empty pass."""
+    advice. None of them ends the cycle — that is still the empty pass."""
     skepticism_after = cycle.get("skepticism_after", DEFAULT_SKEPTICISM_AFTER)
     escalate_after = cycle.get("escalate_after_stalled", DEFAULT_ESCALATE_AFTER_STALLED)
+    emphasis_after = cycle.get("emphasis_after", DEFAULT_EMPHASIS_AFTER)
+
+    # The two real stall signatures, both of which mean the same thing: the
+    # instructions have stopped landing.
+    drifted = []
+
+    if restatements:
+        n = len(restatements)
+        subject = ("1 slot A entry this pass looks like a restatement"
+                   if n == 1 else
+                   f"{n} slot A entries this pass look like restatements")
+        print(f"NOTE — {subject} of something already")
+        print("surfaced. Saying it again in different words is not a new finding, and it")
+        print("will keep this cycle alive forever. Check these:")
+        for new_f, old_f, score in restatements[:5]:
+            print(f"    new:   {_oneline(new_f, 68)}")
+            print(f"    prior: {_oneline(old_f, 68)}   (~{score:.0%} overlap)")
+        print()
+        drifted.append("RESTATEMENT")
+
+    if load_is_unbalanced(cycle):
+        print(f"NOTE — UNBALANCED LOAD. The last {UNBALANCED_WINDOW} passes admitted "
+              "findings and rejected")
+        print("nothing at all. A sweep that never discards anything is not sweeping, it")
+        print("is agreeing with itself. Slot B should be catching things.")
+        print()
+        drifted.append("UNBALANCED LOAD")
+
+    if drifted or pass_number >= emphasis_after:
+        print_load_bearing_rules(
+            " + ".join(drifted) if drifted else f"{pass_number} PASSES IN"
+        )
 
     if pass_number >= skepticism_after:
         print(f"NOTE — {pass_number} passes in. Long cycles are legitimate; there is no")
@@ -560,6 +712,9 @@ def main() -> int:
     p_start.add_argument("--skepticism-after", type=int, default=DEFAULT_SKEPTICISM_AFTER,
                          help="pass count past which slot A admissions get a higher bar "
                               f"(default {DEFAULT_SKEPTICISM_AFTER}); never ends a cycle")
+    p_start.add_argument("--emphasis-after", type=int, default=DEFAULT_EMPHASIS_AFTER,
+                         help="pass count past which the load-bearing rules are "
+                              f"re-asserted every pass (default {DEFAULT_EMPHASIS_AFTER})")
     p_start.add_argument("--escalate-after-stalled", type=int,
                          default=DEFAULT_ESCALATE_AFTER_STALLED,
                          help="consecutive non-converging passes before the machine "

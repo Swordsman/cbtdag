@@ -75,6 +75,7 @@ Override hierarchy: task/chunk metadata (hints) < manifest < CLI overrides.
     "machine_path": ".claude/skills/cbtdag/references/washing_machine.py",
     "record_path": ".cbtdag/wash",
     "skepticism_after_passes": 20,
+    "emphasis_after_passes": 10,
     "escalate_after_stalled_passes": 8,
     "per_task_overrides": { "task-id": true }
   },
@@ -146,6 +147,13 @@ its own: cycles run fifteen or twenty passes routinely, and real yields plateau,
 rebound and spike late — `12 9 7 7 5 5 3 1 1 3 2 12 8 2 0` is an ordinary run. A
 threshold set below what the window actually holds just stops the sweep short of
 its purpose.
+
+`emphasis_after_passes` (10) re-asserts the load-bearing rules in heavy emphasis
+every pass from then on, and immediately on either drift signature — an
+unbalanced load (slot A filling while slot B stays empty) or a restatement of
+something already surfaced. Those two are what real stalls look like; both mean
+the agent has drifted from its instructions, and a distracted model reads
+emphasis when it has stopped reading prose.
 
 Only a true empty pass terminates a cycle. No threshold here is permitted to.
 

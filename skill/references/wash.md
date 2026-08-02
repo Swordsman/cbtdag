@@ -115,18 +115,53 @@ somewhere else. If slot A has anything in it, the cycle continues; when it is
 genuinely empty, it stops. That is the entire rule, and it is the reason the
 machine holds it rather than you.
 
+## What a real stall looks like
+
+Not the curve. A genuine stall has one of two signatures, and both are visible in
+the submissions themselves:
+
+**Unbalanced load.** Junk going into slot A. Slot B stays empty while A keeps
+filling, which means nothing is being rejected, which means the bar has
+collapsed. The cycle then cannot end, because there is always "something". The
+machine watches for consecutive passes that admit findings and discard nothing,
+and names it — a sweep that never turns anything up as junk is not sweeping, it
+is agreeing with itself.
+
+**Restatement.** The same finding returning in different words. It is not
+progress and it is not a new finding, but it keeps slot A non-empty indefinitely.
+The machine compares each slot A entry against everything already surfaced this
+cycle and flags probable restatements with the prior item beside it. It flags and
+never rejects: near-duplicate matching has false positives, and a machine that
+silently discarded findings would be adjudicating content, which is not its job.
+
+Both are the same underlying problem — **the agent has drifted from its
+instructions**, which is what long contexts do. So the remedy is not to stop the
+cycle. It is to put the load-bearing rules back in front of the agent, loudly:
+
+```
+***!!! SLOT A IS FOR THINGS THAT ARE ACTUALLY, GENUINELY WRONG !!!***
+***IF YOU CANNOT NAME WHAT BREAKS, AND WHERE, THEN IT IS A B. NOT AN A.***
+***SAYING AN EARLIER FINDING AGAIN IN DIFFERENT WORDS IS NOT A NEW FINDING!***
+```
+
+The shouting is functional, not decorative. Plain prose stops landing once a
+context is long enough; emphasis still gets read by a model that has started
+skimming. The machine re-asserts these rules on any drift signature, and
+unconditionally past `wash.emphasis_after_passes` (default 10), on the assumption
+that a cycle running that long has had time to drift whether or not it shows yet.
+
 ## When it will not converge
 
-Given the above, the machine judges movement across a wide window rather than
-pass to pass, precisely so ordinary texture is not mistaken for failure. Where the
-sweep stops reaching new ground it adds the importance qualifier on its own; where
-it still reaches nothing new for `wash.escalate_after_stalled_passes` consecutive
-passes with the qualifier already in play, that is worth reading as a phase too
-underspecified to wash rather than merely unswept, and worth taking to Type 0.
+Where the sweep stops reaching new ground the machine adds the importance
+qualifier on its own; where it still reaches nothing new for
+`wash.escalate_after_stalled_passes` consecutive passes with the qualifier
+already in play, that is worth reading as a phase too underspecified to wash
+rather than merely unswept, and worth taking to Type 0. Movement is judged across
+a wide window precisely so ordinary texture is not mistaken for failure.
 
 The machine advises and never enforces. A cycle that is still producing findings
-is not one a threshold gets to kill, and the notice explicitly is not permission
-to stop — only an empty pass is that.
+is not one a threshold gets to kill, and no notice is permission to stop — only
+an empty pass is that.
 
 ## Presenting results to the user
 
