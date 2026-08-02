@@ -137,7 +137,13 @@ class SpeaksProtocol(ABC):
     # --- Validation ---
     
     def validate(self) -> ValidationReport:
-        """Structural validation: am I correctly built?"""
+        """
+        Structural validation: am I correctly built?
+
+        Put anything that can be checked without external state here —
+        type conformance, method signatures, self-contained round-trips.
+        Called once at wiring time. Failure is fatal (WiringError).
+        """
         report = ValidationReport(self.__class__.__name__)
         self._validate_no_abstract_leftovers(report)
         return report
@@ -156,7 +162,14 @@ class SpeaksProtocol(ABC):
     # --- Operational health ---
     
     def health_check(self) -> HealthReport:
-        """Operational validation: am I currently functioning?"""
+        """
+        Operational validation: am I currently functioning?
+
+        Put anything that depends on external state here — disk usage,
+        network connectivity, cache hit rates, sync lag. Called on a
+        configurable interval; degradation is reported (e.g. to the
+        EventBus), not fatal.
+        """
         return HealthReport.ok(self.__class__.__name__)
     
     # --- Negative attestation ---
@@ -211,7 +224,7 @@ def wiring_validator(component: Any, expected_type: type[SpeaksProtocol]) -> Non
         )
     
     # 3. Structural validation
-    missing = getattr(expected_type, '__abstractmethods__', set())
+    missing = getattr(component.__class__, '__abstractmethods__', set())
     if missing:
         raise WiringError(
             f"{component_name} inherits from {category_name} "
@@ -223,4 +236,18 @@ def wiring_validator(component: Any, expected_type: type[SpeaksProtocol]) -> Non
     if not report.passed:
         raise WiringError(
             f"{component_name} failed {category_name} validation:\n{report}"
+        )
+
+
+def batch_wiring_validator(components: dict[str, tuple[Any, type[SpeaksProtocol]]]) -> None:
+    """Validate all components. Collects all errors, raises WiringError once with full report."""
+    errors = []
+    for name, (component, expected_type) in components.items():
+        try:
+            wiring_validator(component, expected_type)
+        except WiringError as e:
+            errors.append(f"{name}: {e}")
+    if errors:
+        raise WiringError(
+            f"{len(errors)} component(s) failed wiring validation:\n" + "\n".join(errors)
         )
