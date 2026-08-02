@@ -134,7 +134,7 @@ without changing the global default, which is the usual way to use it: off
 broadly, on for the handful of tasks where a silent semantic mismatch would be
 expensive.
 
-Neither wash threshold caps a cycle. Only an empty pass ends one.
+Neither wash threshold caps a cycle.
 
 `skepticism_after_passes` (20) is the point at which slot A admissions should get
 a higher bar, because the false-positive rate climbs on long cycles. The machine
@@ -155,7 +155,7 @@ something already surfaced. Those two are what real stalls look like; both mean
 the agent has drifted from its instructions, and a distracted model reads
 emphasis when it has stopped reading prose.
 
-Only a true empty pass terminates a cycle. No threshold here is permitted to.
+No threshold here terminates a cycle. See `wash_operator_notes.md` for what does.
 
 Configuration decides **whether a cycle runs**. It never decides when a running
 cycle ends — that belongs to the machine, and routing it back through config

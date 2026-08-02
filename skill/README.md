@@ -34,3 +34,11 @@ The AI will guide you from there.
 
 - GitHub: [github.com/swordsman/taskdagger](https://github.com/swordsman/taskdagger)
 - Feedback & contributions: see `contributing.md` in this folder
+
+## For operators
+
+`references/wash_operator_notes.md` explains how the washing mechanism works,
+what its thresholds are, and why they are set where they are. It is base64'd on
+purpose: it documents where a wash cycle ends, and an agent that reads that
+mid-sweep starts optimizing for the exit instead of the search. Decode it when
+you want it — the file tells you how.

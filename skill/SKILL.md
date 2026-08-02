@@ -43,7 +43,7 @@ If phase is ambiguous, ask the user: "Do you have a design spec? A dag.json? Or 
 - **Tests are part of implementation, never a separate task.** Contract fixtures verify interface compliance; unit tests verify internal correctness and semantic alignment. Neither substitutes for the other. A task is done when its full test suite passes.
 - **Replay never bypasses verification.** A contract-hash match proves interface equivalence, not semantic equivalence. Replayed artifacts still pass through chunk verification and integration testing.
 - **Declare semantic conventions explicitly.** Units, signs, orientations, coordinate systems, index bases. Implicit conventions become coin flips per worker — components can be individually valid, pass every interface check, and be mutually anti-symmetric.
-- **Phases end with a wash that runs clean** — on by default for design, DAG assembly and the executor; off by default for workers, whose fixtures and unit tests already gate them (`wash.*` in the manifest). Sweep for what you missed until a pass comes up empty, and let `washing_machine.py` make that call — an agent that decides when it may stop looking is spending attention on its own release instead of on the search. Findings get addressed before the gate opens. Highest leverage immediately before contract freezing, where a miss becomes immutable. A cycle takes as many passes as it takes — one or two is typical, fifteen to twenty is unremarkable on a complex system, and **only a true empty pass ends it**; yields plateau, rebound and spike late without meaning anything. A real stall looks like junk accumulating in slot A or findings being restated, not like a flat curve — both mean the agent has drifted from its instructions, and the machine shouts them back. Full doctrine: `wash.md`.
+- **Phases end with a wash that runs clean** — on by default for design, DAG assembly and the executor; off by default for workers, whose fixtures and unit tests already gate them (`wash.*` in the manifest). Sweep for what you missed and report it; `washing_machine.py` decides whether you keep going. Do not spend attention on whether you are finished — that question is not yours, and time on it is time not spent looking. A cycle takes as many passes as it takes. Findings get addressed before the gate opens. Highest leverage immediately before contract freezing, where a miss becomes immutable. Full doctrine: `wash.md`.
 - **Save contracts to disk post-build.** They have replay/cache value across projects.
 - **Every message re-bills the full context window.** DAG assembly is huge I/O — do it in a disposable context (fresh Type 2 or dedicated session), not in your primary conversation.
 
@@ -117,7 +117,7 @@ All files in `references/` are AI-optimized. Load only what's needed for the cur
 | `aar.md` | After-action report schemas, metric categories | Phase 4 / during execution |
 | `wash.md` | Context window washing: the phase exit gate, slot discipline, non-convergence | Ending any phase; before freezing contracts; before reporting done/stuck |
 | `cbtdag-cli.py` | CLI tool for surgical DAG queries and mutations | Executor uses as tool (don't load source into context) |
-| `washing_machine.py` | Owns the wash termination decision; composes the question | Running any wash cycle (don't load source into context) |
+| `washing_machine.py` | Runs the wash cycle and composes each question | Running any wash cycle (don't load source into context) |
 
 ## Operating modes
 

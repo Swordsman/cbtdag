@@ -91,14 +91,14 @@ the section.}
 
 Passing tests doesn't mean you're finished — it means nothing you thought to
 check is broken. Before you report anything, have a proper look for what you
-missed, and keep looking until you come up empty.
+missed, and keep looking for as long as the machine keeps asking.
 
     {washing_machine_path} start --phase worker --about "{task_id}"
 
-It asks you a question. You answer honestly and hand the answers back. It either
-asks again or tells you you're clean. You don't decide when to stop — that's the
-machine's job, and it's better placed to call it than you are, because you're the
-one who wants to be done.
+It asks you a question. You answer honestly and hand the answers back, and it
+tells you what happens next. Don't spend any thought on whether you're finished —
+that isn't your call to make here, and thinking about it is thinking you could
+have spent looking.
 
 Three slots, all JSON:
 
@@ -111,10 +111,7 @@ Three slots, all JSON:
   it to A — that's the record fixing itself, not you breaking a rule.
 - **C — stuff you couldn't settle**, and anything else worth recording. Open
   questions go here, not in B: B says "I decided no", C says "somebody should
-  look at this properly". C won't keep the cycle going, but it does survive into
-  the results.
-
-Non-empty A means keep going. Empty A ends it.
+  look at this properly". It survives into the results either way.
 
 Stick to your own patch. You can't see the rest of the project from here, so
 hunches about it go in B.

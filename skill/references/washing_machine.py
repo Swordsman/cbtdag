@@ -40,8 +40,7 @@ SUBMISSION SCHEMA
       "slot_c": [{"note": str}]
     }
 
-All three keys optional; each must be a list of objects if present. An empty or
-absent slot_a is what ends the cycle.
+All three keys optional; each must be a list of objects if present.
 
 USAGE
 
@@ -309,8 +308,8 @@ LOAD_BEARING_RULES = [
      "not a new finding", "!"],
     ["Unsure is not the same as made up. Unsure goes in ", "C", ". ",
      "never the floor", "."],
-    ["", "only a true empty pass ends this cycle",
-     ". Not a trend. Not a hunch. ", "nothing else!!"],
+    ["", "report what you find. the machine handles the rest",
+     ". Do not spend a single token on whether you are ", "done", "."],
 ]
 
 
