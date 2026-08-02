@@ -33,8 +33,8 @@ washing_machine.py --collect-results
 
 | Slot | Takes | Rule |
 |---|---|---|
-| A | Legitimate findings | Only real ones. A confabulated finding is worse than a missed pass — it converts a quality gate into a fiction generator. Non-empty slot A means the cycle continues. |
-| B | Junk the sweep turned up | Things you considered and rejected. Binning them stops them resurfacing and shows the sweep actually ran. |
+| A | Legitimate findings | Real ones only — a made-up finding turns a quality gate into a fiction generator. But unsure is not the same as made-up: if you can't tell whether something counts, it goes in B. Uncertainty routes to B, never to silence, because dropping it entirely is how a sweep ends early. Non-empty slot A means the cycle continues. |
+| B | Junk the sweep turned up | Things you looked at and decided against. Binning stops you chasing them twice, and shows the sweep actually ran. Context accumulates across a cycle, so a B item can be promoted to A on a later pass — that is the record correcting itself, not a rule broken. |
 | C | Anything else | Comments, caveats, meta-observations that fit neither A nor B. Ignored by the termination decision. |
 
 Slot A is the only slot that keeps the cycle alive. Never pad it to look

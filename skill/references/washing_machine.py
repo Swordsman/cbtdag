@@ -14,6 +14,8 @@ submit/contribute/declare/surface/whatever/etc which does not properly fit into
 slot A or slot B. All submissions must be made in the form of valid JSON objects
 conforming exactly and properly to our specified schema.
 
+Not sure whether something belongs in slot A? Slot B. Never the floor.
+
 (This machine does not accept dollar bills. Contains no serviceable parts, do not
 attempt to repair or open the machine. For assistance, please use slot C.)
 
@@ -66,7 +68,8 @@ from pathlib import Path
 #   - It is a QUESTION, never a statement. "Is there anything...", never
 #     "Find the..." or "Where is the...". It must query the possibility of
 #     results without implying results exist. An agent asked to find something
-#     will find something, and confabulation is worse than a missed pass.
+#     will find something — and an invented finding is a real cost, since it
+#     sends the next pass chasing it. Route doubt to slot B, not to omission.
 #   - The A/B/C/etc groups are slash-separated with no whitespace touching the
 #     slashes, at least two real words per group, and "etc" always last.
 #   - It ends with "or anything like that" / "or anything along those lines".
@@ -364,7 +367,8 @@ def cmd_load(args: argparse.Namespace) -> int:
 def _print_already_surfaced(cycle: dict) -> None:
     """Echo back what is already accounted for, so the clarifier in the question
     is actionable rather than an appeal to memory."""
-    print("Already accounted for this cycle — do not surface these again:")
+    print("Already accounted for this cycle — no need to raise these again,")
+    print("though a [B] that turns out to be real can move to [A]:")
     for entry in cycle["passes"]:
         for item in entry["slot_a"]:
             print(f"  [A] {_oneline(item['finding'])}")

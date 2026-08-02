@@ -85,18 +85,36 @@ Tests are part of this task, not a follow-up. The task is not done until its tes
 
 ## Wash
 
-Before reporting done or stuck, wash this task and let it run clean.
+Passing tests doesn't mean you're finished — it means nothing you thought to
+check is broken. Before you report anything, have a proper look for what you
+missed, and keep looking until you come up empty.
 
     {washing_machine_path} start --phase worker --about "{task_id}"
 
-Machine: `{washing_machine_path}` (resolved absolute path — the worker may be on
-another machine and cannot resolve skill-relative paths)
+It asks you a question. You answer honestly and hand the answers back. It either
+asks again or tells you you're clean. You don't decide when to stop — that's the
+machine's job, and it's better placed to call it than you are, because you're the
+one who wants to be done.
+
+Three slots, all JSON:
+
+- **A — stuff you actually found.** Real things only; inventing findings just
+  sends you chasing ghosts next pass. But *unsure* isn't the same as *made up*:
+  if you can't tell whether something counts, put it in B. Never drop it on the
+  floor. Leaving things out is how a sweep ends early and a bug ships.
+- **B — stuff you looked at and ruled out.** Binning it means you won't chase it
+  twice. If a later pass shows you were wrong about one, move it to A. That's the
+  record fixing itself, not you breaking a rule.
+- **C — anything else** you want on the record.
+
+Non-empty A means keep going. Empty A ends it.
+
+Stick to your own patch. You can't see the rest of the project from here, so
+hunches about it go in B.
+
+Machine: `{washing_machine_path}` (absolute path — you may not be on the same
+machine as whoever wrote this order)
 Records to: `{wash_dir}`
-Slots: A = legitimate findings (never padded, never confabulated), B = things
-you considered and rejected, C = anything else. A non-empty slot A means keep
-going; the machine decides when you are done, not you. Scope your sweep to what
-you built against what this order asked for — you cannot see the rest of the
-project, so speculation about it belongs in slot B.
 
 ## Chunk Context
 **Chunk**: {chunk_id} ({chunk_name})
