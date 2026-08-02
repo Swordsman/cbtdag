@@ -51,7 +51,10 @@ Two things to preserve when editing it:
 
 - **The agent being washed never decides when the wash ends.** Any change that
   lets it infer completion — from a trend, a threshold, a pass count — defeats
-  the design. Only a true empty pass terminates a cycle.
+  the design. Only consecutive genuinely-empty passes terminate a cycle
+  (`required_empty_passes`, default 2) — and a non-closing empty pass must stay
+  worded exactly like any other continuing pass, or the contrast gives the
+  criterion away.
 - **The phrasing rules in `compose_question` are load-bearing, not stylistic.**
   `_assert_well_formed` guards them. If it starts failing, fix the caller rather
   than relaxing the assertion.

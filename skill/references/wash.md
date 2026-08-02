@@ -56,6 +56,15 @@ washing_machine.py load --json '{"slot_a": [...], "slot_b": [...], "slot_c": [..
 The machine composes each question. Let it — the phrasing carries the targeting
 above, and it decays fast when retyped from memory.
 
+As a cycle goes on the question grows extra layers, and they will look verbose
+and redundant. They are neither. A narrow question under-samples a large context:
+it retrieves what it names and leaves whole regions untouched, so the limiting
+factor stops being your effort and becomes the shape of the question. Each layer
+is aimed somewhere the earlier ones structurally cannot reach — elsewhere in
+scope, at what you have been treating as settled, and finally at the question set
+itself. **Answer every layer separately.** Collapsing them back into "anything
+else?" throws away the widening they exist to provide.
+
 ## Slot discipline
 
 | Slot | Takes | Rule |

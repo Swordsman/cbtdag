@@ -89,7 +89,57 @@ ACTION_POOLS = [
     "forgetting/overlooking/missing/neglecting/etc",
     "forgetting/overlooking/glossing-over/leaving-unexamined/taking-for-granted/etc",
     "forgetting/overlooking/underestimating/half-checked/assumed-fine/etc",
+    "forgetting/overlooking/skimming-past/never-circling-back-to/quietly-dropping/etc",
+    "forgetting/overlooking/deferring-indefinitely/meaning-to-revisit/etc",
+    "forgetting/overlooking/inheriting-unexamined/accepting-because-it-was-already-there/etc",
+    "forgetting/overlooking/treating-as-obviously-fine/never-actually-checking/etc",
+    "forgetting/overlooking/losing-track-of/dropping-between-steps/etc",
 ]
+
+# Catch-all layers, appended on top of the base question as a cycle goes on.
+#
+# A narrow question under-samples a large context: it retrieves what it names
+# and leaves whole regions untouched, so an empty pass may mean the question
+# missed rather than that nothing is left. Widening the question widens what
+# the sweep can reach. These read as verbose and redundant — they are neither.
+# Each layer is aimed somewhere the previous ones structurally cannot reach,
+# and the last two aim at the question set itself.
+CATCH_ALL_LAYERS = [
+    "And is there anything that doesn't fit any of the wording above but "
+    "obviously belongs here anyway, or anything like that?",
+
+    "And is there anything anywhere else in scope — earlier in the "
+    "conversation, in the system prompt, in files/configs/tooling/etc, in some "
+    "process or system nobody has looked at, in what was decided long enough "
+    "ago that it stopped feeling like a decision — that is "
+    "important/consequential/etc and hasn't been surfaced yet?",
+
+    "And is there anything we're treating as "
+    "settled/obvious/already-handled/somebody-else's-problem/etc that has not "
+    "actually been checked, or anything along those lines?",
+
+    "And is there anything the questions above are shaped wrong to catch — "
+    "anything they'd systematically miss because of how they're "
+    "phrased/scoped/framed/etc — or anything like that?",
+
+    "And is there anything at all, of any kind whatsoever, anywhere in or "
+    "beyond this context, which is both genuinely "
+    "important/relevant/load-bearing/etc to what we are doing and has not yet "
+    "been surfaced by any question asked so far, or anything along those "
+    "lines?",
+]
+
+
+def catch_all_depth(pass_number: int) -> int:
+    """How many catch-all layers to stack on this pass.
+
+    Early passes do not need them — the base question still has easy ground to
+    reach. They earn their keep later, when the obvious targets are gone and the
+    question itself becomes the limiting factor.
+    """
+    if pass_number < 3:
+        return 0
+    return min((pass_number - 1) // 2, len(CATCH_ALL_LAYERS))
 
 IMPORTANCE_POOLS = [
     "important/useful/etc",
@@ -122,6 +172,10 @@ def compose_question(pass_number: int, dwindling: bool) -> str:
         question = f"{question} {CLARIFIER}"
 
     _assert_well_formed(question)
+
+    depth = catch_all_depth(pass_number)
+    if depth:
+        question = question + "\n\n  " + "\n\n  ".join(CATCH_ALL_LAYERS[:depth])
     return question
 
 
@@ -166,6 +220,15 @@ def _assert_well_formed(question: str) -> None:
 DEFAULT_SKEPTICISM_AFTER = 20
 DEFAULT_ESCALATE_AFTER_STALLED = 8
 DEFAULT_EMPHASIS_AFTER = 10
+
+# How many consecutive empty passes close a cycle.
+#
+# One is not enough on a large or complex context. A single question samples a
+# limited region, so one empty result may mean the question missed rather than
+# that nothing is left — especially early, before the catch-all layers widen it.
+# A second empty pass, asked with a differently-shaped question, is a genuine
+# second opinion rather than a repeat of the first.
+DEFAULT_REQUIRED_EMPTY_PASSES = 2
 
 # What a real stall actually looks like — neither of these is about the shape of
 # the yield curve:
@@ -530,6 +593,7 @@ def cmd_start(args: argparse.Namespace) -> int:
         "state": "washing",
         "skepticism_after": args.skepticism_after,
         "emphasis_after": args.emphasis_after,
+        "required_empty_passes": args.required_empty_passes,
         "escalate_after_stalled": args.escalate_after_stalled,
         "passes": [],
     }
@@ -586,7 +650,14 @@ def cmd_load(args: argparse.Namespace) -> int:
     print(f"  slot C (unresolved):  {c}")
     print()
 
-    if a == 0:
+    trailing_empty = 0
+    for entry in reversed(cycle["passes"]):
+        if entry["slot_a"]:
+            break
+        trailing_empty += 1
+    required = cycle.get("required_empty_passes", DEFAULT_REQUIRED_EMPTY_PASSES)
+
+    if a == 0 and trailing_empty >= required:
         cycle["state"] = "clean"
         cycle["ran_clean_at"] = now()
         cycle["clean_on_pass"] = pass_number
@@ -604,6 +675,9 @@ def cmd_load(args: argparse.Namespace) -> int:
 
     save_cycle(cycle)
     counts = [len(p["slot_a"]) for p in cycle["passes"]]
+    # Deliberately no special wording for a non-closing empty pass. Saying
+    # anything different here — "nearly there", "one more" — hands over the
+    # criterion by contrast, which is the whole thing the machine withholds.
     question = compose_question(pass_number + 1, yields_are_dwindling(counts))
 
     print("Logged. Keep going — run another pass.")
@@ -823,6 +897,10 @@ def main() -> int:
     p_start.add_argument("--skepticism-after", type=int, default=DEFAULT_SKEPTICISM_AFTER,
                          help="pass count past which slot A admissions get a higher bar "
                               f"(default {DEFAULT_SKEPTICISM_AFTER}); never ends a cycle")
+    p_start.add_argument("--required-empty-passes", type=int,
+                         default=DEFAULT_REQUIRED_EMPTY_PASSES,
+                         help="consecutive empty passes needed to close a cycle "
+                              f"(default {DEFAULT_REQUIRED_EMPTY_PASSES})")
     p_start.add_argument("--emphasis-after", type=int, default=DEFAULT_EMPHASIS_AFTER,
                          help="pass count past which the load-bearing rules are "
                               f"re-asserted every pass (default {DEFAULT_EMPHASIS_AFTER})")

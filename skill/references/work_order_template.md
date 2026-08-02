@@ -94,6 +94,7 @@ check is broken. Before you report anything, have a proper look for what you
 missed, and keep looking for as long as the machine keeps asking.
 
     {washing_machine_path} start --phase worker --about "{task_id}" \
+      --required-empty-passes {required_empty_passes} \
       --skepticism-after {skepticism_after} --emphasis-after {emphasis_after} \
       --escalate-after-stalled {escalate_after_stalled}
 

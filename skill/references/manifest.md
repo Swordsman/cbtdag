@@ -74,6 +74,7 @@ Override hierarchy: task/chunk metadata (hints) < manifest < CLI overrides.
     "worker": false,
     "machine_path": ".claude/skills/cbtdag/references/washing_machine.py",
     "record_path": ".cbtdag/wash",
+    "required_empty_passes": 2,
     "skepticism_after_passes": 20,
     "emphasis_after_passes": 10,
     "escalate_after_stalled_passes": 8,
@@ -148,6 +149,14 @@ rebound and spike late — `12 9 7 7 5 5 3 1 1 3 2 12 8 2 0` is an ordinary run.
 threshold set below what the window actually holds just stops the sweep short of
 its purpose.
 
+`required_empty_passes` (2) is how many consecutive passes must come back with
+nothing before a cycle closes. One is thin on a large or complex context: a
+single question samples a limited region, so one empty result can mean the
+question missed rather than that nothing is left. The second pass asks with a
+differently-shaped, wider question, which makes it a real second opinion rather
+than a repeat. Raise it for very large contexts; lowering it to 1 trades
+confidence for speed.
+
 `emphasis_after_passes` (10) re-asserts the load-bearing rules in heavy emphasis
 every pass from then on, and immediately on either drift signature — an
 unbalanced load (slot A filling while slot B stays empty) or a restatement of
@@ -166,6 +175,7 @@ across**, and a value nobody passes is a value that does nothing:
 
 ```
 washing_machine.py start --phase executor --about "chunk-3" \
+  --required-empty-passes {wash.required_empty_passes} \
   --skepticism-after {wash.skepticism_after_passes} \
   --emphasis-after {wash.emphasis_after_passes} \
   --escalate-after-stalled {wash.escalate_after_stalled_passes}
