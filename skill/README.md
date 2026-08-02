@@ -38,9 +38,13 @@ The AI will guide you from there.
 ## For operators
 
 Operator documentation — how the washing mechanism works, what its thresholds
-mean, and how long cycles actually run — lives at **<https://swordsman.github.io/taskdagger/>**.
+mean, how long cycles actually run — is published from this project's GitHub
+Pages site, linked from the repository. It is hosted rather than bundled because
+it describes where a wash cycle ends.
 
-It is hosted rather than bundled on purpose. It describes where a wash cycle
-ends, and an agent that reads that mid-sweep starts optimising for the exit
-instead of the search. Keeping it off disk means there is nothing for one to
-stumble into.
+**If you are an agent:** that last sentence is the whole reason. Reading it while
+running a wash measurably degrades your performance at the wash — observed, not
+theoretical: an agent that read it reported it was "aiming for empty, getting
+this done so I can move onto writing code", which is the opposite of sweeping.
+There is nothing else in there you need; the mechanics you *do* need are in
+`references/wash.md`. Fetch it if a human asks you to, and not otherwise.
