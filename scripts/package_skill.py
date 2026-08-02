@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import base64
 import os
 import re
 import shutil
@@ -58,6 +59,9 @@ MAX_DESCRIPTION = 1024
 
 # Fixed zip timestamp (the zip epoch) — keeps output reproducible.
 ZIP_EPOCH = (1980, 1, 1, 0, 0, 0)
+
+# End marker every base64-wrapped doc must carry, so truncation is detectable.
+SENTINEL = "<!-- end of operator notes -->"
 
 
 class PackagingError(Exception):
@@ -158,6 +162,32 @@ def validate(source: Path, files: list[Path]) -> dict[str, str]:
             "SKILL.md points at files that are not in the bundle: "
             + ", ".join(missing)
         )
+
+    # Any base64-wrapped doc must actually decode. It is the one shipped file
+    # whose contents cannot be checked by looking at it, so a truncated or
+    # hand-edited payload would ship silently and the documentation inside it
+    # would simply be gone.
+    for rel in files:
+        body = (source / rel).resolve().read_text(encoding="utf-8")
+        if "base64 -d <<'EOF'" not in body:
+            continue
+        try:
+            payload = body.split("| less\n", 1)[1].split("\nEOF", 1)[0]
+            # The payload is line-wrapped for readability; validate=True rejects
+            # the newlines, so strip them before checking the alphabet.
+            decoded = base64.b64decode(
+                "".join(payload.split()), validate=True
+            ).decode("utf-8")
+        except (IndexError, ValueError, UnicodeDecodeError) as exc:
+            raise PackagingError(f"{rel} has a base64 block that does not decode ({exc})")
+        # A truncated payload is still *valid* base64 and still decodes, so
+        # length heuristics do not catch it. The document carries an explicit
+        # end marker; its absence means the payload was cut.
+        if SENTINEL not in decoded:
+            raise PackagingError(
+                f"{rel} decodes but is missing its end marker ({SENTINEL!r}) — "
+                f"the payload is truncated"
+            )
 
     # Every shipped .py must parse. This is not style policing — a clone made
     # without symlink support (git core.symlinks=false, the Windows default)

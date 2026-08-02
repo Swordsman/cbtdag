@@ -139,5 +139,9 @@ that is this: pass `--cycle` explicitly or set the id to match.
 
 Each cycle writes to `.cbtdag/wash/`. The machine finds the directory by walking
 upward for an existing `.cbtdag/`, the way git looks for `.git`, so it works from
-a subdirectory. The record is what makes a wash gate an artifact rather than an
+a subdirectory.
+
+`.cbtdag/` is runtime state, like `.git` or `node_modules` — **add it to the
+project's `.gitignore`.** Records accumulate every cycle, and a project that
+commits them ends up with build-time artifacts in its history forever. The record is what makes a wash gate an artifact rather than an
 assurance; see `aar.md` for what is worth pulling out of it.

@@ -35,7 +35,7 @@ python3 scripts/package_skill.py --check    # validate skill/ only, no output
 python3 scripts/package_skill.py --no-aimpack
 ```
 
-The packager refuses to build on a malformed `SKILL.md`, a `description` over 1024 chars, a reference doc cited in `SKILL.md` but absent from the bundle, a dangling symlink, or a shipped `.py` that doesn't parse. Treat those as real errors — the bundle is opaque once shipped, so validation is the only place a mistake is cheap.
+The packager refuses to build on a malformed `SKILL.md`, a `description` over 1024 chars, a reference doc cited in `SKILL.md` but absent from the bundle, a dangling symlink, a shipped `.py` that doesn't parse, or a base64-wrapped doc that doesn't decode or has lost its end marker. Treat those as real errors — the bundle is opaque once shipped, so validation is the only place a mistake is cheap.
 
 **Clone this repo with symlink support.** `skill/references/cbtdag-cli.py` is a symlink. On a checkout with `core.symlinks=false` (the Windows default) it becomes a 19-byte text file holding the link target, which is a perfectly valid regular file as far as every other check is concerned. The `.py` parse check is what stands between that and a shipped bundle containing no CLI.
 
@@ -56,8 +56,14 @@ Two things to preserve when editing it:
   `_assert_well_formed` guards them. If it starts failing, fix the caller rather
   than relaxing the assertion.
 
-Cycle records land in `.cbtdag/wash/`. Nothing reads them yet; `aar.md` says what
-they are worth.
+Cycle records land in `.cbtdag/wash/` — runtime state, gitignored here, and the
+skill tells consuming projects to ignore it too. Nothing reads them yet; `aar.md`
+says what they are worth.
+
+The operator notes ship base64-encoded and must end with the `SENTINEL` string
+defined in `scripts/package_skill.py`. Truncated base64 still decodes, so the
+marker is the only thing that distinguishes a complete payload from a cut one —
+if you edit and re-encode those notes, keep it.
 
 ## Editing the skill
 
