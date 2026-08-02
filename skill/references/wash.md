@@ -25,7 +25,7 @@ fast when retyped from memory. Let it compose the question.
 
 ```
 washing_machine.py start --phase design --about "auth service spec"
-washing_machine.py load --json '{"slot_a": [...], "slot_b": [...]}'
+washing_machine.py load --json '{"slot_a": [...], "slot_b": [...], "slot_c": [...]}'
 washing_machine.py --collect-results
 ```
 
@@ -33,9 +33,9 @@ washing_machine.py --collect-results
 
 | Slot | Takes | Rule |
 |---|---|---|
-| A | Legitimate findings | Real ones only — a made-up finding turns a quality gate into a fiction generator. But unsure is not the same as made-up: if you can't tell whether something counts, it goes in B. Uncertainty routes to B, never to silence, because dropping it entirely is how a sweep ends early. Non-empty slot A means the cycle continues. |
-| B | Junk the sweep turned up | Things you looked at and decided against. Binning stops you chasing them twice, and shows the sweep actually ran. Context accumulates across a cycle, so a B item can be promoted to A on a later pass — that is the record correcting itself, not a rule broken. |
-| C | Anything else | Comments, caveats, meta-observations that fit neither A nor B. Ignored by the termination decision. |
+| A | Legitimate findings | Real ones only — a made-up finding turns a quality gate into a fiction generator. But unsure is not the same as made-up: if you can't tell whether something counts, it goes in **C**. Uncertainty routes to C, never to silence, because dropping it entirely is how a sweep ends early. Non-empty slot A means the cycle continues. |
+| B | Junk the sweep turned up | Things you looked at and **decided against**. A decision, not a shrug — filing an open question here records it as settled when it isn't, and nobody searches the rejects for unfinished business. Binning stops you chasing them twice and shows the sweep actually ran. Context accumulates across a cycle, so a B item can be promoted to A on a later pass — that is the record correcting itself, not a rule broken. |
+| C | Unresolved, plus anything else | Things you could not settle either way, and want looked at more closely — by a fresh agent with better coverage, a stronger model, or a human. Also comments and caveats. Ignored by the termination decision, so C never keeps a cycle spinning, but it survives into the results and is the natural input to a post-wash review. |
 
 Slot A is the only slot that keeps the cycle alive. Never pad it to look
 thorough, and never empty it to escape — the first corrupts the record, the
@@ -90,8 +90,9 @@ Observed distribution, for calibration:
 
 Past roughly 20 passes, treat your own admissions with skepticism rather than
 treating the cycle as broken. The bar for slot A goes up: if you cannot say
-concretely what breaks and where, it is a B. The machine issues this reminder on
-its own at `wash.skepticism_after_passes`.
+concretely what breaks and where, it is not an A — B if you have actually decided
+against it, C if you simply cannot tell. The machine issues this reminder on its
+own at `wash.skepticism_after_passes`.
 
 ## Yields are not monotonic
 
@@ -140,7 +141,7 @@ cycle. It is to put the load-bearing rules back in front of the agent, loudly:
 
 ```
 ***!!! SLOT A IS FOR THINGS THAT ARE ACTUALLY, GENUINELY WRONG !!!***
-If you cannot name ***WHAT BREAKS, AND WHERE***, then it is a ***B***. Not an A.
+If you cannot name ***WHAT BREAKS, AND WHERE***, it is not an A. Decided against? ***B***. Just unsure? ***C***.
 Saying an earlier finding again in different words is ***NOT A NEW FINDING***!
 ***ONLY A TRUE EMPTY PASS ENDS THIS CYCLE***. Not a trend. Not a hunch.
 ```
@@ -171,6 +172,19 @@ a wide window precisely so ordinary texture is not mistaken for failure.
 The machine advises and never enforces. A cycle that is still producing findings
 is not one a threshold gets to kill, and no notice is permission to stop — only
 an empty pass is that.
+
+## The record on disk
+
+Every cycle writes to `.cbtdag/wash/<cycle-id>.json`: the phase, the per-pass
+yields, every finding with its rationale, everything binned and why, everything
+left unresolved, and the pass it ran clean on. The machine walks upward for an
+existing `.cbtdag/` the way git looks for `.git`, so a worker in a subdirectory
+still writes into the project's log rather than stranding the record.
+
+These accumulate. They are small, they are the audit trail that makes a wash
+gate more than a verbal assurance, and they are the only measured data the system
+produces about its own thresholds — see `aar.md`. Prune them like any other
+build artifact, but read them before you do.
 
 ## Presenting results to the user
 

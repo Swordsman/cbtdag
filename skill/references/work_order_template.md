@@ -104,12 +104,15 @@ Three slots, all JSON:
 
 - **A — stuff you actually found.** Real things only; inventing findings just
   sends you chasing ghosts next pass. But *unsure* isn't the same as *made up*:
-  if you can't tell whether something counts, put it in B. Never drop it on the
+  if you can't tell whether something counts, put it in C. Never drop it on the
   floor. Leaving things out is how a sweep ends early and a bug ships.
-- **B — stuff you looked at and ruled out.** Binning it means you won't chase it
-  twice. If a later pass shows you were wrong about one, move it to A. That's the
-  record fixing itself, not you breaking a rule.
-- **C — anything else** you want on the record.
+- **B — stuff you looked at and ruled out.** An actual decision. Binning it means
+  you won't chase it twice. If a later pass shows you were wrong about one, move
+  it to A — that's the record fixing itself, not you breaking a rule.
+- **C — stuff you couldn't settle**, and anything else worth recording. Open
+  questions go here, not in B: B says "I decided no", C says "somebody should
+  look at this properly". C won't keep the cycle going, but it does survive into
+  the results.
 
 Non-empty A means keep going. Empty A ends it.
 

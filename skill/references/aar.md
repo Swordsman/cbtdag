@@ -129,3 +129,31 @@ Trigger: all chunks verified and integration verification passed.
 - Non-interfering (generated during natural breaks, async, lightweight)
 - Structured for aggregation (consistent schema, queryable across projects)
 - Context-preserving (enough detail to be useful months later)
+
+## Wash records
+
+Every wash cycle writes a record to `.cbtdag/wash/`. They are the only measured
+data the system produces about its own gates, and nothing reads them yet.
+
+Per cycle, the record holds: the phase, what was washed, the per-pass yield
+sequence, every slot A finding with its rationale, everything binned to B and
+why, everything left unresolved in C, and the pass the cycle ran clean on.
+
+Worth pulling into an AAR:
+
+- **Pass counts and yield shapes by phase.** Every threshold in `wash.md`
+  (skepticism at 20, stall at 8, emphasis at 10, trend window 6) is set from
+  anecdote. These records are what would replace guesses with numbers.
+- **Slot A:B:C ratios.** A sweep admitting everything and rejecting nothing is
+  the unbalanced-load signature; the ratio across a project shows whether the
+  bar held.
+- **Restatement flags.** Frequency indicates how fast agents drift from wash
+  instructions, and whether the emphasis threshold is placed correctly.
+- **Slot C carry-over.** C is where genuinely unresolved things land — items
+  nobody could settle in-cycle. They are the natural queue for a post-wash
+  review by a fresh agent with better coverage, a stronger model, or a human.
+  A C pile that never gets drained is a project accumulating known-unknowns.
+- **Findings by category.** "Claim outliving its basis" — a summary still
+  asserting what its source no longer says — showed up repeatedly during this
+  system's own construction. Categories that recur are candidates for mechanical
+  checks rather than repeated sweeps.

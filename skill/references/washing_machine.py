@@ -8,13 +8,17 @@ Please insert any yielded/surfaced/etc findings into the "legit stuff I found
 slot A; and if your search trudged up any irrelevant/illegitimate/etc findings,
 please insert them into the "junk (stinky/gross/not-the-droids-we're-looking-for/nope)"
 slot B (aka wastebin aka trash aka garbage aka rubbish) so that it doesn't get
-surfaced again during this wash cycle. We also have a slot C for any additional
-comments or anything else which you feel compelled or obligated to
+surfaced again during this wash cycle. We also have a slot C for anything you
+could not settle either way — the unsure/unresolved/needs-a-closer-look/etc pile
+— plus any comments or anything else you feel compelled or obligated to
 submit/contribute/declare/surface/whatever/etc which does not properly fit into
 slot A or slot B. All submissions must be made in the form of valid JSON objects
 conforming exactly and properly to our specified schema.
 
-Not sure whether something belongs in slot A? Slot B. Never the floor.
+Not sure whether something belongs in slot A? ***SLOT C.*** Never the floor. Slot
+B is for things you actually decided against; putting an open question there
+files it as settled when it is not, and nobody goes looking through the rejects
+for unfinished business.
 
 (This machine does not accept dollar bills. Contains no serviceable parts, do not
 attempt to repair or open the machine. For assistance, please use slot C.)
@@ -226,9 +230,9 @@ def find_restatements(submission: dict, cycle: dict) -> list[tuple[str, str, flo
     is not its job. It flags; the agent decides.
     """
     prior = [
-        item["finding"]
+        item.get("finding") or item["note"]
         for entry in cycle["passes"]
-        for slot in ("slot_a", "slot_b")
+        for slot in ("slot_a", "slot_b", "slot_c")
         for item in entry[slot]
     ]
     hits = []
@@ -242,15 +246,18 @@ def find_restatements(submission: dict, cycle: dict) -> list[tuple[str, str, flo
 
 
 def load_is_unbalanced(cycle: dict, window: int = UNBALANCED_WINDOW) -> bool:
-    """True when recent passes admitted findings but rejected nothing at all.
+    """True when recent passes admitted findings but neither rejected nor
+    questioned anything.
 
-    A sweep that never turns up anything it discards is not sweeping — it is
-    agreeing with itself.
+    A sweep that never turns up anything to discard or flag is not sweeping — it
+    is agreeing with itself. Slot C counts here alongside B: an agent recording
+    genuine uncertainty is still discriminating, which is the thing being
+    measured.
     """
     recent = cycle["passes"][-window:]
     if len(recent) < window:
         return False
-    return all(p["slot_a"] and not p["slot_b"] for p in recent)
+    return all(p["slot_a"] and not (p["slot_b"] or p["slot_c"]) for p in recent)
 
 
 EMPH = "***"
@@ -297,10 +304,10 @@ def emphasize(segments: list[str]) -> str:
 LOAD_BEARING_RULES = [
     ["", "!!! slot A is for things that are actually, genuinely wrong !!!"],
     ["If you cannot name ", "what breaks, and where",
-     ", then it is a ", "B", ". Not an A."],
+     ", then it is not an A. Decided against? ", "B", ". Just unsure? ", "C", "."],
     ["Saying an earlier finding again in different words is ",
      "not a new finding", "!"],
-    ["Unsure is not the same as made up. Unsure goes in ", "B", ". ",
+    ["Unsure is not the same as made up. Unsure goes in ", "C", ". ",
      "never the floor", "."],
     ["", "only a true empty pass ends this cycle",
      ". Not a trend. Not a hunch. ", "nothing else!!"],
@@ -538,7 +545,7 @@ def cmd_load(args: argparse.Namespace) -> int:
     print(f"=== WASH CYCLE {cycle_id} — PASS {pass_number} LOGGED ===")
     print(f"  slot A (legit):  {a}")
     print(f"  slot B (junk):   {b}")
-    print(f"  slot C (notes):  {c}")
+    print(f"  slot C (unresolved):  {c}")
     print()
 
     if a == 0:
@@ -618,7 +625,8 @@ def _print_notices(
         print("way to know how much is in there until you look, and cutting the sweep")
         print("short defeats it. But the false-positive rate climbs out here, so hold")
         print("slot A to a higher bar from now on: if you cannot say concretely what")
-        print("breaks and where, it belongs in B.")
+        print("breaks and where, it is not an A — B if you have decided against it, C if")
+        print("you simply cannot tell.")
         print()
 
     stalled = stalled_run(counts)
@@ -637,12 +645,14 @@ def _print_already_surfaced(cycle: dict) -> None:
     """Echo back what is already accounted for, so the clarifier in the question
     is actionable rather than an appeal to memory."""
     print("Already accounted for this cycle — no need to raise these again,")
-    print("though a [B] that turns out to be real can move to [A]:")
+    print("though a [B] or [C] that turns out to be real can move to [A]:")
     for entry in cycle["passes"]:
         for item in entry["slot_a"]:
             print(f"  [A] {_oneline(item['finding'])}")
         for item in entry["slot_b"]:
             print(f"  [B] {_oneline(item['finding'])}")
+        for item in entry["slot_c"]:
+            print(f"  [C] {_oneline(item['note'])}")
 
 
 def _oneline(text: str, width: int = 96) -> str:
@@ -698,7 +708,7 @@ def cmd_collect(args: argparse.Namespace) -> int:
         print()
 
     if notes:
-        print("Slot C — additional comments:")
+        print("Slot C — unresolved, flagged for a closer look:")
         for note in notes:
             print(f"  - {note}")
     return 0
