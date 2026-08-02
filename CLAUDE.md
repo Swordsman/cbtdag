@@ -24,6 +24,8 @@ It produces, in `dist/`:
 - `cbtdag.aimpack` — **if aimpack is available.** The packager looks for `$AIMPACK`, then `aimpack` on PATH, then `~/.claude/skills/aimpack/scripts/aimpack.py`. If none is found it prints a skip line and still builds the `.skill`; that is expected, not a failure.
 - `cbtdag.aimpack.txt` — a **hardlink** to `cbtdag.aimpack`, so tools that reject an unfamiliar extension can still read it. Falls back to a copy only if hardlinking fails.
 
+Keep `skill/` text-only. aimpack is a UTF-8 MIME format; handed a binary it prints its usual success line, exits 0, and loses the file. The packager therefore skips the aimpack outputs (and says so) if anything under `skill/` isn't valid UTF-8. The `.skill` zip is unaffected and still builds.
+
 Direct invocation, when you want it without the skill's guidance:
 
 ```
@@ -32,7 +34,9 @@ python3 scripts/package_skill.py --check    # validate skill/ only, no output
 python3 scripts/package_skill.py --no-aimpack
 ```
 
-The packager refuses to build on a malformed `SKILL.md`, a `description` over 1024 chars, a reference doc cited in `SKILL.md` but absent from the bundle, or a dangling symlink. Treat those as real errors — the bundle is opaque once shipped, so validation is the only place a mistake is cheap.
+The packager refuses to build on a malformed `SKILL.md`, a `description` over 1024 chars, a reference doc cited in `SKILL.md` but absent from the bundle, a dangling symlink, or a shipped `.py` that doesn't parse. Treat those as real errors — the bundle is opaque once shipped, so validation is the only place a mistake is cheap.
+
+**Clone this repo with symlink support.** `skill/references/cbtdag-cli.py` is a symlink. On a checkout with `core.symlinks=false` (the Windows default) it becomes a 19-byte text file holding the link target, which is a perfectly valid regular file as far as every other check is concerned. The `.py` parse check is what stands between that and a shipped bundle containing no CLI.
 
 ## Editing the skill
 

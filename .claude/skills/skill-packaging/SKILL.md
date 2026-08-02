@@ -31,6 +31,8 @@ Writes to `dist/` (gitignored, regenerable):
 - `cbtdag.aimpack` — MIME container, sha256 checksums. Produced only when aimpack is found; the script looks for `$AIMPACK`, then `aimpack` on PATH, then `~/.claude/skills/aimpack/scripts/aimpack.py`. Missing aimpack is not an error — it prints a skip line and the `.skill` still builds.
 - `cbtdag.aimpack.txt` — hardlink to `cbtdag.aimpack`, for tools that refuse an unrecognized extension. Falls back to a copy across filesystems and says which it did.
 
+**aimpack is text-only.** If `skill/` ever gains a non-UTF-8 file, the aimpack outputs are skipped and the reason is printed; the `.skill` zip still builds and is still correct. Do not work around this by packing anyway — handed a binary, aimpack prints its normal success line and exits 0, and the file does not survive the roundtrip. A skipped `.aimpack` is the honest outcome.
+
 Useful flags: `--check` validates and exits without writing; `--no-aimpack` builds the zip only; `--source` / `--out` relocate input and output.
 
 ## What validation catches
@@ -42,14 +44,16 @@ The script refuses to build on any of these, rather than shipping a broken bundl
 - `description` over 1024 characters
 - a reference file cited in `SKILL.md` that is not in the bundle — catches the common failure where a doc is renamed or added to the routing table but never created
 - a dangling symlink under `skill/`
+- a shipped `.py` that does not parse — this specifically catches a clone made with `core.symlinks=false` (the Windows default), where `skill/references/cbtdag-cli.py` arrives as a 19-byte text file containing `../../cbtdag-cli.py`. It is a real file, not a dangling symlink, so nothing else notices; without this check the build would succeed and ship a bundle with no CLI in it
 
 ## After building
 
 Sanity-check before handing the bundle anywhere:
 
 ```
-unzip -l dist/cbtdag.skill        # expect 20 files, all under cbtdag/
-stat -c '%h %n' dist/cbtdag.aimpack*   # expect link count 2 on both
+unzip -l dist/cbtdag.skill             # every path under a single cbtdag/ root,
+                                       # count matching the script's file tally
+stat -c '%h %n' dist/cbtdag.aimpack*   # link count 2 on both
 ```
 
 Report the file sizes and where the outputs landed. If the skill's content changed, say what moved — the bundle is opaque once shipped.

@@ -26,6 +26,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import ast
 import os
 import re
 import shutil
@@ -158,7 +159,41 @@ def validate(source: Path, files: list[Path]) -> dict[str, str]:
             + ", ".join(missing)
         )
 
+    # Every shipped .py must parse. This is not style policing — a clone made
+    # without symlink support (git core.symlinks=false, the Windows default)
+    # materializes skill/references/cbtdag-cli.py as a regular file holding
+    # the link text "../../cbtdag-cli.py". It is a real file, not a dangling
+    # symlink, so the collect() check waves it through; parsing does not.
+    for rel in files:
+        if rel.suffix != ".py":
+            continue
+        try:
+            ast.parse((source / rel).resolve().read_text(encoding="utf-8"))
+        except (SyntaxError, UnicodeDecodeError) as exc:
+            raise PackagingError(
+                f"{rel} is not valid Python ({exc}). If this checkout has "
+                f"symlinks disabled, the file is link text, not the CLI — "
+                f"re-clone with symlink support."
+            ) from exc
+
     return fields
+
+
+def non_text_files(source: Path, files: list[Path]) -> list[Path]:
+    """Files that are not valid UTF-8 text.
+
+    aimpack containers are UTF-8 MIME; the tool is text-only by design. Handed
+    a binary it still prints a success line and exits 0, but the file does not
+    survive the roundtrip. The zip has no such limitation, so a binary asset
+    is grounds for skipping the aimpack outputs, not for failing the build.
+    """
+    binaries = []
+    for rel in files:
+        try:
+            (source / rel).resolve().read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            binaries.append(rel)
+    return binaries
 
 
 # ----------------------------------------------------------------- building
@@ -296,6 +331,14 @@ def main() -> int:
     print(f"{SKILL_NAME}: {len(files)} files, {total / 1024:.0f} KiB from {source}")
     print(f"  description: {len(fields['description'])}/{MAX_DESCRIPTION} chars")
 
+    binaries = non_text_files(source, files)
+    if binaries:
+        print(
+            "  note: not valid UTF-8 text, so the .aimpack will be skipped "
+            "(aimpack is text-only and corrupts these silently): "
+            + ", ".join(b.as_posix() for b in binaries)
+        )
+
     if args.check:
         print("check passed")
         return 0
@@ -311,7 +354,9 @@ def main() -> int:
         print(f"  wrote {display(skill_bundle)} "
               f"({skill_bundle.stat().st_size / 1024:.0f} KiB)")
 
-        if args.no_aimpack:
+        if binaries:
+            print("  aimpack: skipped, bundle contains non-text files")
+        elif args.no_aimpack:
             print("  aimpack: skipped (--no-aimpack)")
         else:
             aimpack = find_aimpack()
