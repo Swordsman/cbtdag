@@ -1,4 +1,5 @@
-dist/
+dist/*
+!dist/cbtdag.skill
 __pycache__/
 *.pyc
 .cbtdag/

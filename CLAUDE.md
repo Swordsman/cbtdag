@@ -10,7 +10,8 @@ Contract-Based Task DAG. The deliverable of this repo is an **AI agent skill** �
 | `cbtdag-cli.py` | The CLI. Canonical copy; `skill/references/cbtdag-cli.py` symlinks to it. |
 | `skill/references/washing_machine.py` | Ships with the skill. Owns wash-cycle termination so the agent doing the washing never decides when it may stop. Lives only under `skill/` — no root copy, no symlink. |
 | `scripts/package_skill.py` | Packager. Turns `skill/` into `dist/` bundles. |
-| `dist/` | Build output. Gitignored, regenerable. |
+| `dist/cbtdag.skill` | **Committed.** The installable bundle is this repo's deliverable and there is no release pipeline, so it has to be obtainable without cloning and building. Deterministic, so an unchanged tree produces no diff. |
+| `dist/*.aimpack*` | Build output, gitignored. Regenerate on demand; it is a transfer format, not the thing people install. |
 | `*_spec.md`, `cbtdag_orchestrator_v1_0.md`, root `README.md` | Long-form source material. `skill/references/*.md` are the condensed shipping versions — these are where they came from, not what ships. |
 | `design/`, `references/seed__evolution-by-contract/` | Dragonglass design notes and the EBC seed. Working material. **Never packaged.** |
 | `cbtdag_scheduler.py`, `tests/`, `build_*.sh` | Repo tooling. Never packaged. |
@@ -24,6 +25,8 @@ It produces, in `dist/`:
 - `cbtdag.skill` — a zip with a single top-level `cbtdag/` folder, extension renamed from `.zip`. Deterministic, so an unchanged tree rebuilds byte-identical.
 - `cbtdag.aimpack` — **if aimpack is available.** The packager looks for `$AIMPACK`, then `aimpack` on PATH, then `~/.claude/skills/aimpack/scripts/aimpack.py`. If none is found it prints a skip line and still builds the `.skill`; that is expected, not a failure.
 - `cbtdag.aimpack.txt` — a **hardlink** to `cbtdag.aimpack`, so tools that reject an unfamiliar extension can still read it. Falls back to a copy only if hardlinking fails.
+
+**Commit `dist/cbtdag.skill` after rebuilding**; the aimpack outputs stay untracked. The `.skill` is what a user installs and what a release tag points at, so it needs to exist in the tree at the tagged commit. The aimpack is an AI-to-AI transfer container — regenerable, and not worth ~280K of history per rebuild.
 
 Keep `skill/` text-only. aimpack is a UTF-8 MIME format; handed a binary it prints its usual success line, exits 0, and loses the file. The packager therefore skips the aimpack outputs (and says so) if anything under `skill/` isn't valid UTF-8. The `.skill` zip is unaffected and still builds.
 

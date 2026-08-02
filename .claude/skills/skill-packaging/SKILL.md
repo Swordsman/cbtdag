@@ -25,7 +25,7 @@ Root `cbtdag-cli.py` is the one exception, and it enters through `skill/referenc
 python3 scripts/package_skill.py
 ```
 
-Writes to `dist/` (gitignored, regenerable):
+Writes to `dist/`. **Commit `dist/cbtdag.skill`** with whatever `skill/` change produced it — it is the installable deliverable, there is no release pipeline, and a version tag has to find it in the tree. The aimpack outputs are gitignored and regenerated on demand.
 
 - `cbtdag.skill` — zip with a single top-level `cbtdag/` folder, extension renamed. Deterministic: sorted entries, pinned timestamps, normalized modes, so an unchanged tree rebuilds byte-identical.
 - `cbtdag.aimpack` — MIME container, sha256 checksums. Produced only when aimpack is found; the script looks for `$AIMPACK`, then `aimpack` on PATH, then `~/.claude/skills/aimpack/scripts/aimpack.py`. Missing aimpack is not an error — it prints a skip line and the `.skill` still builds.
