@@ -67,6 +67,16 @@ Override hierarchy: task/chunk metadata (hints) < manifest < CLI overrides.
       "mock_available": true
     }
   },
+  "wash": {
+    "design": true,
+    "blueprint": true,
+    "executor": true,
+    "worker": false,
+    "machine_path": ".claude/skills/cbtdag/references/washing_machine.py",
+    "record_path": ".cbtdag/wash",
+    "escalate_after_passes": 6,
+    "per_task_overrides": { "task-id": true }
+  },
   "execution_constraints": {
     "max_retries_per_task": 3,
     "checkpoint_interval_tasks": 5,
@@ -90,6 +100,9 @@ Override hierarchy: task/chunk metadata (hints) < manifest < CLI overrides.
 | `stub_generation.enabled` | true | true | false |
 | `fixture_runner.failure_behavior` | `fail_chunk` | `fail_chunk` | `warn_only` |
 | Human chunk verification gates | absent | present | absent |
+| `wash.design` / `wash.blueprint` | true | true | true |
+| `wash.executor` | true | true | false |
+| `wash.worker` | false | false | false |
 
 ## Validation
 
@@ -99,3 +112,31 @@ Before execution, validate manifest against DAG:
 - All external service dependencies have service definitions
 - Human gates cover all tasks requiring human input
 - Drift policy set when frozen contracts exist
+- `wash.machine_path` resolves to a real file when any wash phase is enabled — workers may be elsewhere and cannot resolve skill-relative paths
+- `wash.blueprint` enabled when the DAG contains contracts that will be frozen (disabling it is a deliberate choice to freeze unswept interfaces)
+
+## Wash configuration
+
+`wash.<phase>` turns the phase's wash gate on or off. Defaults are on everywhere
+except workers.
+
+| Phase | Default | Reasoning |
+|---|---|---|
+| `design` | **on** | The spec is irreplaceable and nothing mechanical checks it. |
+| `blueprint` | **on** | Frozen contracts are immutable; a miss here cannot be cheaply undone. |
+| `executor` | **on** | Chunk verification and integration are the executor's real artifact boundaries. |
+| `worker` | **off** | Fixtures plus unit tests already gate the worker objectively, and a wash per task multiplies your most-repeated cost. Turn it on where semantic alignment matters more than throughput — conventions-heavy tasks, unfamiliar domains, workers whose output has burned you before. |
+
+`per_task_overrides` enables or disables the worker wash for specific tasks
+without changing the global default, which is the usual way to use it: off
+broadly, on for the handful of tasks where a silent semantic mismatch would be
+expensive.
+
+`escalate_after_passes` bounds non-convergence. A wash still yielding legitimate
+findings after this many passes means the phase is underspecified rather than
+merely unswept — escalate to Type 0 with what you have. It does not cap a wash
+that is converging normally.
+
+Configuration decides **whether a cycle runs**. It never decides when a running
+cycle ends — that belongs to the machine, and routing it back through config
+would restore exactly the self-adjudicated exit the machine exists to remove.

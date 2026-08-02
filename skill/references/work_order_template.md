@@ -83,7 +83,11 @@ Tests are part of this task, not a follow-up. The task is not done until its tes
 - If atomic writes require **separate tool calls**, use them strategically: every tool call re-sends your full context window, so a separate swap call roughly doubles the token cost of the write. Weigh your current token/quota/context situation before choosing.
 - For **very large writes** where quota or tokens could run out mid-operation: chunk the write into several smaller appends/parts so an interruption loses one part, not the whole operation.
 
-## Wash
+## Wash (include only when the worker wash is enabled for this task)
+{Conditional section — the executor includes this when `wash.worker` is true, or
+when this task appears in `wash.per_task_overrides`. Omit it entirely otherwise;
+a work order that mentions washing without enabling it teaches workers to skim
+the section.}
 
 Passing tests doesn't mean you're finished — it means nothing you thought to
 check is broken. Before you report anything, have a proper look for what you
@@ -142,7 +146,7 @@ The executor generates work orders by:
 8. If replay hit with passing fixtures → skip implementation; the replayed artifact still enters chunk verification and integration testing like any freshly built one (see caution below)
 9. If near-match → include warm start section
 10. If no match → generate standard work order
-11. Rendering the Wash section with the washing machine's resolved absolute path and the project's wash record directory — the worker may be on another machine and cannot resolve skill-relative paths
+11. Including the Wash section only when `wash.worker` is enabled or the task is listed in `wash.per_task_overrides`, rendered with the machine's resolved absolute path and the project's wash record directory — the worker may be on another machine and cannot resolve skill-relative paths
 12. Writing the .md file to the work orders directory
 
 ## Replay caution
@@ -163,9 +167,10 @@ The worker's job is simple:
 4. Write unit tests per the testing requirements; include contract fixtures in the suite
 5. Task is done only when the full test suite passes (fixtures + unit tests)
 6. If mode is `enforced`: include test results in the completion report
-7. Wash before reporting — run a wash cycle over your own implementation against
-   this work order, and let it run clean. Use the washing machine at the path
-   given in the work order's Wash section; see `wash.md`.
+7. If the order has a Wash section, wash before reporting — run a cycle over your
+   own implementation against this work order and let it run clean, using the
+   machine at the path given there. If there is no Wash section, skip this step;
+   its absence is deliberate.
    Your fixtures prove interface compliance, not semantic alignment, and the gap
    between those two is what the wash is for. Scope it to what you built and what
    you were asked to build — you cannot see the rest of the project, so

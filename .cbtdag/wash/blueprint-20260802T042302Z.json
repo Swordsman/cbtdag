@@ -1,0 +1,40 @@
+{
+  "cycle_id": "blueprint-20260802T042302Z",
+  "phase": "blueprint",
+  "about": "wash configurability",
+  "started": "2026-08-02T04:23:02.056493+00:00",
+  "state": "clean",
+  "passes": [
+    {
+      "pass": 1,
+      "at": "2026-08-02T04:23:02.110540+00:00",
+      "slot_a": [
+        {
+          "finding": "design_phase.md still says the wash MUST run clean before Phase 1, unconditionally, while wash.design is now configurable",
+          "why_it_matters": "A project that disables wash.design hits a flat contradiction between the config and the phase doc",
+          "where": "design_phase.md"
+        }
+      ],
+      "slot_b": [
+        {
+          "finding": "escalate_after_passes default of 6 is arbitrary",
+          "why_junk": "Every threshold is arbitrary until measured; 6 is documented, overridable, and does not affect a converging wash"
+        }
+      ],
+      "slot_c": []
+    },
+    {
+      "pass": 2,
+      "at": "2026-08-02T04:23:13.653089+00:00",
+      "slot_a": [],
+      "slot_b": [],
+      "slot_c": [
+        {
+          "note": "Configurability pass washed clean in 2. The one finding was a doc contradiction introduced by making a previously-unconditional gate optional \u2014 the predictable failure mode when adding config to a rule written as absolute."
+        }
+      ]
+    }
+  ],
+  "ran_clean_at": "2026-08-02T04:23:13.653165+00:00",
+  "clean_on_pass": 2
+}

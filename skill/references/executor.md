@@ -178,8 +178,9 @@ export CBTDAG_FILE=/path/to/dag.json    # default dag path
 
 ## Wash gates
 
-The executor's phases are long-running and interleaved, so "end of phase" is
-anchored to artifact boundaries rather than to the clock:
+Enabled by `wash.executor` in the manifest (default on). The executor's phases
+are long-running and interleaved, so "end of phase" is anchored to artifact
+boundaries rather than to the clock:
 
 - Before a chunk verification passes — wash the chunk against its boundary contracts
 - Before whole-DAG integration — wash the composition
@@ -191,6 +192,9 @@ first getting it clean. Carry the outstanding findings up as they stand. The rul
 is "do not escalate an unexamined list", not "do not escalate until clean" —
 otherwise the two rules deadlock each other.
 
-See `wash.md`. Workers wash their own
-work independently; that is their business, not yours, and re-washing a worker's
-task on their behalf is the interference `worker_autonomy.md` prohibits.
+See `wash.md`. Workers wash only when `wash.worker`
+or a `per_task_overrides` entry enables it — default off, since fixtures and unit
+tests already gate them objectively. Where it is on, the worker's wash is theirs:
+re-washing a worker's task on their behalf is the interference
+`worker_autonomy.md` prohibits, and where it is off, do not compensate by
+washing their work yourself.

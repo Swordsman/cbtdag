@@ -43,21 +43,27 @@ second defeats the point.
 
 ## When a wash is required
 
-A wash is the **final act of a phase**, and it must run clean before the next
-phase begins. The findings are addressed before the gate opens; a clean run over
-unaddressed findings is not clean.
+Where a wash gate is enabled, it is the **final act of the phase**, and it must
+run clean before the next phase begins. The findings are addressed before the
+gate opens; a clean run over unaddressed findings is not clean.
 
-| Phase | Wash scope | Why here |
-|---|---|---|
-| 0 — Design | The whole spec against the decision checklist | The spec is irreplaceable and everything derives from it. No mechanical gate exists. |
-| 1 — DAG assembly | The graph, contracts, chunk cuts — **especially before freezing** | Frozen contracts are immutable by design. A convention missed at freeze becomes stealth anti-symmetry: components individually valid, every interface check green, mutually incompatible. This is the highest-leverage wash in the system. |
-| 2/3 — Executor | Before each chunk verification passes, and before whole-DAG integration | These are the executor's real artifact boundaries; "end of phase" is otherwise ill-defined for a long-running interleaved role. |
-| 2 — Worker | Its own implementation against its own work order — nothing wider | Fixtures verify interface compliance, not semantic alignment. That gap is unguarded, and it is exactly what a wash catches. |
+Gates are configured per phase in the manifest under `wash.<phase>`. Defaults:
 
-The worker's wash is **narrow by construction**. A worker sweeps what it built
-against what it was asked to build. It does not sweep the project, the DAG, or
-other workers' territory — it cannot see them, and speculation about them belongs
-in slot B, not slot A.
+| Phase | Default | Wash scope | Why |
+|---|---|---|---|
+| 0 — Design | **on** | The whole spec against the decision checklist | The spec is irreplaceable and everything derives from it. No mechanical gate exists. |
+| 1 — DAG assembly | **on** | The graph, contracts, chunk cuts — **especially before freezing** | Frozen contracts are immutable by design. A convention missed at freeze becomes stealth anti-symmetry: components individually valid, every interface check green, mutually incompatible. Highest-leverage wash in the system. |
+| 2/3 — Executor | **on** | Before each chunk verification passes, and before whole-DAG integration | These are the executor's real artifact boundaries; "end of phase" is otherwise ill-defined for a long-running interleaved role. |
+| 2 — Worker | **off** | Its own implementation against its own work order — nothing wider | Fixtures plus unit tests already gate the worker objectively, and a wash per task multiplies the most-repeated cost in the build. The gap it *would* close is real — fixtures prove interface compliance, not semantic alignment — so turn it on where that gap bites: conventions-heavy tasks, unfamiliar domains, or specific tasks via `wash.per_task_overrides`. |
+
+When the worker wash is enabled it is **narrow by construction**. A worker sweeps
+what it built against what it was asked to build. It does not sweep the project,
+the DAG, or other workers' territory — it cannot see them, and speculation about
+them belongs in slot B, not slot A.
+
+Turning a gate off is a real choice with a real cost, not a default to drift
+into. Disabling `wash.blueprint` in particular means freezing interfaces nobody
+swept, and frozen is the state that cannot be cheaply undone.
 
 ## Recursion
 
@@ -70,9 +76,13 @@ the recursion invariant.
 
 Yields that stop shrinking are the machine's cue to add the importance
 qualifier, which it does on its own. If passes keep yielding legitimate findings
-well past that, the phase is not merely unwashed — it is underspecified. Stop
-washing and escalate to Type 0 with the outstanding findings. A wash that cannot
-converge is diagnostic information, not a loop to grind.
+past `wash.escalate_after_passes` (default 6), the phase is not merely unwashed —
+it is underspecified. Stop washing and escalate to Type 0 with the outstanding
+findings. A wash that cannot converge is diagnostic information, not a loop to
+grind.
+
+Note what that threshold is not: it never ends a converging wash early, and it is
+not a licence to declare clean. It routes a stuck cycle to a human.
 
 ## Presenting results to the user
 

@@ -227,7 +227,7 @@ Top-level keys: `epic`, `queues`, `chunks`, `contracts`, `tasks`, `edges`, `meta
 
 ## Exit gate: wash before freezing
 
-Assembly is not finished when the JSON validates. Run a wash cycle over the
+Enabled by `wash.blueprint` in the manifest (default on). Assembly is not finished when the JSON validates. Run a wash cycle over the
 graph, the contracts, the chunk cuts and the declared conventions, and let it run
 clean before any boundary contract is frozen. See `wash.md`.
 

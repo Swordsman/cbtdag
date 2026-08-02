@@ -40,20 +40,28 @@ Categories to cover (adapt to the specific project):
 
 ### 3. Confirm completeness
 
-When you believe all important decisions have been made, explicitly ask:
+When you believe all important decisions have been made, don't take your own word
+for it and don't hand the job to the user either.
 
 Run a wash cycle first — inward, against the decision checklist above, until the
 machine says the window ran clean. See `wash.md`. Address what it surfaces.
+(Governed by `wash.design`, default on; there is rarely a good reason to turn it
+off, since nothing mechanical checks a spec.)
 
 Only then turn to the user, and bring them the specific decisions that genuinely
-need a human, not an open-ended sweep. Where nothing specific remains, ask:
+need a human — not an open-ended sweep. Being asked "anything else?" over and over
+is the machine's job offloaded onto a person, and a person will answer "no, looks
+good" long before the question stops being productive. Where nothing specific
+remains, ask once:
 
 "I think we've covered everything important. Is there anything else about this project that we haven't discussed, that you're unsure about, or that you think needs more thought?"
 
 Continue until the user confirms nothing remains.
 
-**The wash must run clean before Phase 1 begins.** The spec is irreplaceable and
-everything downstream derives from it.
+**Where `wash.design` is on, the wash must run clean before Phase 1 begins.** The
+spec is irreplaceable and everything downstream derives from it. Turning it off
+means entering DAG assembly on a spec nothing swept — occasionally the right call
+for a tiny or throwaway project, never the right call by accident.
 
 ### 4. Write the design spec
 
