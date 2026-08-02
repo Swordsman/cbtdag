@@ -1,0 +1,196 @@
+# Resource Manifest Reference
+
+The manifest configures runtime behavior. The DAG describes *what* to build; the manifest describes *how* to execute. Same DAG, different manifests = different execution behavior.
+
+Override hierarchy: task/chunk metadata (hints) < manifest < CLI overrides.
+
+## Schema
+
+```json
+{
+  "manifest_version": "1.0",
+  "environment": "development|production|ci",
+  "created_at": "ISO 8601",
+  "contract_enforcement": {
+    "default_mode": "spec-only|validated|enforced",
+    "per_contract_overrides": { "contract-id": { "mode": "enforced" } },
+    "contract_drift_policy": "notify|halt|continue"
+  },
+  "chunk_concurrency": {
+    "max_chunks_building": 4,
+    "max_tasks_per_chunk": 8,
+    "global_max_tasks_in_progress": 16
+  },
+  "stub_generation": {
+    "enabled": true,
+    "language_targets": ["typescript", "python"],
+    "output_base_path": ".cbtdag/stubs",
+    "stub_style": "typed_placeholder",
+    "include_fixture_data": true,
+    "overwrite_policy": "if_contract_changed|always|never",
+    "per_contract_overrides": {}
+  },
+  "fixture_runner": {
+    "test_runner": "pytest|vitest|jest",
+    "runner_args": [],
+    "timeout_seconds": 120,
+    "failure_behavior": "fail_chunk|warn_only|retry",
+    "max_retries": 2,
+    "working_directory": ".",
+    "report_format": "json",
+    "report_output_path": ".cbtdag/fixture-reports",
+    "environment_vars": {},
+    "per_contract_overrides": {}
+  },
+  "rate_limits": {
+    "global": { "requests_per_minute": 60, "tokens_per_minute": 100000 },
+    "per_service": { "service-id": { "requests_per_minute": 10 } }
+  },
+  "human_gates": [
+    {
+      "task_pattern": "(deploy).*",
+      "gate_type": "approval_required",
+      "approvers": ["user"],
+      "timeout_minutes": 1440
+    }
+  ],
+  "secrets": {
+    "resolution": "env_var|file|vault",
+    "env_prefix": "CBTDAG_SECRET_",
+    "vault_path": "secret/cbtdag/"
+  },
+  "external_services": {
+    "service-id": {
+      "name": "string",
+      "health_check": "url",
+      "timeout_seconds": 30,
+      "mock_available": true
+    }
+  },
+  "wash": {
+    "design": true,
+    "blueprint": true,
+    "executor": true,
+    "worker": false,
+    "machine_path": ".claude/skills/cbtdag/references/washing_machine.py",
+    "record_path": ".cbtdag/wash",
+    "required_empty_passes": 2,
+    "skepticism_after_passes": 20,
+    "emphasis_after_passes": 10,
+    "escalate_after_stalled_passes": 8,
+    "per_task_overrides": { "task-id": true }
+  },
+  "execution_constraints": {
+    "max_retries_per_task": 3,
+    "checkpoint_interval_tasks": 5,
+    "max_total_failures": 10
+  },
+  "notifications": {
+    "on_task_failure": { "channel": "slack|email|log", "target": "string" },
+    "on_chunk_verified": { "channel": "log" },
+    "on_contract_broken": { "channel": "slack|email|log", "target": "string" }
+  }
+}
+```
+
+## Environment profiles
+
+| Setting | development | production | ci |
+|---|---|---|---|
+| `contract_enforcement.default_mode` | `validated` | `enforced` | `spec-only` |
+| `contract_drift_policy` | `notify` | `halt` | `continue` |
+| `chunk_concurrency.max_chunks_building` | 4 | 2 | 8 |
+| `stub_generation.enabled` | true | true | false |
+| `fixture_runner.failure_behavior` | `fail_chunk` | `fail_chunk` | `warn_only` |
+| Human chunk verification gates | absent | present | absent |
+| `wash.design` / `wash.blueprint` | true | true | true |
+| `wash.executor` | true | true | false |
+| `wash.worker` | false | false | false |
+
+## Validation
+
+Before execution, validate manifest against DAG:
+- Stub generation enabled if any chunk has boundary contracts
+- Fixture runner configured if enforcement is not `spec-only`
+- All external service dependencies have service definitions
+- Human gates cover all tasks requiring human input
+- Drift policy set when frozen contracts exist
+- `wash.machine_path` resolves to a real file when any wash phase is enabled — workers may be elsewhere and cannot resolve skill-relative paths
+- `wash.blueprint` enabled when the DAG contains contracts that will be frozen (disabling it is a deliberate choice to freeze unswept interfaces)
+
+## Wash configuration
+
+`wash.<phase>` turns the phase's wash gate on or off. Defaults are on everywhere
+except workers.
+
+| Phase | Default | Reasoning |
+|---|---|---|
+| `design` | **on** | The spec is irreplaceable and nothing mechanical checks it. |
+| `blueprint` | **on** | Frozen contracts are immutable; a miss here cannot be cheaply undone. |
+| `executor` | **on** | Chunk verification and integration are the executor's real artifact boundaries. |
+| `worker` | **off** | Fixtures plus unit tests already gate the worker objectively, and a wash per task multiplies your most-repeated cost. Turn it on where semantic alignment matters more than throughput — conventions-heavy tasks, unfamiliar domains, workers whose output has burned you before. |
+
+`per_task_overrides` enables or disables the worker wash for specific tasks
+without changing the global default, which is the usual way to use it: off
+broadly, on for the handful of tasks where a silent semantic mismatch would be
+expensive.
+
+Neither wash threshold caps a cycle.
+
+`skepticism_after_passes` (20) is the point at which slot A admissions should get
+a higher bar, because the false-positive rate climbs on long cycles. The machine
+says so and keeps going.
+
+`escalate_after_stalled_passes` (8) watches for a sweep that stops reaching new
+ground even with the importance qualifier in play, judged across a wide window.
+Neither pass count nor the shape of the yield curve is a reliable abort signal on
+its own: cycles run fifteen or twenty passes routinely, and real yields plateau,
+rebound and spike late — `12 9 7 7 5 5 3 1 1 3 2 12 8 2 0` is an ordinary run. A
+threshold set below what the window actually holds just stops the sweep short of
+its purpose.
+
+`required_empty_passes` (2) is how many consecutive passes must come back with
+nothing before a cycle closes. One is thin on a large or complex context: a
+single question samples a limited region, so one empty result can mean the
+question missed rather than that nothing is left. The second pass asks with a
+differently-shaped, wider question, which makes it a real second opinion rather
+than a repeat. Raise it for very large contexts; lowering it to 1 trades
+confidence for speed.
+
+`emphasis_after_passes` (10) re-asserts the load-bearing rules in heavy emphasis
+every pass from then on, and immediately on either drift signature — an
+unbalanced load (slot A filling while slot B stays empty) or a restatement of
+something already surfaced. Those two are what real stalls look like; both mean
+the agent has drifted from its instructions, and a distracted model reads
+emphasis when it has stopped reading prose.
+
+No threshold here terminates a cycle. See `wash_operator_notes.md` for what does.
+
+### Who applies these
+
+Nothing reads the manifest on the machine's behalf — it is a standalone tool with
+no cbtdag dependency, deliberately, so a worker on another host can run it with
+nothing but a Python interpreter. **The executor is what carries these values
+across**, and a value nobody passes is a value that does nothing:
+
+```
+washing_machine.py start --phase executor --about "chunk-3" \
+  --required-empty-passes {wash.required_empty_passes} \
+  --skepticism-after {wash.skepticism_after_passes} \
+  --emphasis-after {wash.emphasis_after_passes} \
+  --escalate-after-stalled {wash.escalate_after_stalled_passes}
+```
+
+For a worker, the executor renders the same flags into the work order's Wash
+section, since the worker never sees the manifest. It also sets
+`CBTDAG_WASH_ID` per dispatched worker so concurrent cycles do not share a
+current-cycle pointer, and `CBTDAG_WASH_DIR` if `record_path` differs from the
+default.
+
+Omitting the flags is legitimate — the machine's built-in defaults match the
+values above. But then the manifest block is documentation of the defaults
+rather than configuration, and editing it changes nothing.
+
+Configuration decides **whether a cycle runs**. It never decides when a running
+cycle ends — that belongs to the machine, and routing it back through config
+would restore exactly the self-adjudicated exit the machine exists to remove.

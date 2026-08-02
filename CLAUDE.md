@@ -1,0 +1,81 @@
+# cbtdag
+
+Contract-Based Task DAG. The deliverable of this repo is an **AI agent skill** — a bundle a user installs, not a library they import.
+
+## Layout
+
+| Path | Role |
+|---|---|
+| `skill/` | **The deliverable.** Complete, ready-to-install skill directory. Source of truth for everything that ships. |
+| `cbtdag-cli.py` | The CLI. Canonical copy; `skill/references/cbtdag-cli.py` symlinks to it. |
+| `skill/references/washing_machine.py` | Ships with the skill. Owns wash-cycle termination so the agent doing the washing never decides when it may stop. Lives only under `skill/` — no root copy, no symlink. |
+| `scripts/package_skill.py` | Packager. Turns `skill/` into `dist/` bundles. |
+| `dist/` | Build output. Gitignored, regenerable. |
+| `*_spec.md`, `cbtdag_orchestrator_v1_0.md`, root `README.md` | Long-form source material. `skill/references/*.md` are the condensed shipping versions — these are where they came from, not what ships. |
+| `design/`, `references/seed__evolution-by-contract/` | Dragonglass design notes and the EBC seed. Working material. **Never packaged.** |
+| `cbtdag_scheduler.py`, `tests/`, `build_*.sh` | Repo tooling. Never packaged. |
+
+## Packaging
+
+**Run the `skill-packaging` skill whenever the packaged skill needs rebuilding** — after any edit under `skill/` or to `cbtdag-cli.py`, and any time someone asks to package, build, ship, or release the skill, or asks for a `.skill` or `.aimpack` file. Do not hand-assemble a bundle; the skill exists so assembly is reproducible and the exclusions are enforced rather than remembered.
+
+It produces, in `dist/`:
+
+- `cbtdag.skill` — a zip with a single top-level `cbtdag/` folder, extension renamed from `.zip`. Deterministic, so an unchanged tree rebuilds byte-identical.
+- `cbtdag.aimpack` — **if aimpack is available.** The packager looks for `$AIMPACK`, then `aimpack` on PATH, then `~/.claude/skills/aimpack/scripts/aimpack.py`. If none is found it prints a skip line and still builds the `.skill`; that is expected, not a failure.
+- `cbtdag.aimpack.txt` — a **hardlink** to `cbtdag.aimpack`, so tools that reject an unfamiliar extension can still read it. Falls back to a copy only if hardlinking fails.
+
+Keep `skill/` text-only. aimpack is a UTF-8 MIME format; handed a binary it prints its usual success line, exits 0, and loses the file. The packager therefore skips the aimpack outputs (and says so) if anything under `skill/` isn't valid UTF-8. The `.skill` zip is unaffected and still builds.
+
+Direct invocation, when you want it without the skill's guidance:
+
+```
+python3 scripts/package_skill.py            # build everything available
+python3 scripts/package_skill.py --check    # validate skill/ only, no output
+python3 scripts/package_skill.py --no-aimpack
+```
+
+The packager refuses to build on a malformed `SKILL.md`, a `description` over 1024 chars, a reference doc cited in `SKILL.md` but absent from the bundle, a dangling symlink, a shipped `.py` that doesn't parse, or a base64-wrapped doc that doesn't decode or has lost its end marker. Treat those as real errors — the bundle is opaque once shipped, so validation is the only place a mistake is cheap.
+
+**Clone this repo with symlink support.** `skill/references/cbtdag-cli.py` is a symlink. On a checkout with `core.symlinks=false` (the Windows default) it becomes a 19-byte text file holding the link target, which is a perfectly valid regular file as far as every other check is concerned. The `.py` parse check is what stands between that and a shipped bundle containing no CLI.
+
+## The wash subsystem
+
+`skill/` is not only documentation. `references/washing_machine.py` is a second
+shipped tool, and `references/wash.md` is its doctrine. Phase gates in
+`design_phase.md`, `orchestrator.md`, `executor.md` and `work_order_template.md`
+all point at it, and `manifest.md` configures it under `wash.*` (on for design,
+blueprint and executor; off for workers).
+
+Two things to preserve when editing it:
+
+- **The agent being washed never decides when the wash ends.** Any change that
+  lets it infer completion — from a trend, a threshold, a pass count — defeats
+  the design. Only consecutive genuinely-empty passes terminate a cycle
+  (`required_empty_passes`, default 2) — and a non-closing empty pass must stay
+  worded exactly like any other continuing pass, or the contrast gives the
+  criterion away.
+- **The phrasing rules in `compose_question` are load-bearing, not stylistic.**
+  `_assert_well_formed` guards them. If it starts failing, fix the caller rather
+  than relaxing the assertion.
+
+Cycle records land in `.cbtdag/wash/` — runtime state, gitignored here, and the
+skill tells consuming projects to ignore it too. Nothing reads them yet; `aar.md`
+says what they are worth.
+
+The operator notes ship base64-encoded and must end with the `SENTINEL` string
+defined in `scripts/package_skill.py`. Truncated base64 still decodes, so the
+marker is the only thing that distinguishes a complete payload from a cut one —
+if you edit and re-encode those notes, keep it.
+
+## Editing the skill
+
+Change `skill/`. Adding a reference doc means creating it under `skill/references/` **and** wiring it into the routing table in `skill/SKILL.md`; `--check` verifies the two agree. The exclusion policy lives in `scripts/package_skill.py`, not in anyone's head — change it there if what ships needs to change.
+
+## Tests
+
+```
+python3 -m pytest tests/
+```
+
+Covers `cbtdag_scheduler.py`. The packager has no test suite; `--check` is its self-test.

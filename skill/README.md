@@ -1,0 +1,44 @@
+# cbtdag v2.0 (Contract-Based Task DAG)
+
+*Future name: taskdagger*
+
+## What this is
+
+An AI agent skill that decomposes software projects into parallel-ready task graphs with frozen interface contracts.
+
+You describe a project. The AI talks through every architectural and functional decision with you until nothing important is left undecided. Then it produces a contract-annotated task DAG — a structured plan where every interface between components is explicitly specified, frozen, and testable. All components can then be built simultaneously by independent workers (AI agents, humans, or both) with no coordination needed beyond the contracts themselves.
+
+## How it works
+
+1. **Design phase**: You and an AI talk through your project exhaustively. Every decision gets captured in a design spec — a prose document that serves as the irreplaceable source of truth.
+
+2. **DAG assembly**: The design spec gets decomposed into a formal task graph with typed contracts on every edge. Tasks are grouped into chunks (parallel build units) whose boundary contracts are frozen before building begins.
+
+3. **Execution**: Each task gets a self-contained work order — a single markdown file with everything a worker needs to implement that one piece. Workers can be anywhere, on any machine, at any time. They just need the work order.
+
+4. **Verification**: Each chunk verifies internally, then chunks compose together. Contract-based verification catches interface mismatches early.
+
+Each phase ends by *washing*: sweeping repeatedly for anything missed until a pass turns up nothing. An LLM is never aware of everything in its own context, so this is the only reliable way to find what attention skipped. A small tool owns the stop/continue decision, because an agent that judges when it may stop looking is spending effort on its own release rather than on the search.
+
+## Key insight
+
+Contract freezing replaces dependency completion as the readiness gate. You don't wait for upstream code to be finished — you wait for the upstream *interface* to be agreed upon. Once both sides agree on the interface, both can build simultaneously. This turns sequential dependency chains into parallel build pools.
+
+## Getting started
+
+Add this skill to your AI assistant. Then say: "I have a project I want to plan and build."
+
+The AI will guide you from there.
+
+## Links
+
+- GitHub: [github.com/swordsman/taskdagger](https://github.com/swordsman/taskdagger)
+- Feedback & contributions: see `contributing.md` in this folder
+
+## For operators
+
+`references/wash_operator_notes.md` explains how the washing mechanism works,
+what its thresholds are, and why they are set where they are. It is base64'd on
+purpose: it documents where a wash cycle ends, and an agent that reads that
+mid-sweep starts optimizing for the exit instead of the search. Decode it when
+you want it — the file tells you how.

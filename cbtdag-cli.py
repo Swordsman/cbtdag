@@ -15,8 +15,10 @@ Or set TDAG_FILE environment variable:
 """
 
 import argparse
+import hashlib
 import json
 import os
+import shutil
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -127,7 +129,7 @@ def build_chunk_index(dag: dict) -> dict:
 
 
 # ============================================================
-# QUERY COMMANDS — inherited from tdag
+# QUERY COMMANDS \u2014 inherited from tdag
 # ============================================================
 
 def cmd_status(dag: dict, state: Optional[dict], verbose: bool) -> None:
@@ -225,9 +227,9 @@ def cmd_tasks(dag: dict, state: Optional[dict], queue: Optional[str], verbose: b
             status = state["tasks"].get(tid, {}).get("status", "?")
 
         indicator = {
-            "pending": "○", "ready": "◎", "in_progress": "►",
-            "completed": "✓", "failed": "✗", "blocked": "⊘",
-            "skipped": "⊝", "waiting_human": "⏸", "partial": "◑", "?": "?"
+            "pending": "\u25cb", "ready": "\u25ce", "in_progress": "\u25ba",
+            "completed": "\u2713", "failed": "\u2717", "blocked": "\u2298",
+            "skipped": "\u229d", "waiting_human": "\u23f8", "partial": "\u25d1", "?": "?"
         }.get(status, "?")
 
         print(f"{indicator} {tid}")
@@ -300,7 +302,7 @@ def cmd_task(dag: dict, state: Optional[dict], task_id: str, verbose: bool) -> N
         print(f"Output Artifacts: {task.get('output_artifacts', [])}")
         print(f"\nAcceptance Criteria:")
         for c in task.get("acceptance_criteria", []):
-            print(f"  • {c}")
+            print(f"  \u2022 {c}")
 
         effort = task.get("estimated_effort", {})
         print(f"\nEffort: {effort.get('estimated_hours', '?')}h ({effort.get('relative_size', '?')})")
@@ -382,8 +384,8 @@ def cmd_crit_path(dag: dict, state: Optional[dict], verbose: bool) -> None:
             status = state["tasks"].get(tid, {}).get("status", "?")
 
         indicator = {
-            "completed": "✓", "in_progress": "►", "ready": "◎",
-            "pending": "○", "failed": "✗", "blocked": "⊘"
+            "completed": "\u2713", "in_progress": "\u25ba", "ready": "\u25ce",
+            "pending": "\u25cb", "failed": "\u2717", "blocked": "\u2298"
         }.get(status, "?")
 
         print(f"  {indicator} {tid}")
@@ -494,7 +496,7 @@ def cmd_libs(dag: dict, state: Optional[dict], task_id: Optional[str], verbose: 
                     print(f"    Queues: {', '.join(queues)}")
 
         if verbose and task_map:
-            print(f"\nTask → Library mapping ({len(task_map)} tasks):")
+            print(f"\nTask \u2192 Library mapping ({len(task_map)} tasks):")
             for tid, tlibs in task_map.items():
                 print(f"  {tid}: {', '.join(tlibs)}")
 
@@ -597,7 +599,7 @@ def cmd_structure(dag: dict, state: Optional[dict], verbose: bool) -> None:
     print(f"")
     print(f"Parallelization profile (tasks per level):")
     for lvl in sorted(level_counts.keys()):
-        bar = '█' * level_counts[lvl]
+        bar = '\u2588' * level_counts[lvl]
         print(f"  L{lvl:2d}: {bar} ({level_counts[lvl]})")
 
     if len(chain_nodes) > len(tasks) * 0.5:
@@ -637,7 +639,7 @@ def cmd_structure(dag: dict, state: Optional[dict], verbose: bool) -> None:
 
 
 # ============================================================
-# QUERY COMMANDS — cbtdag new
+# QUERY COMMANDS \u2014 cbtdag new
 # ============================================================
 
 def cmd_contracts(dag: dict, state: Optional[dict], verbose: bool) -> None:
@@ -660,7 +662,7 @@ def cmd_contracts(dag: dict, state: Optional[dict], verbose: bool) -> None:
         fixtures = cs.get("fixture_count", len(dag_contracts.get(cid, {}).get("fixtures", [])))
         stub = " stub" if cs.get("stub_generated") else ""
 
-        mat_indicator = {"frozen": "❄", "provisional": "◌", "broken": "✗"}.get(mat, "?")
+        mat_indicator = {"frozen": "\u2744", "provisional": "\u25cc", "broken": "\u2717"}.get(mat, "?")
         print(f"  {mat_indicator} [{mat}] {cid}")
         if verbose:
             print(f"      scope={scope} fixtures={fixtures}{stub}")
@@ -738,7 +740,7 @@ def cmd_parallel_ready(dag: dict, state: Optional[dict], verbose: bool) -> None:
         # Compute parallel_ready: all edge contracts frozen
         contract_ids = task.get("contract_ids", [])
         if not contract_ids:
-            # No contracts — fall back to sequential check
+            # No contracts \u2014 fall back to sequential check
             deps = task.get("dependencies", [])
             par_ready = all(
                 state["tasks"].get(d, {}).get("status") in ("completed", "skipped")
@@ -789,8 +791,8 @@ def cmd_chunks(dag: dict, state: Optional[dict], verbose: bool) -> None:
         outputs_exposed = cs.get("outputs_exposed", False)
 
         status_indicator = {
-            "pending": "○", "building": "►", "verifying": "⟳",
-            "verified": "✓", "failed": "✗"
+            "pending": "\u25cb", "building": "\u25ba", "verifying": "\u27f3",
+            "verified": "\u2713", "failed": "\u2717"
         }.get(status, "?")
 
         exposed_tag = " [outputs_exposed]" if outputs_exposed else ""
@@ -860,8 +862,8 @@ def cmd_chunk(dag: dict, state: Optional[dict], chunk_id: str, verbose: bool) ->
         ts = state["tasks"].get(tid, {})
         status = ts.get("status", "?")
         indicator = {
-            "pending": "○", "ready": "◎", "in_progress": "►",
-            "completed": "✓", "failed": "✗", "blocked": "⊘", "skipped": "⊝"
+            "pending": "\u25cb", "ready": "\u25ce", "in_progress": "\u25ba",
+            "completed": "\u2713", "failed": "\u2717", "blocked": "\u2298", "skipped": "\u229d"
         }.get(status, "?")
         print(f"  {indicator} {tid}")
         if verbose and ts.get("output_summary"):
@@ -981,7 +983,7 @@ def cmd_frozen_boundary(dag: dict, state: Optional[dict], verbose: bool) -> None
 
     print(f"Frozen boundary contracts ({len(frozen_boundary)}):")
     for cid, cs in sorted(frozen_boundary):
-        print(f"  ❄ {cid}")
+        print(f"  \u2744 {cid}")
         if verbose:
             print(f"      frozen_at={cs.get('frozen_at', '?')}")
             consumers = cs.get("consumer_task_ids", [])
@@ -1001,7 +1003,7 @@ def cmd_broken(dag: dict, state: Optional[dict], verbose: bool) -> None:
 
     print(f"Broken contracts ({len(broken)}):")
     for cid, cs in sorted(broken):
-        print(f"  ✗ {cid}")
+        print(f"  \u2717 {cid}")
         print(f"    Reason: {cs.get('broken_reason', 'no reason given')}")
         print(f"    Broken at: {cs.get('broken_at', '?')}")
 
@@ -1024,7 +1026,7 @@ def cmd_broken(dag: dict, state: Optional[dict], verbose: bool) -> None:
 
 
 # ============================================================
-# MUTATION COMMANDS — cbtdag new
+# MUTATION COMMANDS \u2014 cbtdag new
 # ============================================================
 
 def cmd_freeze_contract(dag: dict, state: Optional[dict], state_path: Path,
@@ -1281,7 +1283,7 @@ def cmd_expose_outputs(dag: dict, state: Optional[dict], state_path: Path, chunk
 
 
 # ============================================================
-# MUTATION COMMANDS — inherited from tdag
+# MUTATION COMMANDS \u2014 inherited from tdag
 # ============================================================
 
 def cmd_init(dag: dict, state: Optional[dict], state_path: Path, dag_path: Path,
@@ -1881,6 +1883,464 @@ def get_critical_path_status(state: dict, dag: dict) -> dict:
 
 
 # ============================================================
+# CONTRACT ARCHIVE / REPLAY / HASH
+# ============================================================
+#
+# Content-addressed archive of fulfilled contracts.
+#
+# Layout (per work_order_template.md):
+#   {archive}/{hash}/
+#     contract.json       canonical contract + provenance metadata
+#     work_order.md       (optional) the work order that produced it
+#     implementation_ref  pointer text to implementation artifacts
+#   {archive}/index.json  hash -> summary (rebuildable; see archive-reindex)
+#
+# Archive resolution order (lookup searches all, save writes to first):
+#   --archive PATH  >  {dag_dir}/.cbtdag/contract-archive  +  $CBTDAG_ARCHIVE (extra, read)
+
+
+def canonical_contract(contract: dict) -> dict:
+    """Extract only the semantic fields of a contract, tolerant of both
+    schema shapes (orchestrator DAG JSON: type_signature/invariants/...;
+    contracts.md reference: definition.signature/definition.invariants/...).
+
+    Excludes non-semantic fields (labels, notes, auto_generated, maturity,
+    scope, parties) so cosmetic edits don't change the hash."""
+    defn = contract.get("definition", {}) or {}
+    sig = contract.get("type_signature") or defn.get("signature") or {}
+    invariants = contract.get("invariants") or defn.get("invariants") or []
+    side_effects = contract.get("side_effects") or defn.get("side_effects") or []
+    fixtures = contract.get("fixtures") or []
+
+    canon_fixtures = []
+    for f in fixtures:
+        cf = {}
+        for key in ("input", "expected_output", "expected_error"):
+            if f.get(key) is not None:
+                cf[key] = f[key]
+        if cf:
+            canon_fixtures.append(cf)
+    canon_fixtures.sort(key=lambda x: json.dumps(x, sort_keys=True))
+
+    return {
+        "signature": sig,
+        "invariants": sorted(str(i) for i in invariants),
+        "side_effects": sorted(str(s) for s in side_effects),
+        "fixtures": canon_fixtures,
+    }
+
+
+def _hash_obj(obj) -> str:
+    return hashlib.sha256(
+        json.dumps(obj, sort_keys=True, ensure_ascii=True).encode()
+    ).hexdigest()
+
+
+def compute_contract_hash(contract: dict) -> str:
+    """Full semantic hash: signature + invariants + side_effects + fixtures.
+    First 16 hex chars (64 bits) — directory-name friendly, collision-safe
+    at archive scale. Full sha256 stored in entry metadata."""
+    return _hash_obj(canonical_contract(contract))[:16]
+
+
+def compute_signature_hash(contract: dict) -> str:
+    """Signature-only hash, used for near-miss detection: same signature,
+    different invariants/fixtures => warm-start candidate."""
+    return _hash_obj(canonical_contract(contract)["signature"])[:16]
+
+
+def resolve_archive_dirs(args_archive: Optional[str], dag_path: Path) -> list:
+    """Ordered archive search path. First entry is the write target."""
+    if args_archive:
+        return [Path(args_archive)]
+    dirs = [dag_path.parent / ".cbtdag" / "contract-archive"]
+    extra = os.environ.get("CBTDAG_ARCHIVE")
+    if extra:
+        dirs.append(Path(extra))
+    return dirs
+
+
+def load_archive_index(archive_dir: Path) -> dict:
+    idx_path = archive_dir / "index.json"
+    if not idx_path.exists():
+        return {}
+    try:
+        return json.loads(idx_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return rebuild_archive_index(archive_dir)
+
+
+def save_archive_index(archive_dir: Path, index: dict) -> None:
+    idx_path = archive_dir / "index.json"
+    tmp = idx_path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(index, indent=2, sort_keys=True), encoding="utf-8")
+    tmp.replace(idx_path)
+
+
+def rebuild_archive_index(archive_dir: Path) -> dict:
+    """Reconstruct index.json from entry directories (self-healing)."""
+    index = {}
+    if not archive_dir.is_dir():
+        return index
+    for entry_dir in archive_dir.iterdir():
+        meta_path = entry_dir / "contract.json"
+        if not (entry_dir.is_dir() and meta_path.exists()):
+            continue
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            continue
+        index[entry_dir.name] = {
+            "contract_id": meta.get("contract_id"),
+            "signature_hash": meta.get("signature_hash"),
+            "project": meta.get("project"),
+            "saved_at": meta.get("saved_at"),
+            "children": meta.get("children", []),
+        }
+    return index
+
+
+def find_archive_entry(h: str, archive_dirs: list) -> Optional[dict]:
+    """Exact-hash lookup across all archive dirs. Returns metadata + location."""
+    for d in archive_dirs:
+        meta_path = d / h / "contract.json"
+        if meta_path.exists():
+            try:
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, OSError):
+                continue
+            meta["_archive_dir"] = str(d)
+            meta["_entry_dir"] = str(d / h)
+            return meta
+    return None
+
+
+def derive_constituent_contracts(dag: dict, contract: dict) -> list:
+    """Constituent (child) contracts for hierarchical replay.
+
+    Definition: the contracts fulfilled *inside* the providing chunk to
+    produce this one — every contract whose provider task is a member of
+    the provider's chunk, excluding the contract itself. The providing
+    chunk is the DEEPEST chunk (recursing into sub_chunks) whose members
+    include the provider task, so a leaf contract inside a sub-chunk gets
+    that sub-chunk's scope, not the whole parent's. On a coarse
+    (parent-boundary) miss, hits on these still assemble a partial warm
+    start."""
+    task_index = build_task_index(dag)
+    provider_id = contract.get("from") or (contract.get("parties", {}) or {}).get("provider")
+    if provider_id not in task_index:
+        return []
+
+    def direct_members(chunk: dict) -> set:
+        return set(chunk.get("members", chunk.get("task_ids", [])))
+
+    def all_members(chunk: dict) -> set:
+        members = direct_members(chunk)
+        for sub in chunk.get("sub_chunks", []) or []:
+            members |= all_members(sub)
+        return members
+
+    def deepest_containing(chunk: dict) -> Optional[dict]:
+        if provider_id not in all_members(chunk):
+            return None
+        for sub in chunk.get("sub_chunks", []) or []:
+            found = deepest_containing(sub)
+            if found:
+                return found
+        return chunk
+
+    home = None
+    for chunk in dag.get("chunks", []):
+        home = deepest_containing(chunk)
+        if home:
+            break
+    if not home:
+        return []
+    member_ids = all_members(home)
+
+    children = []
+    for c in dag.get("contracts", []):
+        if c.get("id") == contract.get("id"):
+            continue
+        c_provider = c.get("from") or (c.get("parties", {}) or {}).get("provider")
+        if c_provider in member_ids:
+            children.append(c)
+    return children
+
+
+def current_conventions(dag: dict) -> list:
+    return (dag.get("metadata", {}) or {}).get("conventions", [])
+
+
+def conventions_compatible(entry_meta: dict, dag: dict) -> bool:
+    """Conservative: exact canonical equality of convention lists.
+    Differing or absent-vs-present conventions => treat hit as warm start
+    (hash proves interface equivalence, not semantic equivalence)."""
+    return _hash_obj(entry_meta.get("conventions", [])) == _hash_obj(current_conventions(dag))
+
+
+def _emit(payload: dict, as_json: bool) -> None:
+    if as_json:
+        print(json.dumps(payload, indent=2, sort_keys=True))
+
+
+def cmd_contract_hash(dag: dict, contract_id: Optional[str], as_json: bool) -> None:
+    """Print semantic hash(es). contract_id=None => all contracts."""
+    contracts = build_contract_index(dag)
+    if contract_id and contract_id not in contracts:
+        sys.exit(f"Error: Contract not found: {contract_id}")
+    targets = [contracts[contract_id]] if contract_id else list(contracts.values())
+    rows = [
+        {"contract_id": c["id"],
+         "hash": compute_contract_hash(c),
+         "signature_hash": compute_signature_hash(c)}
+        for c in targets
+    ]
+    if as_json:
+        _emit({"contracts": rows}, True)
+        return
+    for r in rows:
+        print(f"{r['hash']}  sig:{r['signature_hash']}  {r['contract_id']}")
+
+
+def cmd_archive_save(dag: dict, state: Optional[dict], contract_id: str,
+                     archive_dirs: list, impl_ref: Optional[str],
+                     work_order: Optional[str], as_json: bool) -> None:
+    """Store a fulfilled contract in the archive (write target = first dir)."""
+    contracts = build_contract_index(dag)
+    if contract_id not in contracts:
+        sys.exit(f"Error: Contract not found: {contract_id}")
+    contract = contracts[contract_id]
+
+    # Advisory only — spec-only mode has no enforced state.
+    if state is not None and is_cbtdag_state(state):
+        cs = state.get("contracts", {}).get(contract_id, {})
+        if cs.get("maturity") != "frozen":
+            print(f"Warning: contract {contract_id} is not frozen in state "
+                  f"(maturity={cs.get('maturity')}). Archiving anyway.", file=sys.stderr)
+        fr = cs.get("fixture_results", {})
+        if not fr.get("passed", False):
+            print(f"Warning: contract {contract_id} has no passing fixture run "
+                  f"recorded. Archiving anyway.", file=sys.stderr)
+
+    h = compute_contract_hash(contract)
+    canon = canonical_contract(contract)
+    children = derive_constituent_contracts(dag, contract)
+
+    archive_dir = archive_dirs[0]
+    entry_dir = archive_dir / h
+    entry_dir.mkdir(parents=True, exist_ok=True)
+
+    meta = {
+        "contract_id": contract_id,
+        "hash": h,
+        "full_hash": _hash_obj(canon),
+        "signature_hash": compute_signature_hash(contract),
+        "canonical": canon,
+        "contract": contract,
+        "children": sorted({compute_contract_hash(c) for c in children}),
+        "conventions": current_conventions(dag),
+        "project": (dag.get("epic", {}) or {}).get("id"),
+        "saved_at": now_iso(),
+        "implementation_ref": impl_ref,
+    }
+    tmp = entry_dir / "contract.json.tmp"
+    tmp.write_text(json.dumps(meta, indent=2, sort_keys=True), encoding="utf-8")
+    tmp.replace(entry_dir / "contract.json")
+
+    if impl_ref:
+        (entry_dir / "implementation_ref").write_text(impl_ref + "\n", encoding="utf-8")
+    if work_order:
+        wo_path = Path(work_order)
+        if wo_path.exists():
+            shutil.copyfile(wo_path, entry_dir / "work_order.md")
+        else:
+            print(f"Warning: work order not found: {work_order}", file=sys.stderr)
+
+    index = load_archive_index(archive_dir)
+    index[h] = {
+        "contract_id": contract_id,
+        "signature_hash": meta["signature_hash"],
+        "project": meta["project"],
+        "saved_at": meta["saved_at"],
+        "children": meta["children"],
+    }
+    save_archive_index(archive_dir, index)
+
+    if as_json:
+        _emit({"saved": h, "entry_dir": str(entry_dir),
+               "children": meta["children"]}, True)
+    else:
+        print(f"Archived: {contract_id} -> {entry_dir}")
+        if meta["children"]:
+            print(f"  children: {', '.join(meta['children'])}")
+
+
+def cmd_archive_lookup(dag: dict, contract_id: str, archive_dirs: list,
+                       as_json: bool, verbose: bool) -> None:
+    """Replay check. Order: exact hash -> (on miss) near-miss by signature
+    + hierarchical constituent lookup. Never a verification bypass — a hit
+    still passes chunk verification and integration testing."""
+    contracts = build_contract_index(dag)
+    if contract_id not in contracts:
+        sys.exit(f"Error: Contract not found: {contract_id}")
+    contract = contracts[contract_id]
+    h = compute_contract_hash(contract)
+    sig_h = compute_signature_hash(contract)
+
+    result = {"contract_id": contract_id, "hash": h, "signature_hash": sig_h,
+              "verdict": "miss", "exact": None, "near_misses": [],
+              "children": []}
+
+    exact = find_archive_entry(h, archive_dirs)
+    if exact:
+        compatible = conventions_compatible(exact, dag)
+        result["exact"] = {
+            "entry_dir": exact["_entry_dir"],
+            "project": exact.get("project"),
+            "saved_at": exact.get("saved_at"),
+            "implementation_ref": exact.get("implementation_ref"),
+            "conventions_compatible": compatible,
+        }
+        result["verdict"] = "hit" if compatible else "hit_convention_mismatch"
+    else:
+        # Near-miss: same signature, different semantics -> warm start.
+        seen = set()
+        for d in archive_dirs:
+            for eh, info in load_archive_index(d).items():
+                if eh in seen or eh == h:
+                    continue
+                seen.add(eh)
+                if info.get("signature_hash") == sig_h:
+                    result["near_misses"].append(
+                        {"hash": eh, "entry_dir": str(d / eh),
+                         "contract_id": info.get("contract_id"),
+                         "project": info.get("project")})
+        # Hierarchical: coarse miss, fine hits -> partial warm start.
+        for child in derive_constituent_contracts(dag, contract):
+            ch = compute_contract_hash(child)
+            entry = find_archive_entry(ch, archive_dirs)
+            result["children"].append(
+                {"contract_id": child.get("id"), "hash": ch,
+                 "hit": entry is not None,
+                 "entry_dir": entry["_entry_dir"] if entry else None,
+                 "conventions_compatible":
+                     conventions_compatible(entry, dag) if entry else None})
+        child_hits = sum(1 for c in result["children"] if c["hit"])
+        if child_hits:
+            result["verdict"] = f"partial_warm_start:{child_hits}/{len(result['children'])}"
+        elif result["near_misses"]:
+            result["verdict"] = "warm_start_candidate"
+
+    if as_json:
+        _emit(result, True)
+        return
+    print(f"Contract: {contract_id}")
+    print(f"Hash: {h}  (sig: {sig_h})")
+    print(f"Verdict: {result['verdict']}")
+    if result["exact"]:
+        e = result["exact"]
+        print(f"  entry: {e['entry_dir']}")
+        print(f"  impl: {e['implementation_ref']}")
+        if not e["conventions_compatible"]:
+            print("  NOTE: origin conventions differ — treat as warm start, not hit")
+    for nm in result["near_misses"]:
+        print(f"  near-miss: {nm['hash']} ({nm['contract_id']}, {nm['project']})")
+    for c in result["children"]:
+        mark = "HIT " if c["hit"] else "miss"
+        print(f"  child [{mark}] {c['hash']}  {c['contract_id']}")
+
+
+def cmd_replay_report(dag: dict, archive_dirs: list, as_json: bool) -> None:
+    """Batch replay check for every contract in the DAG. Useful in the
+    build briefing: how much of this build is already cached?"""
+    rows = []
+    for c in dag.get("contracts", []):
+        h = compute_contract_hash(c)
+        entry = find_archive_entry(h, archive_dirs)
+        if entry:
+            verdict = ("hit" if conventions_compatible(entry, dag)
+                       else "hit_convention_mismatch")
+        else:
+            sig_h = compute_signature_hash(c)
+            verdict = "miss"
+            for d in archive_dirs:
+                idx = load_archive_index(d)
+                if any(i.get("signature_hash") == sig_h and eh != h
+                       for eh, i in idx.items()):
+                    verdict = "warm_start_candidate"
+                    break
+        rows.append({"contract_id": c["id"], "hash": h, "verdict": verdict})
+
+    counts = {}
+    for r in rows:
+        counts[r["verdict"]] = counts.get(r["verdict"], 0) + 1
+
+    if as_json:
+        _emit({"summary": counts, "contracts": rows}, True)
+        return
+    total = len(rows)
+    print(f"Replay report: {total} contracts")
+    for verdict, n in sorted(counts.items()):
+        print(f"  {verdict}: {n}")
+    for r in rows:
+        if r["verdict"] != "miss":
+            print(f"  {r['verdict']:<24} {r['hash']}  {r['contract_id']}")
+
+
+def cmd_archive_list(archive_dirs: list, as_json: bool) -> None:
+    """List all archive entries across the search path."""
+    rows = []
+    seen = set()
+    for d in archive_dirs:
+        for h, info in sorted(load_archive_index(d).items()):
+            if h in seen:
+                continue
+            seen.add(h)
+            rows.append({"hash": h, "archive": str(d), **info})
+    if as_json:
+        _emit({"entries": rows}, True)
+        return
+    if not rows:
+        print("Archive empty.")
+        return
+    for r in rows:
+        print(f"{r['hash']}  {r.get('contract_id')}  "
+              f"(project: {r.get('project')}, saved: {r.get('saved_at')})")
+
+
+def cmd_archive_info(h: str, archive_dirs: list, as_json: bool) -> None:
+    """Show full metadata for one archive entry."""
+    entry = find_archive_entry(h, archive_dirs)
+    if not entry:
+        sys.exit(f"Error: No archive entry for hash: {h}")
+    if as_json:
+        _emit(entry, True)
+        return
+    print(f"Hash: {entry.get('hash')}  (full: {entry.get('full_hash', '')[:32]}…)")
+    print(f"Contract: {entry.get('contract_id')}")
+    print(f"Project: {entry.get('project')}   Saved: {entry.get('saved_at')}")
+    print(f"Entry: {entry.get('_entry_dir')}")
+    print(f"Impl ref: {entry.get('implementation_ref')}")
+    if entry.get("children"):
+        print(f"Children: {', '.join(entry['children'])}")
+    if entry.get("conventions"):
+        print(f"Conventions: {len(entry['conventions'])} declared")
+
+
+def cmd_archive_reindex(archive_dirs: list, as_json: bool) -> None:
+    """Rebuild index.json for the write-target archive from entry dirs."""
+    archive_dir = archive_dirs[0]
+    index = rebuild_archive_index(archive_dir)
+    archive_dir.mkdir(parents=True, exist_ok=True)
+    save_archive_index(archive_dir, index)
+    if as_json:
+        _emit({"archive": str(archive_dir), "entries": len(index)}, True)
+    else:
+        print(f"Reindexed {archive_dir}: {len(index)} entries")
+
+
+# ============================================================
 # MAIN
 # ============================================================
 
@@ -1903,6 +2363,18 @@ Commands (cbtdag new):
           chunk-start <id>, chunk-verify <id>, chunk-fail <id> <reason>,
           expose-outputs <chunk-id>
 
+Commands (contract archive / replay):
+  contract-hash [id]           semantic hash(es); no id = all contracts
+  archive-save <id> [--impl-ref PATH] [--work-order PATH]
+  archive-lookup <id>          exact -> near-miss -> hierarchical children
+  replay-report                batch lookup for the whole DAG
+  archive-list                 all entries across the archive search path
+  archive-info <hash>          full metadata for one entry
+  archive-reindex              rebuild index.json from entry dirs
+  Archive path: --archive PATH > {dag_dir}/.cbtdag/contract-archive
+                (+ $CBTDAG_ARCHIVE searched as an extra read location)
+  All archive commands accept --json for machine-readable output.
+
 Examples:
     cbtdag-cli.py --dag ./dag.json status
     cbtdag-cli.py --dag ./dag.json init --mode parallel
@@ -1910,6 +2382,9 @@ Examples:
     cbtdag-cli.py --dag ./dag.json freeze-contract auth-token-interface
     cbtdag-cli.py --dag ./dag.json parallel-ready
     cbtdag-cli.py --dag ./dag.json chunk-verify auth-token-chunk
+    cbtdag-cli.py --dag ./dag.json archive-save auth-token-interface --impl-ref src/auth/
+    cbtdag-cli.py --dag ./dag.json archive-lookup auth-token-interface --json
+    cbtdag-cli.py --dag ./dag.json replay-report
 """
     )
 
@@ -1921,6 +2396,10 @@ Examples:
     parser.add_argument("--mode", default="hybrid",
                         choices=["sequential", "parallel", "hybrid"],
                         help="Execution mode for init (default: hybrid)")
+    parser.add_argument("--archive", help="Contract archive path (overrides default + $CBTDAG_ARCHIVE)")
+    parser.add_argument("--json", action="store_true", help="Machine-readable JSON output (archive commands)")
+    parser.add_argument("--impl-ref", help="Implementation artifact pointer (archive-save)")
+    parser.add_argument("--work-order", help="Work order .md to copy into the entry (archive-save)")
 
     args = parser.parse_args()
 
@@ -2049,6 +2528,32 @@ Examples:
         if not args.args:
             sys.exit("Error: expose-outputs command requires chunk_id")
         cmd_expose_outputs(dag, state, state_path, args.args[0])
+
+    # ---- contract archive / replay commands ----
+    elif cmd in ("contract-hash", "contract_hash"):
+        cmd_contract_hash(dag, args.args[0] if args.args else None, args.json)
+    elif cmd in ("archive-save", "archive_save"):
+        if not args.args:
+            sys.exit("Error: archive-save command requires contract_id")
+        cmd_archive_save(dag, state, args.args[0],
+                         resolve_archive_dirs(args.archive, dag_path),
+                         args.impl_ref, args.work_order, args.json)
+    elif cmd in ("archive-lookup", "archive_lookup"):
+        if not args.args:
+            sys.exit("Error: archive-lookup command requires contract_id")
+        cmd_archive_lookup(dag, args.args[0],
+                           resolve_archive_dirs(args.archive, dag_path),
+                           args.json, args.verbose)
+    elif cmd in ("replay-report", "replay_report"):
+        cmd_replay_report(dag, resolve_archive_dirs(args.archive, dag_path), args.json)
+    elif cmd in ("archive-list", "archive_list"):
+        cmd_archive_list(resolve_archive_dirs(args.archive, dag_path), args.json)
+    elif cmd in ("archive-info", "archive_info"):
+        if not args.args:
+            sys.exit("Error: archive-info command requires a hash")
+        cmd_archive_info(args.args[0], resolve_archive_dirs(args.archive, dag_path), args.json)
+    elif cmd in ("archive-reindex", "archive_reindex"):
+        cmd_archive_reindex(resolve_archive_dirs(args.archive, dag_path), args.json)
 
     else:
         sys.exit(f"Unknown command: {cmd}\nRun with --help for usage")
