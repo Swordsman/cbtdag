@@ -68,10 +68,17 @@ Cycle records land in `.taskdagger/wash/` — runtime state, gitignored here, an
 skill tells consuming projects to ignore it too. Nothing reads them yet; `aar.md`
 says what they are worth.
 
-The operator notes ship base64-encoded and must end with the `SENTINEL` string
-defined in `scripts/package_skill.py`. Truncated base64 still decodes, so the
-marker is the only thing that distinguishes a complete payload from a cut one —
-if you edit and re-encode those notes, keep it.
+**Operator documentation is not in this repository.** It lives on the `gh-pages`
+branch, published at <https://swordsman.github.io/taskdagger/>, because it states the wash termination criterion
+and that is a data hazard for any agent running the protocol — knowing where the
+cycle ends turns "what have I missed?" into "may I stop yet?". An earlier attempt
+to solve this with base64 inside the bundle failed: models read base64 about as
+easily as English, so it obfuscated the document only for its intended human
+readers. An orphan branch never appears in a working tree, which is the property
+that actually holds.
+
+Edit it there, not here. The `SENTINEL` / base64 validation in the packager is
+now dormant — kept because it costs nothing and guards any future encoded doc.
 
 ## Editing the skill
 

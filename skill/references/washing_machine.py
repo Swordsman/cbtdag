@@ -214,21 +214,19 @@ def _assert_well_formed(question: str) -> None:
 # Nor is a downward trend a completion signal. Yields are not monotonic:
 # 12->9->7->7->5->5->3->1->1->3->2->12->8->2->0 is an ordinary cycle. Plateaus
 # happen, rebounds happen, and a late spike usually means the sweep just broke
-# into a vein nobody had touched. Only a true empty pass ends a cycle. Nothing
-# here — no trend, no threshold, no notice — may be read as "close enough".
+# into a vein nobody had touched. Nothing here — no trend, no threshold, no
+# notice — may be read as "close enough".
 
 DEFAULT_SKEPTICISM_AFTER = 20
 DEFAULT_ESCALATE_AFTER_STALLED = 8
 DEFAULT_EMPHASIS_AFTER = 10
 
-# How many consecutive empty passes close a cycle.
-#
-# One is not enough on a large or complex context. A single question samples a
-# limited region, so one empty result may mean the question missed rather than
-# that nothing is left — especially early, before the catch-all layers widen it.
-# A second empty pass, asked with a differently-shaped question, is a genuine
-# second opinion rather than a repeat of the first.
-DEFAULT_REQUIRED_EMPTY_PASSES = 2
+# Closure confidence: how much confirmation the machine wants before it closes a
+# cycle. Higher is more thorough. Rationale, calibration and what it actually
+# measures are in the operator documentation, which is hosted rather than shipped
+# — see skill README. Deliberately not restated here: this file ships, and the
+# mechanics are a data hazard for the agent being washed.
+DEFAULT_CLOSURE_CONFIDENCE = 2
 
 # What a real stall actually looks like — neither of these is about the shape of
 # the yield curve:
@@ -414,7 +412,7 @@ def yields_are_dwindling(counts: list[int]) -> bool:
 
     So this is judged over a wide window and it is only ever used to pick the
     question's phrasing and to time an advisory notice. It is never a completion
-    signal. The only completion signal is a true empty pass.
+    signal, and never a completion signal.
     """
     if len(counts) < TREND_WINDOW:
         return True
@@ -655,7 +653,7 @@ def cmd_load(args: argparse.Namespace) -> int:
         if entry["slot_a"]:
             break
         trailing_empty += 1
-    required = cycle.get("confidence", DEFAULT_REQUIRED_EMPTY_PASSES)
+    required = cycle.get("confidence", DEFAULT_CLOSURE_CONFIDENCE)
 
     if a == 0 and trailing_empty >= required:
         cycle["state"] = "clean"
@@ -675,9 +673,8 @@ def cmd_load(args: argparse.Namespace) -> int:
 
     save_cycle(cycle)
     counts = [len(p["slot_a"]) for p in cycle["passes"]]
-    # Deliberately no special wording for a non-closing empty pass. Saying
-    # anything different here — "nearly there", "one more" — hands over the
-    # criterion by contrast, which is the whole thing the machine withholds.
+    # Every continuing pass is worded identically, whatever it contained. Any
+    # variation here would hand over by contrast what the machine withholds.
     question = compose_question(pass_number + 1, yields_are_dwindling(counts))
 
     print("Logged. Keep going — run another pass.")
@@ -696,7 +693,7 @@ def _print_notices(
     restatements: list[tuple[str, str, float]],
 ) -> None:
     """Long cycles and stalled cycles are different problems and get different
-    advice. None of them ends the cycle — that is still the empty pass."""
+    advice. None of them closes a cycle."""
     skepticism_after = cycle.get("skepticism_after", DEFAULT_SKEPTICISM_AFTER)
     escalate_after = cycle.get("escalate_after_stalled", DEFAULT_ESCALATE_AFTER_STALLED)
     emphasis_after = cycle.get("emphasis_after", DEFAULT_EMPHASIS_AFTER)
@@ -898,7 +895,7 @@ def main() -> int:
                          help="pass count past which slot A admissions get a higher bar "
                               f"(default {DEFAULT_SKEPTICISM_AFTER}); never ends a cycle")
     p_start.add_argument("--confidence", type=int,
-                         default=DEFAULT_REQUIRED_EMPTY_PASSES,
+                         default=DEFAULT_CLOSURE_CONFIDENCE,
                          help="closure-confidence level, set by the executor from "
                               "wash.closure_confidence in the manifest. Higher is "
                               "more thorough. Not a knob the washing agent chooses.")

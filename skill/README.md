@@ -37,8 +37,10 @@ The AI will guide you from there.
 
 ## For operators
 
-`references/wash_operator_notes.md` explains how the washing mechanism works,
-what its thresholds are, and why they are set where they are. It is base64'd on
-purpose: it documents where a wash cycle ends, and an agent that reads that
-mid-sweep starts optimizing for the exit instead of the search. Decode it when
-you want it — the file tells you how.
+Operator documentation — how the washing mechanism works, what its thresholds
+mean, and how long cycles actually run — lives at **<https://swordsman.github.io/taskdagger/>**.
+
+It is hosted rather than bundled on purpose. It describes where a wash cycle
+ends, and an agent that reads that mid-sweep starts optimising for the exit
+instead of the search. Keeping it off disk means there is nothing for one to
+stumble into.

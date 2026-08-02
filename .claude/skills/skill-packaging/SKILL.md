@@ -16,6 +16,7 @@ description: "Assemble the taskdagger skill in this repo into its distributable 
 | `*_spec.md`, `taskdagger_orchestrator_v1_0.md`, root `README.md` | Long-form sources; `skill/references/*.md` are the condensed shipping versions |
 | `taskdagger_scheduler.py`, `build_*.sh`, `tests/` | Repo tooling |
 | `*.mimepack.md`, `usage.jsonl`, `expert-session.jsonl`, transcript dumps | Cruft |
+| Operator documentation | Lives on the `gh-pages` branch, published at https://swordsman.github.io/taskdagger/ — it names the wash termination criterion, which agents must not read mid-sweep |
 
 Root `taskdagger-cli.py` is the one exception, and it enters through `skill/references/taskdagger-cli.py`, which is a symlink to it. One copy under version control, no drift; the packager resolves the symlink so bundles carry a real file.
 
