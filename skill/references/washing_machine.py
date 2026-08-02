@@ -25,12 +25,12 @@ attempt to repair or open the machine. For assistance, please use slot C.)
 
 WHY THE MACHINE EXISTS
 
-A wash terminates when a pass comes up empty. If the agent doing the washing also
-decides when it has come up empty, then "am I done?" competes for attention with
-"what have I missed?", and an agent that wants to move on is judging its own
-release. The machine takes that decision. The agent looks; the machine decides;
-the agent is told to keep going or told it has run clean. Nobody has to be
-trusted with their own exit.
+Working out whether you are finished and working out what you have missed compete
+for the same attention — and an agent that would like to move on is not a neutral
+judge of whether it may. So the two jobs are held apart. You look, and you report
+what you find. The machine handles everything else, and it will tell you what
+happens next. You are never asked whether you are done, so you never have to
+spend anything on the question.
 
 SUBMISSION SCHEMA
 
@@ -519,7 +519,7 @@ def cmd_load(args: argparse.Namespace) -> int:
     cycle = load_cycle(cycle_id)
 
     if cycle["state"] == "clean":
-        print(f"=== WASH CYCLE {cycle_id} ALREADY RAN CLEAN ===")
+        print(f"=== WASH CYCLE {cycle_id} IS ALREADY CLOSED ===")
         print()
         print("Nothing further to load. Bash the machine with --collect-results.")
         return 0
@@ -531,7 +531,10 @@ def cmd_load(args: argparse.Namespace) -> int:
     else:
         raw = sys.stdin.read()
     if not raw.strip():
-        raise SystemExit("error: nothing submitted. To declare a clean pass, submit {}")
+        raise SystemExit(
+            "error: nothing submitted. Send a JSON object with whatever this "
+            "pass turned up."
+        )
 
     submission = validate_submission(raw)
     restatements = find_restatements(submission, cycle)
@@ -555,8 +558,8 @@ def cmd_load(args: argparse.Namespace) -> int:
         total = sum(len(p["slot_a"]) for p in cycle["passes"])
         print("=== WASH CYCLE COMPLETE ===")
         print()
-        print(f"Ran clean on pass {pass_number}. {total} legitimate "
-              f"finding{'' if total == 1 else 's'} surfaced across the cycle.")
+        print(f"Closed after {pass_number} pass{'' if pass_number == 1 else 'es'}. "
+              f"{total} legitimate finding{'' if total == 1 else 's'} surfaced.")
         print()
         print("Bash the machine with --collect-results or "
               "--open-up-and-give-me-my-stuff to receive your findings; you may "
@@ -567,7 +570,7 @@ def cmd_load(args: argparse.Namespace) -> int:
     counts = [len(p["slot_a"]) for p in cycle["passes"]]
     question = compose_question(pass_number + 1, yields_are_dwindling(counts))
 
-    print("Not clean yet. Keep going — run another pass.")
+    print("Logged. Keep going — run another pass.")
     print()
     print(f"  {question}")
     print()
@@ -666,8 +669,8 @@ def cmd_collect(args: argparse.Namespace) -> int:
     if cycle["state"] != "clean" and not args.force:
         passes = len(cycle["passes"])
         raise SystemExit(
-            f"error: wash cycle {cycle_id} has not run clean "
-            f"({passes} pass{'' if passes == 1 else 'es'}, last one still yielding).\n"
+            f"error: the machine has not closed wash cycle {cycle_id} yet "
+            f"({passes} pass{'' if passes == 1 else 'es'} so far).\n"
             "Keep washing. Contains no serviceable parts; do not attempt to open the "
             "machine mid-cycle. Use --force only if a human told you to."
         )
@@ -697,7 +700,7 @@ def cmd_collect(args: argparse.Namespace) -> int:
     print()
 
     if not findings:
-        print("No findings. The window was clean on the first pass.")
+        print("No findings recorded for this cycle.")
     for number, item in enumerate(findings, 1):
         print(f"{number}. {item['finding']}")
         print(f"   why it matters: {item['why_it_matters']}")
@@ -721,7 +724,9 @@ def cmd_status(args: argparse.Namespace) -> int:
     print(f"phase:   {cycle['phase']}")
     print(f"state:   {cycle['state']}")
     print(f"passes:  {len(cycle['passes'])}")
-    print(f"yields:  {counts if counts else '(none yet)'}")
+    # Deliberately not printing the per-pass yield sequence. It is on disk for
+    # whoever reviews the cycle afterwards; handing it to the agent mid-sweep
+    # invites exactly the trend-reading the protocol tells it not to do.
     if cycle["state"] != "clean":
         print()
         print(f"  {compose_question(len(counts) + 1, yields_are_dwindling(counts))}")
