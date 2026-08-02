@@ -56,6 +56,7 @@ USAGE
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -388,8 +389,29 @@ def cycle_path(cycle_id: str) -> Path:
     return wash_dir() / f"{cycle_id}.json"
 
 
+def pointer_scope() -> str:
+    """Identifier for "this washer", so concurrent cycles do not collide.
+
+    cbtdag runs builds in parallel. An executor washing while three workers wash
+    is the normal case, not the edge case — and a single shared CURRENT file
+    means whoever started last owns it, so everyone else silently loads into the
+    wrong cycle. The audit record is the whole point of writing one; cross-
+    contaminating it is worse than not having it.
+
+    CBTDAG_WASH_ID pins the scope explicitly (an executor should set it per
+    dispatched worker). Otherwise the working directory stands in, which
+    separates workers that build in their own directories.
+    """
+    explicit = os.environ.get("CBTDAG_WASH_ID")
+    if explicit:
+        slug = "".join(c if c.isalnum() or c in "-_" else "-" for c in explicit)
+    else:
+        slug = hashlib.sha256(str(Path.cwd().resolve()).encode()).hexdigest()[:12]
+    return slug
+
+
 def current_pointer() -> Path:
-    return wash_dir() / "CURRENT"
+    return wash_dir() / f"CURRENT.{pointer_scope()}"
 
 
 def resolve_cycle(explicit: str | None) -> str:
@@ -397,9 +419,20 @@ def resolve_cycle(explicit: str | None) -> str:
         return explicit
     pointer = current_pointer()
     if not pointer.is_file():
+        # A cycle started before pointers were scoped per washer wrote a plain
+        # CURRENT. Upgrading the tool under a running cycle should not orphan it.
+        legacy = wash_dir() / "CURRENT"
+        if legacy.is_file():
+            return legacy.read_text(encoding="utf-8").strip()
+        others = sorted(wash_dir().glob("CURRENT.*")) if wash_dir().is_dir() else []
+        hint = ""
+        if others:
+            hint = ("\n  (cycles are in progress under other scopes; pass --cycle "
+                    "to name one, or set CBTDAG_WASH_ID to match)")
         raise SystemExit(
-            "error: no wash cycle in progress. Start one:\n"
+            "error: no wash cycle in progress for this scope. Start one:\n"
             "  washing_machine.py start --phase <phase> --about <what is being washed>"
+            + hint
         )
     return pointer.read_text(encoding="utf-8").strip()
 
@@ -485,7 +518,10 @@ def validate_submission(raw: str) -> dict[str, list[dict]]:
 
 def cmd_start(args: argparse.Namespace) -> int:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    cycle_id = args.cycle or f"{args.phase}-{stamp}"
+    # Second-resolution timestamps alone collide: parallel workers dispatched
+    # together start within the same second, and identical ids mean one record
+    # silently overwrites the other. The scope suffix separates them.
+    cycle_id = args.cycle or f"{args.phase}-{stamp}-{pointer_scope()[:8]}"
     cycle = {
         "cycle_id": cycle_id,
         "phase": args.phase,
@@ -675,7 +711,15 @@ def cmd_collect(args: argparse.Namespace) -> int:
     cycle_id = resolve_cycle(args.cycle)
     cycle = load_cycle(cycle_id)
 
-    if cycle["state"] != "clean" and not args.force:
+    forced = args.force and os.environ.get("CBTDAG_WASH_OVERRIDE") == "human"
+    if args.force and not forced:
+        raise SystemExit(
+            "error: --force needs CBTDAG_WASH_OVERRIDE=human in the environment.\n"
+            "Asking you not to self-certify and then leaving the door open is not a\n"
+            "control. A human who wants this sets the variable; you do not set it for\n"
+            "yourself on the grounds that you feel finished."
+        )
+    if cycle["state"] != "clean" and not forced:
         passes = len(cycle["passes"])
         raise SystemExit(
             f"error: the machine has not closed wash cycle {cycle_id} yet "
@@ -765,7 +809,8 @@ def main() -> int:
     parser.add_argument("--json", action="store_true", help="machine-readable results")
     parser.add_argument(
         "--force", action="store_true",
-        help="collect from a cycle that has not run clean (a human must ask for this)",
+        help="collect from a cycle the machine has not closed; requires "
+             "CBTDAG_WASH_OVERRIDE=human, which the washing agent must not set itself",
     )
 
     sub = parser.add_subparsers(dest="command")

@@ -93,7 +93,9 @@ Passing tests doesn't mean you're finished — it means nothing you thought to
 check is broken. Before you report anything, have a proper look for what you
 missed, and keep looking for as long as the machine keeps asking.
 
-    {washing_machine_path} start --phase worker --about "{task_id}"
+    {washing_machine_path} start --phase worker --about "{task_id}" \
+      --skepticism-after {skepticism_after} --emphasis-after {emphasis_after} \
+      --escalate-after-stalled {escalate_after_stalled}
 
 It asks you a question. You answer honestly and hand the answers back, and it
 tells you what happens next. Don't spend any thought on whether you're finished —
@@ -119,6 +121,8 @@ hunches about it go in B.
 Machine: `{washing_machine_path}` (absolute path — you may not be on the same
 machine as whoever wrote this order)
 Records to: `{wash_dir}`
+Run with `CBTDAG_WASH_ID={task_id}` set, so your cycle does not share a
+current-cycle pointer with whatever else is washing in this project right now.
 
 ## Chunk Context
 **Chunk**: {chunk_id} ({chunk_name})
@@ -146,7 +150,7 @@ The executor generates work orders by:
 8. If replay hit with passing fixtures → skip implementation; the replayed artifact still enters chunk verification and integration testing like any freshly built one (see caution below)
 9. If near-match → include warm start section
 10. If no match → generate standard work order
-11. Including the Wash section only when `wash.worker` is enabled or the task is listed in `wash.per_task_overrides`, rendered with the machine's resolved absolute path and the project's wash record directory — the worker may be on another machine and cannot resolve skill-relative paths
+11. Including the Wash section only when `wash.worker` is enabled or the task is listed in `wash.per_task_overrides`, rendered with the machine's resolved absolute path, the project's wash record directory, the manifest's `wash.*` threshold values, and `CBTDAG_WASH_ID` set to the task id — the worker may be on another machine, cannot resolve skill-relative paths, and never sees the manifest
 12. Writing the .md file to the work orders directory
 
 ## Replay caution

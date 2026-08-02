@@ -157,6 +157,30 @@ emphasis when it has stopped reading prose.
 
 No threshold here terminates a cycle. See `wash_operator_notes.md` for what does.
 
+### Who applies these
+
+Nothing reads the manifest on the machine's behalf — it is a standalone tool with
+no cbtdag dependency, deliberately, so a worker on another host can run it with
+nothing but a Python interpreter. **The executor is what carries these values
+across**, and a value nobody passes is a value that does nothing:
+
+```
+washing_machine.py start --phase executor --about "chunk-3" \
+  --skepticism-after {wash.skepticism_after_passes} \
+  --emphasis-after {wash.emphasis_after_passes} \
+  --escalate-after-stalled {wash.escalate_after_stalled_passes}
+```
+
+For a worker, the executor renders the same flags into the work order's Wash
+section, since the worker never sees the manifest. It also sets
+`CBTDAG_WASH_ID` per dispatched worker so concurrent cycles do not share a
+current-cycle pointer, and `CBTDAG_WASH_DIR` if `record_path` differs from the
+default.
+
+Omitting the flags is legitimate — the machine's built-in defaults match the
+values above. But then the manifest block is documentation of the defaults
+rather than configuration, and editing it changes nothing.
+
 Configuration decides **whether a cycle runs**. It never decides when a running
 cycle ends — that belongs to the machine, and routing it back through config
 would restore exactly the self-adjudicated exit the machine exists to remove.

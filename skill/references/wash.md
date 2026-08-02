@@ -118,6 +118,23 @@ terminates on politeness rather than on substance, and it hands your job to
 someone who did not sign up for it. Run the cycle, collect the results, then ask
 the user about the findings that genuinely need their decision.
 
+## Running more than one cycle at once
+
+Builds are parallel here — an executor sweeping while several workers sweep is
+normal. Each washer must set `CBTDAG_WASH_ID` to something that identifies it
+(the task id works). Without it the machine falls back to the working directory,
+which separates washers in their own directories and merges any that share one.
+
+Get this wrong and cycles load into each other's records silently. If the machine
+says there is no cycle in progress for your scope while other scopes are active,
+that is this: pass `--cycle` explicitly or set the id to match.
+
+| Variable | Does |
+|---|---|
+| `CBTDAG_WASH_ID` | Identifies this washer, so concurrent cycles stay separate |
+| `CBTDAG_WASH_DIR` | Overrides where records are written |
+| `CBTDAG_WASH_OVERRIDE` | Required alongside `--force`. **Not yours to set** — it exists so a human can override the machine, and setting it for yourself is the self-certification this whole design removes. |
+
 ## Records
 
 Each cycle writes to `.cbtdag/wash/`. The machine finds the directory by walking

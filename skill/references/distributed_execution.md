@@ -47,3 +47,23 @@ Packing rules:
 ## Future consideration
 
 A companion MCP server for this skill (signaling + transfer + comm channel as tools; "skill as plugin") would collapse most of this file into configuration. Parked for now.
+
+## Washing across environments
+
+If the worker wash is enabled, three things that are implicit locally have to be
+made explicit for a remote worker, because none of them survive the trip:
+
+- **The machine itself.** `washing_machine.py` is stdlib-only and self-contained
+  by design — send the file, or make sure the skill is installed on that side.
+  A skill-relative path in the work order resolves to nothing over there.
+- **Where records go.** The machine walks upward for a `.cbtdag/` directory. A
+  remote worker has no project tree, so set `CBTDAG_WASH_DIR` to somewhere real
+  in that environment and transfer the resulting record back with the work
+  product. A record stranded on a machine that gets torn down is a gate nobody
+  can audit.
+- **Which washer this is.** Set `CBTDAG_WASH_ID` per worker. Remote workers whose
+  wash directory happens to be shared — a mounted volume, a common scratch
+  space — otherwise collide on the current-cycle pointer.
+
+The wash record is part of the work product, not a local side effect. Pack it
+with the rest of the return payload.

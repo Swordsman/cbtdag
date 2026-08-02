@@ -178,7 +178,11 @@ export CBTDAG_FILE=/path/to/dag.json    # default dag path
 
 ## Wash gates
 
-Enabled by `wash.executor` in the manifest (default on). The executor's phases
+Enabled by `wash.executor` in the manifest (default on). The machine has no
+cbtdag dependency and does not read the manifest, so you pass the `wash.*`
+threshold values to it as flags — see `manifest.md` → Who applies these. Set
+`CBTDAG_WASH_ID` per washer, yours and each worker's, or concurrent cycles share
+a current-cycle pointer and load into each other's records. The executor's phases
 are long-running and interleaved, so "end of phase" is anchored to artifact
 boundaries rather than to the clock:
 
