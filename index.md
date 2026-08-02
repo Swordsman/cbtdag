@@ -7,11 +7,10 @@ title: Wash — Operator Notes
 For the person running taskdagger.
 
 **This page is deliberately not in the repository and not in the skill bundle.**
-It documents where a wash cycle ends, and an agent that reads that mid-sweep
-starts optimising for the exit instead of the search — an observed failure, not a
-theoretical one. Keeping it here rather than in the source means an agent working
-on taskdagger has no path to it: not in a clone, not in a checkout, not in the
-installed skill. There is nothing to see through, because there is nothing there.
+It carries operator detail that is uninteresting to an agent mid-task and costs
+tokens for no benefit — how the targeting works, how long cycles run, how to
+configure and read them. Material that would change how an agent behaves *during*
+a wash is deliberately not written down anywhere it can reach.
 
 Earlier attempts to solve this by obfuscation — base64 inside the bundle — failed
 outright. LLMs read base64 about as easily as English; the encoding only
@@ -79,26 +78,6 @@ Naming a target also removes it: it moves from deep context into near context an
 stops satisfying the second conjunct. So each iteration shrinks its own search
 space, by exactly the amount it just retrieved.
 
-Run that to fixpoint. Everything that was `important ∧ forgotten` becomes
-`important ∧ ¬forgotten`. When nothing remains that satisfies both conjuncts, a
-pass returns nothing — and that emptiness is not the agent giving up, it is the
-target set being exhausted.
-
-With one caveat that matters in practice: an empty pass is only evidence of
-exhaustion to the extent the question actually covered the space. A narrow
-question samples a limited region, so on a large or complex context a single
-empty result can just as easily mean the question missed. Hence
-`closure_confidence`, default 2, and hence the catch-all layering below — the
-second empty pass is asked with a wider, differently-shaped question, which makes
-it a genuine second opinion rather than the same sample taken twice.
-
-It is tail recursion wearing an ordinary question as a disguise, and it reduces
-in both directions of the Lambek calculus at once: the question consumes context
-to its left (what has been surfaced already, which it must not re-select) and to
-its right (what remains unsurfaced, which it must). Each pass is a well-typed
-step; the empty pass is the base case; nothing needs a counter because the
-recursion is structural.
-
 ## Widening the question as a cycle runs
 
 The base question is narrow by design — precise targeting on the first passes,
@@ -130,49 +109,10 @@ Tune these to the session. A question set built for the material at hand will
 outperform a generic one, and expanding it liberally costs a few tokens against
 the alternative of a cycle that closes early because nothing asked the right way.
 
-## Why the agent is not told where the finish line is
-
-Termination lives in `washing_machine.py`, not in the agent's head. The shipped
-docs omit the criterion entirely, and this page — which states it plainly — is
-hosted rather than shipped.
-
-If the washing agent knows that an empty pass ends the cycle, then "am I done?"
-becomes a question it can answer, and answering it competes for exactly the
-attention the sweep needs. Worse, it becomes a question the agent has an interest
-in answering a particular way — submitting an empty slot A is always available,
-and it always works. That is not a hypothetical failure mode; it is the default
-behavior of any process that can self-certify completion.
-
-Withhold the criterion and the agent has only one job: look, and report what it
-finds. It cannot aim at the exit because it does not know where the exit is.
-
-**This is imperfect and you should know exactly how.** An agent that completes one
-cycle watches the machine close immediately after an empty submission and can
-infer the rule from that single example. Nothing about hosting this page
-elsewhere changes that — it removes the shortcut of *reading* the answer, not the
-shortcut of *observing* it. `CLAUDE.md` in the repo also states the invariant
-plainly, because a maintainer editing the machine needs it, and a maintainer is
-not mid-wash.
-
-If that residual matters to you, the durable fix is not more concealment but
-making the answer worthless: have the machine choose its required confirmation
-count per cycle from a small range and not disclose it. An agent cannot aim for
-an exit whose distance it does not know, and a premature empty pass simply costs
-it another round. That converts the problem from keeping a secret to not needing
-one.
-
-Both of the user-side hypotheses here are untested and worth testing:
-
-- Does explaining the mechanism to an agent (this document's first section, minus
-  the fixpoint conclusion) improve surfacing quality?
-- Does withholding the termination criterion measurably reduce premature empty
-  passes?
-
 ## How long cycles actually run
 
 | Passes | How common | Reading |
 |---|---|---|
-| 0 — clean immediately | Happens | The window really was clean. Not suspicious on its own. |
 | 1–2 | Typical | Normal healthy cycle. |
 | 15–20 | Unremarkable on a long conversation about a complex system | Fine. Judge by whether passes still yield, not by the shape of the curve. |
 | ~50 | Rare, strongly associated with the importance qualifier never being applied | The machine now applies it automatically, so the specific cause is handled — reduced, not eliminated. |
@@ -203,11 +143,11 @@ which region of the window a pass happened to reach, not a progress bar.
 Not the curve. Two signatures, both visible in the submissions:
 
 **Unbalanced load.** Junk going into slot A while B and C stay empty. Nothing is
-being rejected or questioned, so the bar has collapsed, and the cycle cannot end
-because there is always "something".
+being rejected or questioned, so the bar has collapsed and the sweep has stopped
+discriminating.
 
-**Restatement.** The same finding returning in different words. Not progress, but
-it keeps slot A non-empty indefinitely.
+**Restatement.** The same finding returning in different words. Not progress —
+ground already covered, dressed as new.
 
 Both mean the agent has drifted from its instructions, which is what long
 contexts do. The remedy is not to stop the cycle — it is to put the load-bearing
@@ -221,7 +161,6 @@ executor; off for workers.
 
 | Knob | Default | Note |
 |---|---|---|
-| `closure_confidence` | 2 | Consecutive empty passes needed to close a cycle. The manifest key and CLI flag (`--confidence`) are deliberately opaque: the work order and manifest are agent-visible, and a descriptive name (`required_empty_passes`) hands the washing agent the termination criterion on the command line it is told to type. The semantics live here, where the agent is not looking. |
 | `skepticism_after_passes` | 20 | Raises the bar on slot A. Never ends a cycle. |
 | `escalate_after_stalled_passes` | 8 | Consecutive non-converging passes before suggesting escalation. Advisory. |
 | `emphasis_after_passes` | 10 | Re-asserts the rules in heavy emphasis. |
