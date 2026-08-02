@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Package the cbtdag skill into distributable bundles.
+Package the taskdagger skill into distributable bundles.
 
 Source of truth is `skill/` — a complete, ready-to-ship skill directory.
 Nothing outside `skill/` is packaged, so the long-form specs, the design/
@@ -8,9 +8,9 @@ notes, the Dragonglass seed and the rest of the repo's working material
 never reach the deliverable.
 
 Outputs (in dist/):
-    cbtdag.skill        zip archive, extension renamed
-    cbtdag.aimpack      MIME container (only if aimpack is available)
-    cbtdag.aimpack.txt  hardlink to cbtdag.aimpack, for tools that
+    taskdagger.skill        zip archive, extension renamed
+    taskdagger.aimpack      MIME container (only if aimpack is available)
+    taskdagger.aimpack.txt  hardlink to taskdagger.aimpack, for tools that
                         refuse to open an unknown extension
 
 The zip is deterministic: entries sorted, timestamps pinned, permissions
@@ -39,7 +39,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # Skill name — also the bundle basename and the root folder inside the zip.
-SKILL_NAME = "cbtdag"
+SKILL_NAME = "taskdagger"
 
 # Files/dirs that must never enter a bundle even if they show up in skill/.
 EXCLUDE_NAMES = {
@@ -81,7 +81,7 @@ def collect(source: Path) -> list[Path]:
     """Return packageable paths relative to `source`, sorted.
 
     Symlinks are followed and packaged as regular files — skill/references/
-    cbtdag-cli.py points at the repo-root CLI so there is exactly one copy
+    taskdagger-cli.py points at the repo-root CLI so there is exactly one copy
     under version control, but consumers of the bundle need a real file.
     """
     files: list[Path] = []
@@ -191,8 +191,8 @@ def validate(source: Path, files: list[Path]) -> dict[str, str]:
 
     # Every shipped .py must parse. This is not style policing — a clone made
     # without symlink support (git core.symlinks=false, the Windows default)
-    # materializes skill/references/cbtdag-cli.py as a regular file holding
-    # the link text "../../cbtdag-cli.py". It is a real file, not a dangling
+    # materializes skill/references/taskdagger-cli.py as a regular file holding
+    # the link text "../../taskdagger-cli.py". It is a real file, not a dangling
     # symlink, so the collect() check waves it through; parsing does not.
     for rel in files:
         if rel.suffix != ".py":

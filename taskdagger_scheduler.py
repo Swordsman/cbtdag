@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Parallel file scheduler for cbtdag v1.1 DAGs with files[]."""
+"""Parallel file scheduler for taskdagger v1.1 DAGs with files[]."""
 
 import argparse
 import hashlib
@@ -379,7 +379,7 @@ def run_scheduler(
     dag = json.loads(dag_path.read_text())
 
     if not dag.get("files"):
-        _log("ERROR: DAG has no files[] section. Need cbtdag v1.1 with file-first contracts.")
+        _log("ERROR: DAG has no files[] section. Need taskdagger v1.1 with file-first contracts.")
         return 1
 
     state_path = output_dir / ".scheduler-state.json"
@@ -650,8 +650,8 @@ def run_scheduler(
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Parallel file scheduler for cbtdag v1.1")
-    parser.add_argument("dag", type=Path, help="Path to cbtdag JSON with files[]")
+    parser = argparse.ArgumentParser(description="Parallel file scheduler for taskdagger v1.1")
+    parser.add_argument("dag", type=Path, help="Path to taskdagger JSON with files[]")
     parser.add_argument("trunk", type=Path, help="Path to trunk context (mimepack)")
     parser.add_argument("output_dir", type=Path, help="Output directory for built files")
     parser.add_argument("--max-parallel", type=int, default=64, help="concurrency ceiling")

@@ -10,10 +10,10 @@ Token note: this is high-I/O one-shot work. Run in a fresh Type 2 or dedicated s
 
 Check what's available:
 - Design spec present → proceed to decomposition
-- tdag DAG JSON present → ask "migrate this to cbtdag?" → migration mode
+- tdag DAG JSON present → ask "migrate this to taskdagger?" → migration mode
 - Neither → "provide a design spec or existing tdag DAG"
 
-## Migration mode (tdag → cbtdag)
+## Migration mode (tdag → taskdagger)
 
 1. Ingest tdag structure; verify integrity (no cycles, valid IDs)
 2. Add contracts to all edges: synthesize from output/input artifacts, mark all `provisional`
@@ -21,7 +21,7 @@ Check what's available:
 4. Derive chunks: default one chunk per queue; sub-chunks if queue has >5 subsystems
 5. Compute quality_metric per chunk
 6. Freeze contracts where both sides clearly match; leave ambiguous ones `provisional`
-7. Output migration report + cbtdag JSON
+7. Output migration report + taskdagger JSON
 
 ## Decomposition process
 
@@ -29,7 +29,7 @@ Check what's available:
 
 Assess: enough info to decompose? If no, ask 2-3 specific questions. Max 3 rounds, then proceed with assumptions. Document assumptions in `metadata.assumptions`.
 
-cbtdag-specific questions: known team/agent boundaries (→ chunking), pre-specified interfaces (→ early freezing), external API contracts (→ pre-frozen), renegotiation tolerance.
+taskdagger-specific questions: known team/agent boundaries (→ chunking), pre-specified interfaces (→ early freezing), external API contracts (→ pre-frozen), renegotiation tolerance.
 
 ### Phase 2: Normalization
 

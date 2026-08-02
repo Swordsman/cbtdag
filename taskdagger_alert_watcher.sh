@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Blocks on the scheduler alert FIFO and prints events as they arrive.
-# Usage: cbtdag_alert_watcher.sh <build-output-dir>
+# Usage: taskdagger_alert_watcher.sh <build-output-dir>
 set -euo pipefail
 PIPE="${1:?usage: $0 <build-output-dir>}/.alerts"
 if [[ ! -p "$PIPE" ]]; then

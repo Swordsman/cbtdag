@@ -16,7 +16,7 @@
 
 **Option C: Migrate an existing tdag DAG**
 1. Upload this file together with your tdag DAG JSON
-2. Say: "Migrate this to cbtdag"
+2. Say: "Migrate this to taskdagger"
 3. The orchestrator adds contracts to all edges, derives chunks from the queue hierarchy,
    freezes what it can, and marks what remains provisional
 
@@ -31,7 +31,7 @@
 
 ## AI GUIDANCE FOR USER ONBOARDING
 
-When interacting with users unfamiliar with cbtdag:
+When interacting with users unfamiliar with taskdagger:
 
 **If user asks "what is this?":**
 - Explain: "This is an advanced task planning system. You describe a project, I decompose it
@@ -41,7 +41,7 @@ When interacting with users unfamiliar with cbtdag:
 - Offer: "Would you like to try it? Just tell me about a project you want to build."
 
 **If user asks "how is this different from tdag?":**
-- Explain: "In tdag, a task is 'ready' when its dependencies are done. In cbtdag, a task is
+- Explain: "In tdag, a task is 'ready' when its dependencies are done. In taskdagger, a task is
   'ready' when the contracts on its incoming edges are *frozen* — so two teams can build toward
   each other simultaneously, as long as both sides agree on the interface first. The DAG is
   split into *chunks* (parallel build units). A chunk is only allowed to start when its boundary
@@ -91,7 +91,7 @@ immediately — starting on any chunk whose boundary contracts are frozen.
 
 1. **Contracts as the primary readiness gate**
    - In tdag, readiness = dependency completion
-   - In cbtdag, readiness = contract freezing (for chunk-parallel build) + dependency completion (for within-chunk sequencing)
+   - In taskdagger, readiness = contract freezing (for chunk-parallel build) + dependency completion (for within-chunk sequencing)
    - This is not an optional addition — it is the structural inversion that makes parallel builds safe
 
 2. **DAG structure (Directed Acyclic Graph)**
@@ -180,15 +180,15 @@ When this file is loaded, check:
    → If YES: Proceed to decomposition (or clarification if needed)
 
 **B. Is there a tdag DAG JSON attached or in prior context?**
-   → If YES: Ask "Should I migrate this tdag DAG to cbtdag format?"
+   → If YES: Ask "Should I migrate this tdag DAG to taskdagger format?"
    → On confirmation: proceed to Migration Mode (see below)
 
 **C. Is there project context in prior conversation but no description or JSON?**
-   → Ask "Should I decompose [project name from context] into a cbtdag DAG?"
+   → Ask "Should I decompose [project name from context] into a taskdagger DAG?"
    → Wait for confirmation
 
 **D. None of the above:**
-   → Output: "cbtdag Orchestrator loaded and ready.
+   → Output: "taskdagger Orchestrator loaded and ready.
      Provide a project description, an existing tdag DAG to migrate,
      or say 'walk me through it' for guided mode."
 
@@ -226,7 +226,7 @@ When given an existing tdag DAG JSON:
    - Contracts with ambiguous types: leave `provisional`, add review note
    - Boundary contracts that remain provisional: flag as blockers
 
-6. **Output migration report + cbtdag JSON**
+6. **Output migration report + taskdagger JSON**
    - Report: how many contracts frozen vs provisional, which boundary contracts need
      human review before chunk-parallel build can start
 
@@ -263,7 +263,7 @@ Wait for user response. After receiving answers:
 
 **If proceeding with assumptions:** Document all in `metadata.assumptions`.
 
-**cbtdag-specific clarifications to pursue:**
+**taskdagger-specific clarifications to pursue:**
 - Are there known team or agent boundaries? (Informs chunking)
 - Are any interfaces already specified? (May allow early contract freezing)
 - Are there external APIs or services that define contracts for you? (Pre-frozen)
@@ -502,7 +502,7 @@ contracts flagged. In `enforced` mode, provisional boundary contracts block outp
 
 ### Phase 6: Validation (extended from tdag)
 
-Run all tdag validation checks plus cbtdag-specific checks.
+Run all tdag validation checks plus taskdagger-specific checks.
 
 **Check 1: Dependency Graph Integrity** (from tdag)
 - No circular dependencies (topological sort)
@@ -618,7 +618,7 @@ Task: Before merging chunk output, verify:
 ### Step 1: Validation Report (Markdown)
 
 ```markdown
-## CBTDAG VALIDATION REPORT
+## TASKDAGGER VALIDATION REPORT
 
 ### Dependency Graph Integrity
 - ✓ No circular dependencies detected (topological sort succeeded)
@@ -1030,7 +1030,7 @@ Unfreezing a contract requires explicit renegotiation:
 → Filter contracts where `scope == "boundary"`
 → Output filtered list with maturity status
 
-**"Migrate tdag DAG JSON to cbtdag":**
+**"Migrate tdag DAG JSON to taskdagger":**
 → Enter Migration Mode (see Initialization Behavior)
 
 Always confirm what you changed before outputting updated JSON.
@@ -1072,7 +1072,7 @@ If any checklist item fails → fix it before output.
 
 **Status:** Loaded and ready
 
-**Version:** cbtdag v1.0 (successor to tdag v1.3)
+**Version:** taskdagger v1.0 (successor to tdag v1.3)
 
 **Awaiting:** Project description, tdag DAG to migrate, or "walk me through it"
 
@@ -1112,7 +1112,7 @@ specifying what to build, in what order, with what interfaces. It does not execu
     ↓
 [Boundary contract freeze gate]
     ↓
-[cbtdag JSON output (spec-only / validated / enforced)]
+[taskdagger JSON output (spec-only / validated / enforced)]
     ↓
 [Validation checkpoint — verify JSON integrity]
     ↓
@@ -1123,7 +1123,7 @@ specifying what to build, in what order, with what interfaces. It does not execu
 
 ### Readiness Detection
 
-cbtdag introduces two layers of readiness:
+taskdagger introduces two layers of readiness:
 
 **Chunk readiness** (parallel build gate):
 - A chunk is `chunk_ready` when ALL its boundary contracts are `frozen`
@@ -1187,10 +1187,10 @@ correct for complex graph operations. Before trusting the output:
 
 | Document | Purpose |
 |----------|---------|
-| `cbtdag_orchestrator_v1_0.md` | Planning: project → cbtdag DAG JSON (this file) |
+| `taskdagger_orchestrator_v1_0.md` | Planning: project → taskdagger DAG JSON (this file) |
 | `task_dag_orchestrator_v1_3.md` | Predecessor: tdag planning (no contracts) |
 | `task_dag_executor_spec.md` | Execution: how to consume and process the DAG |
-| `cbtdag_executor_spec.md` | Execution: cbtdag-specific, contract enforcement |
+| `taskdagger_executor_spec.md` | Execution: taskdagger-specific, contract enforcement |
 | `progress_tracking_schema.md` | Data: state tracking schema |
 | `after_action_report_spec.md` | Learning: retrospective analysis |
 | `resource_manifest_spec.md` | Configuration: rate limits, secrets, human gates |
@@ -1209,21 +1209,21 @@ Keep tdag's readiness gate (dependency completion). Contracts are advisory.
 
 **Why rejected:**
 
-This is the most important rejection in cbtdag's design. The suggestion sounds minimal and
+This is the most important rejection in taskdagger's design. The suggestion sounds minimal and
 non-disruptive — "just add a field." But it misunderstands the architectural inversion that
-makes cbtdag valuable.
+makes taskdagger valuable.
 
 In tdag, the readiness gate is: **did upstream finish?** This forces serial sequencing at
 chunk boundaries. You cannot start chunk B until chunk A's tasks are done.
 
-In cbtdag, the readiness gate is: **is the interface frozen?** This allows parallel build.
+In taskdagger, the readiness gate is: **is the interface frozen?** This allows parallel build.
 Chunk B can start building against a frozen contract even while chunk A is still implementing
 the code behind that contract. The contract *is* the interface. Both sides build to it.
 
 If contracts are optional adjuncts with no effect on readiness, you get:
 - The annotation overhead of contracts
 - Zero of the parallel-build benefit
-- A system that looks like cbtdag but behaves like tdag
+- A system that looks like taskdagger but behaves like tdag
 
 **The inversion is structural, not cosmetic.** Contracts must be first-class objects that
 control chunk readiness. Otherwise, don't bother.
@@ -1239,7 +1239,7 @@ Internal contracts govern within-chunk sequencing (the chunk team negotiates the
 Protobuf definitions — embedded directly in the DAG JSON.
 
 **Why rejected:**
-- **Language-specific**: tdag and cbtdag are language-agnostic planning tools. Embedding
+- **Language-specific**: tdag and taskdagger are language-agnostic planning tools. Embedding
   TypeScript interfaces locks the plan to TypeScript projects.
 - **Implementation detail too early**: At planning time, you often don't know whether the
   boundary will be a function call, a REST API, a message queue message, or a shared file.
@@ -1527,10 +1527,10 @@ If a suggestion conflicts with these properties, refer here.
 
 | Document | Purpose |
 |----------|---------|
-| `cbtdag_orchestrator_v1_0.md` | Planning: this document |
+| `taskdagger_orchestrator_v1_0.md` | Planning: this document |
 | `task_dag_orchestrator_v1_3.md` | Predecessor: tdag planning (no contracts) |
 | `task_dag_executor_spec.md` | Execution: how to run a tdag DAG |
-| `cbtdag_executor_spec.md` | Execution: cbtdag with contract enforcement |
+| `taskdagger_executor_spec.md` | Execution: taskdagger with contract enforcement |
 | `progress_tracking_schema.md` | Data: state tracking schema |
 | `after_action_report_spec.md` | Learning: retrospective analysis |
 | `resource_manifest_spec.md` | Configuration: rate limits, secrets, human gates |

@@ -5,13 +5,13 @@
 
 ## OVERVIEW
 
-This document specifies the **resource manifest** — a configuration file that defines runtime constraints, secrets, and external dependencies for Contract-Based Task DAG (cbtdag) execution.
+This document specifies the **resource manifest** — a configuration file that defines runtime constraints, secrets, and external dependencies for Contract-Based Task DAG (taskdagger) execution.
 
-**Why this exists**: The cbtdag orchestrator explicitly rejects embedding rate limits, API keys, human gates, contract enforcement modes, stub generation targets, and concurrency caps into the task DAG or chunk definitions. These constraints are deployment-specific and vary across environments. The resource manifest is the canonical home for all of them.
+**Why this exists**: The taskdagger orchestrator explicitly rejects embedding rate limits, API keys, human gates, contract enforcement modes, stub generation targets, and concurrency caps into the task DAG or chunk definitions. These constraints are deployment-specific and vary across environments. The resource manifest is the canonical home for all of them.
 
 **Key principle**: The DAG and chunk definitions describe *what* to build and *how* tasks relate to each other (portable, reusable). The resource manifest describes *how* to execute and enforce contracts in a specific deployment (environment-specific, operator-controlled).
 
-**cbtdag additions over tdag**: The resource manifest gains four new sections absent in tdag's manifest:
+**taskdagger additions over tdag**: The resource manifest gains four new sections absent in tdag's manifest:
 - `contract_enforcement` — enforcement mode and per-contract overrides
 - `chunk_concurrency` — parallel chunk execution limits
 - `stub_generation` — language targets and output paths for generated stubs
@@ -179,7 +179,7 @@ Controls how the executor generates stubs from frozen boundary contracts. Stubs 
   "stub_generation": {
     "enabled": true,
     "language_targets": ["python", "typescript"],
-    "output_base_path": ".cbtdag/stubs",
+    "output_base_path": ".taskdagger/stubs",
     "per_contract_overrides": {
       "auth-token-interface": {
         "language_targets": ["python"],
@@ -233,7 +233,7 @@ Controls how the executor runs contract fixtures during `chunk_verification`. Fi
     },
     "failure_behavior": "fail_chunk",
     "report_format": "json",
-    "report_output_path": ".cbtdag/fixture-reports"
+    "report_output_path": ".taskdagger/fixture-reports"
   }
 }
 ```
@@ -317,7 +317,7 @@ Rate limit entries support:
 
 ### Human Gates
 
-Define where human intervention is required before execution or verification proceeds. In cbtdag, human gates may apply to individual tasks (inherited from tdag) or to chunk verification itself.
+Define where human intervention is required before execution or verification proceeds. In taskdagger, human gates may apply to individual tasks (inherited from tdag) or to chunk verification itself.
 
 ```json
 {
@@ -349,9 +349,9 @@ Define where human intervention is required before execution or verification pro
         "chunk_patterns": ["*-chunk"]
       },
       "instructions": [
-        "Review fixture run report at .cbtdag/fixture-reports/",
+        "Review fixture run report at .taskdagger/fixture-reports/",
         "Confirm boundary contracts match expected interface",
-        "Approve via: cbtdag chunk approve <chunk-id>"
+        "Approve via: taskdagger chunk approve <chunk-id>"
       ],
       "verification": {
         "type": "manual_confirmation"
@@ -388,7 +388,7 @@ Define where human intervention is required before execution or verification pro
 }
 ```
 
-**cbtdag addition**: The `applies_to.chunk_verification` boolean and `applies_to.chunk_patterns` fields are new. When `chunk_verification: true`, the gate applies to `chunk_verification` tasks rather than (or in addition to) regular tasks. This enables requiring human sign-off before a chunk's outputs are exposed to downstream consumers — independent of whether automated fixtures passed.
+**taskdagger addition**: The `applies_to.chunk_verification` boolean and `applies_to.chunk_patterns` fields are new. When `chunk_verification: true`, the gate applies to `chunk_verification` tasks rather than (or in addition to) regular tasks. This enables requiring human sign-off before a chunk's outputs are exposed to downstream consumers — independent of whether automated fixtures passed.
 
 | Field | Description |
 |-------|-------------|
@@ -491,7 +491,7 @@ Supported `fallback_behavior` values: `wait_and_retry`, `fail_fast`, `skip_task`
 
 ### Execution Constraints
 
-Global execution settings governing task and chunk lifecycle. In cbtdag, chunk-level settings are in `chunk_concurrency`; `execution_constraints` governs task-level behavior.
+Global execution settings governing task and chunk lifecycle. In taskdagger, chunk-level settings are in `chunk_concurrency`; `execution_constraints` governs task-level behavior.
 
 ```json
 {
@@ -524,13 +524,13 @@ Global execution settings governing task and chunk lifecycle. In cbtdag, chunk-l
 }
 ```
 
-The `fixture_runner` resource pool is a cbtdag addition: it limits how many fixture execution processes can run simultaneously across all chunk verification tasks, independent of the `chunk_concurrency` cap.
+The `fixture_runner` resource pool is a taskdagger addition: it limits how many fixture execution processes can run simultaneously across all chunk verification tasks, independent of the `chunk_concurrency` cap.
 
 ---
 
 ### Notifications
 
-Configure how the executor communicates status to operators. Carried over from tdag with cbtdag-specific events added.
+Configure how the executor communicates status to operators. Carried over from tdag with taskdagger-specific events added.
 
 ```json
 {
@@ -568,7 +568,7 @@ Configure how the executor communicates status to operators. Carried over from t
 }
 ```
 
-**cbtdag-specific events:**
+**taskdagger-specific events:**
 
 | Event | Description |
 |-------|-------------|
@@ -615,7 +615,7 @@ Development environment manifest for a project with an auth chunk and an API chu
   "stub_generation": {
     "enabled": true,
     "language_targets": ["python"],
-    "output_base_path": ".cbtdag/stubs",
+    "output_base_path": ".taskdagger/stubs",
     "generation_trigger": "on_freeze",
     "include_fixture_data": true,
     "stub_style": "typed_placeholder",
@@ -633,7 +633,7 @@ Development environment manifest for a project with an auth chunk and an API chu
     },
     "failure_behavior": "fail_chunk",
     "report_format": "json",
-    "report_output_path": ".cbtdag/fixture-reports"
+    "report_output_path": ".taskdagger/fixture-reports"
   },
 
   "rate_limits": {
@@ -849,7 +849,7 @@ def generate_stub(
     overrides = cfg.get("per_contract_overrides", {}).get(contract_id, {})
 
     targets = overrides.get("language_targets", cfg.get("language_targets", []))
-    base_path = cfg.get("output_base_path", ".cbtdag/stubs")
+    base_path = cfg.get("output_base_path", ".taskdagger/stubs")
     style = cfg.get("stub_style", "typed_placeholder")
     include_fixtures = cfg.get("include_fixture_data", True)
     overwrite = cfg.get("overwrite_policy", "if_contract_changed")
@@ -895,7 +895,7 @@ def run_contract_fixtures(
     env_vars = {**os.environ, **cfg.get("environment_vars", {})}
     working_dir = cfg.get("working_directory", ".")
     report_fmt = cfg.get("report_format", "json")
-    report_dir = cfg.get("report_output_path", ".cbtdag/fixture-reports")
+    report_dir = cfg.get("report_output_path", ".taskdagger/fixture-reports")
 
     # Build fixture invocation command
     fixture_path = _resolve_fixture_path(contract)
@@ -931,7 +931,7 @@ Create different manifests for different environments:
 
 ```
 project/
-├── .cbtdag/
+├── .taskdagger/
 │   ├── dag.json
 │   ├── chunks.json
 │   ├── state.json
@@ -948,13 +948,13 @@ project/
 
 ```bash
 # Development (default)
-cbtdag run --manifest .cbtdag/manifests/development.json
+taskdagger run --manifest .taskdagger/manifests/development.json
 
 # Production
-cbtdag run --manifest .cbtdag/manifests/production.json
+taskdagger run --manifest .taskdagger/manifests/production.json
 
 # CI/CD (non-interactive, skip human gates, spec-only enforcement)
-cbtdag run --manifest .cbtdag/manifests/ci.json --skip-human-gates
+taskdagger run --manifest .taskdagger/manifests/ci.json --skip-human-gates
 ```
 
 ### Key Differences by Environment

@@ -24,7 +24,7 @@ Override hierarchy: task/chunk metadata (hints) < manifest < CLI overrides.
   "stub_generation": {
     "enabled": true,
     "language_targets": ["typescript", "python"],
-    "output_base_path": ".cbtdag/stubs",
+    "output_base_path": ".taskdagger/stubs",
     "stub_style": "typed_placeholder",
     "include_fixture_data": true,
     "overwrite_policy": "if_contract_changed|always|never",
@@ -38,7 +38,7 @@ Override hierarchy: task/chunk metadata (hints) < manifest < CLI overrides.
     "max_retries": 2,
     "working_directory": ".",
     "report_format": "json",
-    "report_output_path": ".cbtdag/fixture-reports",
+    "report_output_path": ".taskdagger/fixture-reports",
     "environment_vars": {},
     "per_contract_overrides": {}
   },
@@ -56,8 +56,8 @@ Override hierarchy: task/chunk metadata (hints) < manifest < CLI overrides.
   ],
   "secrets": {
     "resolution": "env_var|file|vault",
-    "env_prefix": "CBTDAG_SECRET_",
-    "vault_path": "secret/cbtdag/"
+    "env_prefix": "TASKDAGGER_SECRET_",
+    "vault_path": "secret/taskdagger/"
   },
   "external_services": {
     "service-id": {
@@ -72,8 +72,8 @@ Override hierarchy: task/chunk metadata (hints) < manifest < CLI overrides.
     "blueprint": true,
     "executor": true,
     "worker": false,
-    "machine_path": ".claude/skills/cbtdag/references/washing_machine.py",
-    "record_path": ".cbtdag/wash",
+    "machine_path": ".claude/skills/taskdagger/references/washing_machine.py",
+    "record_path": ".taskdagger/wash",
     "closure_confidence": 2,
     "skepticism_after_passes": 20,
     "emphasis_after_passes": 10,
@@ -167,7 +167,7 @@ No threshold here terminates a cycle. See `wash_operator_notes.md` for what does
 ### Who applies these
 
 Nothing reads the manifest on the machine's behalf — it is a standalone tool with
-no cbtdag dependency, deliberately, so a worker on another host can run it with
+no taskdagger dependency, deliberately, so a worker on another host can run it with
 nothing but a Python interpreter. **The executor is what carries these values
 across**, and a value nobody passes is a value that does nothing:
 
@@ -181,8 +181,8 @@ washing_machine.py start --phase executor --about "chunk-3" \
 
 For a worker, the executor renders the same flags into the work order's Wash
 section, since the worker never sees the manifest. It also sets
-`CBTDAG_WASH_ID` per dispatched worker so concurrent cycles do not share a
-current-cycle pointer, and `CBTDAG_WASH_DIR` if `record_path` differs from the
+`TASKDAGGER_WASH_ID` per dispatched worker so concurrent cycles do not share a
+current-cycle pointer, and `TASKDAGGER_WASH_DIR` if `record_path` differs from the
 default.
 
 Omitting the flags is legitimate — the machine's built-in defaults match the

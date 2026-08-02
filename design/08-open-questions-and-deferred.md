@@ -73,9 +73,9 @@ Only Mermaid is spec'd (doc 06). Additional exporters (DOT, ASCII, adjacency lis
 
 **Source:** Conversation, partially in seed.
 
-The seed captures the static content (registry, SpeaksProtocol, validation). The *operational* behavior of the companion skill during cbtdag design phase is not documented:
+The seed captures the static content (registry, SpeaksProtocol, validation). The *operational* behavior of the companion skill during taskdagger design phase is not documented:
 
-- When cbtdag detects a capability need, how does it query the registry? (Search descriptions? Filter by layer? Ask the human?)
+- When taskdagger detects a capability need, how does it query the registry? (Search descriptions? Filter by layer? Ask the human?)
 - When no existing category fits, how is a new category proposed and added?
 - When merging registries, what's the human's role in conflict resolution?
 

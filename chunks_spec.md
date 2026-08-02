@@ -1,6 +1,6 @@
-# cbtdag Chunks Specification
+# taskdagger Chunks Specification
 
-**System:** Contract-Based Task DAG (cbtdag)
+**System:** Contract-Based Task DAG (taskdagger)
 **Document:** Chunk Architecture Specification
 **Status:** Design-phase authoritative spec
 
@@ -8,11 +8,11 @@
 
 ## 1. Background and Motivation
 
-### 1.1 What cbtdag Is
+### 1.1 What taskdagger Is
 
-cbtdag is the successor to tdag. The central architectural shift: **contract freezing** replaces dependency completion as the build readiness gate.
+taskdagger is the successor to tdag. The central architectural shift: **contract freezing** replaces dependency completion as the build readiness gate.
 
-In tdag, a task becomes ready when its upstream tasks are done. In cbtdag, a task becomes ready when the contracts it consumes are frozen — the upstream implementation may still be in flight. This decouples interface from implementation and enables parallel speculative builds.
+In tdag, a task becomes ready when its upstream tasks are done. In taskdagger, a task becomes ready when the contracts it consumes are frozen — the upstream implementation may still be in flight. This decouples interface from implementation and enables parallel speculative builds.
 
 ### 1.2 Why Chunks
 
@@ -214,7 +214,7 @@ When the producing chunk reaches `verified`, its real outputs replace the stubs 
 
 ### 6.1 Overview
 
-`chunk_verification` is a new first-class task type in cbtdag. Every chunk has exactly one `chunk_verification` task. It is not a member of the chunk — it is a meta-task that sits outside the member set and depends on the chunk being built.
+`chunk_verification` is a new first-class task type in taskdagger. Every chunk has exactly one `chunk_verification` task. It is not a member of the chunk — it is a meta-task that sits outside the member set and depends on the chunk being built.
 
 ### 6.2 Dependencies
 
@@ -646,7 +646,7 @@ Continuing the two-chunk linear pipeline from 13.1:
 
 ## 14. Relationship to tdag
 
-| Concept | tdag | cbtdag |
+| Concept | tdag | taskdagger |
 |---|---|---|
 | Build readiness gate | Upstream task complete | Upstream contract frozen |
 | Parallelism unit | Individual task | Chunk |
@@ -655,7 +655,7 @@ Continuing the two-chunk linear pipeline from 13.1:
 | Grouping | Informal (ID hierarchy only) | Formal chunk with execution semantics |
 | Contract scope | Implicit | Explicit (internal / boundary classification) |
 
-Chunks are not present in tdag. The `chunk_verification` task type, chunk states, and boundary stub mechanism are all new to cbtdag. The tdag `(queue).(subsystem).(component)` ID hierarchy is preserved and used as the default chunking heuristic, but it carries execution semantics it did not have in tdag.
+Chunks are not present in tdag. The `chunk_verification` task type, chunk states, and boundary stub mechanism are all new to taskdagger. The tdag `(queue).(subsystem).(component)` ID hierarchy is preserved and used as the default chunking heuristic, but it carries execution semantics it did not have in tdag.
 
 ---
 

@@ -18,7 +18,7 @@ For each task (or group of related tasks):
 4. **Check fixture support**: does the library have built-in testing/validation that aligns with contract fixtures?
 5. **Record recommendations** in task metadata as `dependency_hints`
 
-## cbtdag-specific additions over tdag
+## taskdagger-specific additions over tdag
 
 | Category | What to look for |
 |---|---|

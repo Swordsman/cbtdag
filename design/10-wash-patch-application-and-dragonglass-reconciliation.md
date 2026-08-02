@@ -4,7 +4,7 @@
 **Last modified:** 2026-08-02
 **Revision:** 1
 **Authoring CLI:** Claude Code
-**Session ID:** cbtdag-dragonglass-scout-73rv4f
+**Session ID:** taskdagger-dragonglass-scout-73rv4f
 
 > **Status:** Record of applied changes. The patches queued in docs 08 and 09 are now applied; this document records what was done, plus the outcome of the Dragonglass↔seed reconciliation that the split into two repositories had left dangling.
 

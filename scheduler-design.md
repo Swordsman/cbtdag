@@ -2,18 +2,18 @@
 
 ## What It Is
 
-A Python CLI that orchestrates parallel ds-flash workers against a cbtdag v1.1 DAG with `files[]`. One worker per file, 1:1 ownership, no locking.
+A Python CLI that orchestrates parallel ds-flash workers against a taskdagger v1.1 DAG with `files[]`. One worker per file, 1:1 ownership, no locking.
 
 ## Interface
 
 ```
-cbtdag-scheduler <dag.json> <trunk.mimepack.md> <output-dir> [--max-parallel N] [--model flash]
+taskdagger-scheduler <dag.json> <trunk.mimepack.md> <output-dir> [--max-parallel N] [--model flash]
 ```
 
 ## Data Flow
 
 ```
-cbtdag JSON (with files[])
+taskdagger JSON (with files[])
     │
     ├─ files[] → dependency graph (file imports other files)
     ├─ contracts[] → frozen interfaces
@@ -122,4 +122,4 @@ output-dir/
 - io-shield / file locking (1:1 ownership eliminates contention)
 - Contract verification (scheduler trusts hash check; semantic verification is a future layer)
 - Retry logic (fail fast; user can re-run with state recovery)
-- Integration with cbtdag-cli.py state (scheduler manages its own state file; can emit cbtdag state transitions later)
+- Integration with taskdagger-cli.py state (scheduler manages its own state file; can emit taskdagger state transitions later)

@@ -111,7 +111,7 @@ do not have out there.
 
 ## Recursion
 
-A nested chunk executed as a sub-DAG is a full recursive cbtdag project and
+A nested chunk executed as a sub-DAG is a full recursive taskdagger project and
 washes at its own phase boundaries. It does not re-wash the parent's frozen
 boundary contract; that was swept before it froze, and the frozen boundary is the
 recursion invariant.
@@ -134,7 +134,7 @@ the user about the findings that genuinely need their decision.
 ## Running more than one cycle at once
 
 Builds are parallel here — an executor sweeping while several workers sweep is
-normal. Each washer must set `CBTDAG_WASH_ID` to something that identifies it
+normal. Each washer must set `TASKDAGGER_WASH_ID` to something that identifies it
 (the task id works). Without it the machine falls back to the working directory,
 which separates washers in their own directories and merges any that share one.
 
@@ -144,17 +144,17 @@ that is this: pass `--cycle` explicitly or set the id to match.
 
 | Variable | Does |
 |---|---|
-| `CBTDAG_WASH_ID` | Identifies this washer, so concurrent cycles stay separate |
-| `CBTDAG_WASH_DIR` | Overrides where records are written |
-| `CBTDAG_WASH_OVERRIDE` | Required alongside `--force`. **Not yours to set** — it exists so a human can override the machine, and setting it for yourself is the self-certification this whole design removes. |
+| `TASKDAGGER_WASH_ID` | Identifies this washer, so concurrent cycles stay separate |
+| `TASKDAGGER_WASH_DIR` | Overrides where records are written |
+| `TASKDAGGER_WASH_OVERRIDE` | Required alongside `--force`. **Not yours to set** — it exists so a human can override the machine, and setting it for yourself is the self-certification this whole design removes. |
 
 ## Records
 
-Each cycle writes to `.cbtdag/wash/`. The machine finds the directory by walking
-upward for an existing `.cbtdag/`, the way git looks for `.git`, so it works from
+Each cycle writes to `.taskdagger/wash/`. The machine finds the directory by walking
+upward for an existing `.taskdagger/`, the way git looks for `.git`, so it works from
 a subdirectory.
 
-`.cbtdag/` is runtime state, like `.git` or `node_modules` — **add it to the
+`.taskdagger/` is runtime state, like `.git` or `node_modules` — **add it to the
 project's `.gitignore`.** Records accumulate every cycle, and a project that
 commits them ends up with build-time artifacts in its history forever. The record is what makes a wash gate an artifact rather than an
 assurance; see `aar.md` for what is worth pulling out of it.

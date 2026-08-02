@@ -1,13 +1,13 @@
 # CLAUDE CODE INVOCATION PATTERNS
-# Contract-Based Task DAG (cbtdag) Integration with Claude Code
+# Contract-Based Task DAG (taskdagger) Integration with Claude Code
 
 ═══════════════════════════════════════════════════════════════
 
 ## OVERVIEW
 
-This document provides patterns for invoking Claude Code to execute individual tasks from a cbtdag. These patterns extend tdag's invocation patterns with contract context, chunk awareness, and mode-aware prompt construction.
+This document provides patterns for invoking Claude Code to execute individual tasks from a taskdagger. These patterns extend tdag's invocation patterns with contract context, chunk awareness, and mode-aware prompt construction.
 
-**Scope**: How to translate a task from the cbtdag JSON into a Claude Code session that produces implementation outputs conforming to frozen contracts.
+**Scope**: How to translate a task from the taskdagger JSON into a Claude Code session that produces implementation outputs conforming to frozen contracts.
 
 **Key difference from tdag**: The agent no longer receives only "what exists upstream." It receives frozen contracts — precise interface specifications it must satisfy — and stubs it can build and test against before any real dependency implementations exist.
 
@@ -124,7 +124,7 @@ The agent does not need the full chunk schema. It needs: chunk name, its task's 
 
 ## MODE-AWARE PROMPTS
 
-cbtdag supports three contract enforcement modes. The prompt must match the mode in effect.
+taskdagger supports three contract enforcement modes. The prompt must match the mode in effect.
 
 ### Spec-Only Mode
 
@@ -272,7 +272,7 @@ CONTRACT CONFORMANCE REQUIRED:
 ### Template
 
 ```python
-def build_cbtdag_prompt(
+def build_taskdagger_prompt(
     task: dict,
     dag: dict,
     state: dict,
@@ -421,7 +421,7 @@ Queue: {queue['name']} - {queue['purpose']}
     return prompt
 ```
 
-### Key Elements (cbtdag additions over tdag)
+### Key Elements (taskdagger additions over tdag)
 
 | Element | Purpose | Required |
 |---------|---------|----------|
@@ -460,7 +460,7 @@ Claude Code shows its plan and can clarify contract interpretation before buildi
 For automated execution pipelines in enforced mode:
 
 ```bash
-claude -p "$(build_cbtdag_prompt ...)" --yes
+claude -p "$(build_taskdagger_prompt ...)" --yes
 ```
 
 Use with caution. In enforced mode, fixture failures will surface in the completion report and the executor will handle retry logic.
@@ -498,9 +498,9 @@ Fix the implementation so all fixtures in tests/contracts/auth-token-interface.f
 
 ## STRUCTURED COMPLETION OUTPUT
 
-### Completion Report — cbtdag Extension
+### Completion Report — taskdagger Extension
 
-cbtdag adds contract conformance results to the tdag completion report. The format extends the base report with a `contracts_satisfied` field:
+taskdagger adds contract conformance results to the tdag completion report. The format extends the base report with a `contracts_satisfied` field:
 
 ```
 ---
@@ -547,9 +547,9 @@ Output this JSON block at the very end of your response, after all work is compl
 import re
 import json
 
-def parse_cbtdag_completion_report(claude_output: str) -> dict | None:
+def parse_taskdagger_completion_report(claude_output: str) -> dict | None:
     """Extract structured completion report from Claude Code output.
-    Handles both tdag-compatible base reports and cbtdag contract reports.
+    Handles both tdag-compatible base reports and taskdagger contract reports.
     """
     json_pattern = r'```json\s*(\{[\s\S]*?"status"[\s\S]*?\})\s*```'
     matches = re.findall(json_pattern, claude_output)
@@ -578,10 +578,10 @@ def parse_cbtdag_completion_report(claude_output: str) -> dict | None:
     return None
 
 
-def process_cbtdag_result(stdout: str, task: dict, working_dir: str) -> dict:
+def process_taskdagger_result(stdout: str, task: dict, working_dir: str) -> dict:
     """Process Claude Code output into executor state update."""
     import os
-    report = parse_cbtdag_completion_report(stdout)
+    report = parse_taskdagger_completion_report(stdout)
 
     if report:
         return {
@@ -617,7 +617,7 @@ def process_cbtdag_result(stdout: str, task: dict, working_dir: str) -> dict:
 ### Handling Contract Failures in Completion Reports
 
 ```python
-def handle_cbtdag_completion_report(
+def handle_taskdagger_completion_report(
     report: dict, task: dict, state: dict, dag: dict
 ) -> None:
     task_id = task["id"]
@@ -665,11 +665,11 @@ def handle_cbtdag_completion_report(
 
 ### Capturing Results for State Update
 
-After Claude Code completes, extract results and update executor state. In cbtdag, state also tracks which contracts have been satisfied and which stubs were used — the chunk_verification task uses this to determine whether the full composition test can proceed.
+After Claude Code completes, extract results and update executor state. In taskdagger, state also tracks which contracts have been satisfied and which stubs were used — the chunk_verification task uses this to determine whether the full composition test can proceed.
 
 ```python
-def extract_cbtdag_state_update(session_log: str, task: dict, working_dir: str) -> dict:
-    """Parse Claude Code output and update executor state for cbtdag."""
+def extract_taskdagger_state_update(session_log: str, task: dict, working_dir: str) -> dict:
+    """Parse Claude Code output and update executor state for taskdagger."""
     import os
 
     result = {
@@ -798,13 +798,13 @@ Working directory: /path/to/project
 
 ```python
 #!/usr/bin/env python3
-"""Execute a cbtdag task via Claude Code."""
+"""Execute a taskdagger task via Claude Code."""
 
 import subprocess
 import json
 import sys
 
-def execute_cbtdag_task(
+def execute_taskdagger_task(
     dag_file: str,
     task_id: str,
     project_dir: str,
@@ -834,7 +834,7 @@ def execute_cbtdag_task(
     # Load current state
     state = dag.get("state", {})
 
-    prompt = build_cbtdag_prompt(
+    prompt = build_taskdagger_prompt(
         task, dag, state, project_dir,
         contracts, stubs, chunk, mode,
     )
@@ -846,7 +846,7 @@ def execute_cbtdag_task(
         text=True,
     )
 
-    report = parse_cbtdag_completion_report(result.stdout)
+    report = parse_taskdagger_completion_report(result.stdout)
 
     return {
         "status": "completed" if result.returncode == 0 else "failed",
@@ -865,7 +865,7 @@ if __name__ == "__main__":
     stubs_file    = sys.argv[5]
     mode          = sys.argv[6] if len(sys.argv) > 6 else "enforced"
 
-    result = execute_cbtdag_task(
+    result = execute_taskdagger_task(
         dag_file, task_id, project_dir,
         contracts_file, stubs_file, mode,
     )

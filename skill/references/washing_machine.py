@@ -214,21 +214,19 @@ def _assert_well_formed(question: str) -> None:
 # Nor is a downward trend a completion signal. Yields are not monotonic:
 # 12->9->7->7->5->5->3->1->1->3->2->12->8->2->0 is an ordinary cycle. Plateaus
 # happen, rebounds happen, and a late spike usually means the sweep just broke
-# into a vein nobody had touched. Only a true empty pass ends a cycle. Nothing
-# here — no trend, no threshold, no notice — may be read as "close enough".
+# into a vein nobody had touched. Nothing here — no trend, no threshold, no
+# notice — may be read as "close enough".
 
 DEFAULT_SKEPTICISM_AFTER = 20
 DEFAULT_ESCALATE_AFTER_STALLED = 8
 DEFAULT_EMPHASIS_AFTER = 10
 
-# How many consecutive empty passes close a cycle.
-#
-# One is not enough on a large or complex context. A single question samples a
-# limited region, so one empty result may mean the question missed rather than
-# that nothing is left — especially early, before the catch-all layers widen it.
-# A second empty pass, asked with a differently-shaped question, is a genuine
-# second opinion rather than a repeat of the first.
-DEFAULT_REQUIRED_EMPTY_PASSES = 2
+# Closure confidence: how much confirmation the machine wants before it closes a
+# cycle. Higher is more thorough. Rationale, calibration and what it actually
+# measures are in the operator documentation, which is hosted rather than shipped
+# — see skill README. Deliberately not restated here: this file ships, and the
+# mechanics are a data hazard for the agent being washed.
+DEFAULT_CLOSURE_CONFIDENCE = 2
 
 # What a real stall actually looks like — neither of these is about the shape of
 # the yield curve:
@@ -414,7 +412,7 @@ def yields_are_dwindling(counts: list[int]) -> bool:
 
     So this is judged over a wide window and it is only ever used to pick the
     question's phrasing and to time an advisory notice. It is never a completion
-    signal. The only completion signal is a true empty pass.
+    signal, and never a completion signal.
     """
     if len(counts) < TREND_WINDOW:
         return True
@@ -432,20 +430,20 @@ def yields_are_dwindling(counts: list[int]) -> bool:
 def wash_dir() -> Path:
     """Where cycle records live.
 
-    Walks upward for an existing `.cbtdag/` the way git looks for `.git`, so a
+    Walks upward for an existing `.taskdagger/` the way git looks for `.git`, so a
     worker running in its own subdirectory still writes into the project's wash
     log rather than stranding the record in whatever its CWD happened to be.
     The record is the auditable artifact; a record nobody can collect is no
     better than a verbal assurance.
     """
-    override = os.environ.get("CBTDAG_WASH_DIR")
+    override = os.environ.get("TASKDAGGER_WASH_DIR")
     if override:
         return Path(override)
     here = Path.cwd().resolve()
     for candidate in [here, *here.parents]:
-        if (candidate / ".cbtdag").is_dir():
-            return candidate / ".cbtdag" / "wash"
-    return Path(".cbtdag/wash")
+        if (candidate / ".taskdagger").is_dir():
+            return candidate / ".taskdagger" / "wash"
+    return Path(".taskdagger/wash")
 
 
 def cycle_path(cycle_id: str) -> Path:
@@ -455,17 +453,17 @@ def cycle_path(cycle_id: str) -> Path:
 def pointer_scope() -> str:
     """Identifier for "this washer", so concurrent cycles do not collide.
 
-    cbtdag runs builds in parallel. An executor washing while three workers wash
+    taskdagger runs builds in parallel. An executor washing while three workers wash
     is the normal case, not the edge case — and a single shared CURRENT file
     means whoever started last owns it, so everyone else silently loads into the
     wrong cycle. The audit record is the whole point of writing one; cross-
     contaminating it is worse than not having it.
 
-    CBTDAG_WASH_ID pins the scope explicitly (an executor should set it per
+    TASKDAGGER_WASH_ID pins the scope explicitly (an executor should set it per
     dispatched worker). Otherwise the working directory stands in, which
     separates workers that build in their own directories.
     """
-    explicit = os.environ.get("CBTDAG_WASH_ID")
+    explicit = os.environ.get("TASKDAGGER_WASH_ID")
     if explicit:
         slug = "".join(c if c.isalnum() or c in "-_" else "-" for c in explicit)
     else:
@@ -491,7 +489,7 @@ def resolve_cycle(explicit: str | None) -> str:
         hint = ""
         if others:
             hint = ("\n  (cycles are in progress under other scopes; pass --cycle "
-                    "to name one, or set CBTDAG_WASH_ID to match)")
+                    "to name one, or set TASKDAGGER_WASH_ID to match)")
         raise SystemExit(
             "error: no wash cycle in progress for this scope. Start one:\n"
             "  washing_machine.py start --phase <phase> --about <what is being washed>"
@@ -655,7 +653,7 @@ def cmd_load(args: argparse.Namespace) -> int:
         if entry["slot_a"]:
             break
         trailing_empty += 1
-    required = cycle.get("confidence", DEFAULT_REQUIRED_EMPTY_PASSES)
+    required = cycle.get("confidence", DEFAULT_CLOSURE_CONFIDENCE)
 
     if a == 0 and trailing_empty >= required:
         cycle["state"] = "clean"
@@ -675,9 +673,8 @@ def cmd_load(args: argparse.Namespace) -> int:
 
     save_cycle(cycle)
     counts = [len(p["slot_a"]) for p in cycle["passes"]]
-    # Deliberately no special wording for a non-closing empty pass. Saying
-    # anything different here — "nearly there", "one more" — hands over the
-    # criterion by contrast, which is the whole thing the machine withholds.
+    # Every continuing pass is worded identically, whatever it contained. Any
+    # variation here would hand over by contrast what the machine withholds.
     question = compose_question(pass_number + 1, yields_are_dwindling(counts))
 
     print("Logged. Keep going — run another pass.")
@@ -696,7 +693,7 @@ def _print_notices(
     restatements: list[tuple[str, str, float]],
 ) -> None:
     """Long cycles and stalled cycles are different problems and get different
-    advice. None of them ends the cycle — that is still the empty pass."""
+    advice. None of them closes a cycle."""
     skepticism_after = cycle.get("skepticism_after", DEFAULT_SKEPTICISM_AFTER)
     escalate_after = cycle.get("escalate_after_stalled", DEFAULT_ESCALATE_AFTER_STALLED)
     emphasis_after = cycle.get("emphasis_after", DEFAULT_EMPHASIS_AFTER)
@@ -785,10 +782,10 @@ def cmd_collect(args: argparse.Namespace) -> int:
     cycle_id = resolve_cycle(args.cycle)
     cycle = load_cycle(cycle_id)
 
-    forced = args.force and os.environ.get("CBTDAG_WASH_OVERRIDE") == "human"
+    forced = args.force and os.environ.get("TASKDAGGER_WASH_OVERRIDE") == "human"
     if args.force and not forced:
         raise SystemExit(
-            "error: --force needs CBTDAG_WASH_OVERRIDE=human in the environment.\n"
+            "error: --force needs TASKDAGGER_WASH_OVERRIDE=human in the environment.\n"
             "Asking you not to self-certify and then leaving the door open is not a\n"
             "control. A human who wants this sets the variable; you do not set it for\n"
             "yourself on the grounds that you feel finished."
@@ -884,7 +881,7 @@ def main() -> int:
     parser.add_argument(
         "--force", action="store_true",
         help="collect from a cycle the machine has not closed; requires "
-             "CBTDAG_WASH_OVERRIDE=human, which the washing agent must not set itself",
+             "TASKDAGGER_WASH_OVERRIDE=human, which the washing agent must not set itself",
     )
 
     sub = parser.add_subparsers(dest="command")
@@ -898,7 +895,7 @@ def main() -> int:
                          help="pass count past which slot A admissions get a higher bar "
                               f"(default {DEFAULT_SKEPTICISM_AFTER}); never ends a cycle")
     p_start.add_argument("--confidence", type=int,
-                         default=DEFAULT_REQUIRED_EMPTY_PASSES,
+                         default=DEFAULT_CLOSURE_CONFIDENCE,
                          help="closure-confidence level, set by the executor from "
                               "wash.closure_confidence in the manifest. Higher is "
                               "more thorough. Not a knob the washing agent chooses.")
