@@ -84,8 +84,8 @@ Observed distribution, for calibration:
 |---|---|---|
 | 0 — clean immediately | Happens | The window really was clean. Not suspicious on its own. |
 | 1–2 | Typical | Normal healthy cycle. |
-| 15–20 | Unremarkable on a long conversation about a complex system | Fine as long as yields are shrinking. |
-| ~50 | Rare, and strongly associated with the importance qualifier never being applied | The machine now applies it automatically once yields stall, so this failure mode is largely engineered out. |
+| 15–20 | Unremarkable on a long conversation about a complex system | Fine. Judge it by whether passes still yield, not by the shape of the curve. |
+| ~50 | Rare, and strongly associated with the importance qualifier never being applied | The machine applies the qualifier on its own, so the specific cause of those runs is handled. It fires on a wide window rather than eagerly, though, so treat this as reduced rather than eliminated. |
 | 20+, high volume | Seen once at 243 findings, which produced a 2000-line design spec | Genuinely productive, but a good share were false positives. |
 
 Past roughly 20 passes, treat your own admissions with skepticism rather than
@@ -93,22 +93,40 @@ treating the cycle as broken. The bar for slot A goes up: if you cannot say
 concretely what breaks and where, it is a B. The machine issues this reminder on
 its own at `wash.skepticism_after_passes`.
 
+## Yields are not monotonic
+
+Cycles do not descend cleanly, and nothing should be inferred when they don't.
+This is an ordinary run:
+
+```
+12 → 9 → 7 → 7 → 5 → 5 → 3 → 1 → 1 → 3 → 2 → 12 → 8 → 2 → 0
+```
+
+Plateaus happen when a pass re-covers ground. Rebounds happen. A late spike —
+twelve findings on pass twelve, after two passes of one and three — usually means
+the sweep just broke into a vein nobody had touched, which is the protocol working
+rather than failing. A cycle that looks finished at pass nine can have a third of
+its total yield still ahead of it.
+
+**A true empty pass is the only valid termination signal.** Not a downward trend,
+not a small yield, not a plateau, not a threshold, not a hunch that you've
+probably got it all. Those are all shapes a mid-cycle window takes on its way to
+somewhere else. If slot A has anything in it, the cycle continues; when it is
+genuinely empty, it stops. That is the entire rule, and it is the reason the
+machine holds it rather than you.
+
 ## When it will not converge
 
-Pass count is the wrong signal for this. What matters is whether yields are
-shrinking. Twelve passes running 12→9→7→5→3→1→0 is a healthy cycle doing its job;
-six passes running 3→3→4→3→3→4 is stuck, and stuck for a reason no further
-washing will fix.
+Given the above, the machine judges movement across a wide window rather than
+pass to pass, precisely so ordinary texture is not mistaken for failure. Where the
+sweep stops reaching new ground it adds the importance qualifier on its own; where
+it still reaches nothing new for `wash.escalate_after_stalled_passes` consecutive
+passes with the qualifier already in play, that is worth reading as a phase too
+underspecified to wash rather than merely unswept, and worth taking to Type 0.
 
-Yields that stop shrinking are the machine's cue to add the importance qualifier,
-which it does on its own. When they *still* will not shrink for
-`wash.escalate_after_stalled_passes` consecutive passes with the qualifier
-already in play, the phase is not merely unwashed — it is underspecified. Take
-the outstanding findings to Type 0.
-
-The machine advises this rather than enforcing it. It will keep asking as long as
-you keep finding, because a cycle that is genuinely still producing is not one a
-threshold should be allowed to kill.
+The machine advises and never enforces. A cycle that is still producing findings
+is not one a threshold gets to kill, and the notice explicitly is not permission
+to stop — only an empty pass is that.
 
 ## Presenting results to the user
 

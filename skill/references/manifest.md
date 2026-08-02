@@ -75,7 +75,7 @@ Override hierarchy: task/chunk metadata (hints) < manifest < CLI overrides.
     "machine_path": ".claude/skills/cbtdag/references/washing_machine.py",
     "record_path": ".cbtdag/wash",
     "skepticism_after_passes": 20,
-    "escalate_after_stalled_passes": 5,
+    "escalate_after_stalled_passes": 8,
     "per_task_overrides": { "task-id": true }
   },
   "execution_constraints": {
@@ -139,13 +139,15 @@ Neither wash threshold caps a cycle. Only an empty pass ends one.
 a higher bar, because the false-positive rate climbs on long cycles. The machine
 says so and keeps going.
 
-`escalate_after_stalled_passes` (5) watches yields that will not shrink even with
-the importance qualifier in play. That pattern — not raw pass count — is what
-distinguishes a phase too underspecified to wash from a phase that simply had a
-lot in it. Pass count alone is a bad abort signal: cycles that run fifteen or
-twenty passes while steadily converging are ordinary on a complex system, and a
-cap set below what the window actually holds stops the sweep short of its
-purpose.
+`escalate_after_stalled_passes` (8) watches for a sweep that stops reaching new
+ground even with the importance qualifier in play, judged across a wide window.
+Neither pass count nor the shape of the yield curve is a reliable abort signal on
+its own: cycles run fifteen or twenty passes routinely, and real yields plateau,
+rebound and spike late — `12 9 7 7 5 5 3 1 1 3 2 12 8 2 0` is an ordinary run. A
+threshold set below what the window actually holds just stops the sweep short of
+its purpose.
+
+Only a true empty pass terminates a cycle. No threshold here is permitted to.
 
 Configuration decides **whether a cycle runs**. It never decides when a running
 cycle ends — that belongs to the machine, and routing it back through config

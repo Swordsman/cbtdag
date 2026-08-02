@@ -1,0 +1,42 @@
+{
+  "cycle_id": "blueprint-20260802T043726Z",
+  "phase": "blueprint",
+  "about": "non-monotonic yield correction",
+  "started": "2026-08-02T04:37:26.743575+00:00",
+  "state": "clean",
+  "skepticism_after": 20,
+  "escalate_after_stalled": 8,
+  "passes": [
+    {
+      "pass": 1,
+      "at": "2026-08-02T04:37:26.790255+00:00",
+      "slot_a": [
+        {
+          "finding": "wash.md line 88 still says the ~50-pass failure mode is handled because the machine applies the qualifier once yields stall \u2014 but stall detection was just widened, so it now engages later and less often",
+          "why_it_matters": "Overstates the mitigation; a reader could conclude the 50-pass case is fully solved when the widened window makes the qualifier fire less eagerly",
+          "where": "wash.md:88"
+        }
+      ],
+      "slot_b": [
+        {
+          "finding": "TREND_WINDOW=6 is another unmeasured constant",
+          "why_junk": "Same class as the thresholds, already disclosed as unmeasured, and it only picks phrasing and notice timing \u2014 it cannot end a cycle"
+        }
+      ],
+      "slot_c": []
+    },
+    {
+      "pass": 2,
+      "at": "2026-08-02T04:37:55.079930+00:00",
+      "slot_a": [],
+      "slot_b": [],
+      "slot_c": [
+        {
+          "note": "Non-monotonic correction washed clean in 2. Finding was an overstated mitigation claim left behind when the mechanism it described was weakened in the same change."
+        }
+      ]
+    }
+  ],
+  "ran_clean_at": "2026-08-02T04:37:55.080014+00:00",
+  "clean_on_pass": 2
+}

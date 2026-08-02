@@ -153,12 +153,19 @@ def _assert_well_formed(question: str) -> None:
 # warrant is skepticism about admissions: past roughly twenty passes the
 # false-positive rate climbs, and slot A deserves a higher bar.
 #
-# The real stall signal is yields that will not shrink even after the importance
-# qualifier is in play. That is a phase too underspecified to wash, and it goes
-# to a human.
+# Nor is a downward trend a completion signal. Yields are not monotonic:
+# 12->9->7->7->5->5->3->1->1->3->2->12->8->2->0 is an ordinary cycle. Plateaus
+# happen, rebounds happen, and a late spike usually means the sweep just broke
+# into a vein nobody had touched. Only a true empty pass ends a cycle. Nothing
+# here — no trend, no threshold, no notice — may be read as "close enough".
 
 DEFAULT_SKEPTICISM_AFTER = 20
-DEFAULT_ESCALATE_AFTER_STALLED = 5
+DEFAULT_ESCALATE_AFTER_STALLED = 8
+
+# How many passes to look across when judging whether the sweep is still moving.
+# Deliberately wide, because yields are not monotonic and a narrow window reads
+# ordinary texture as failure.
+TREND_WINDOW = 6
 
 
 def stalled_run(counts: list[int]) -> int:
@@ -172,16 +179,23 @@ def stalled_run(counts: list[int]) -> int:
 
 
 def yields_are_dwindling(counts: list[int]) -> bool:
-    """True while the cycle still looks like it is converging on its own.
+    """True while the sweep still looks like it is moving.
 
-    Fewer than three passes is too early to judge — leave it alone. From three
-    passes on, if the last three have not decreased at all, the sweep is not
-    narrowing and the question needs the importance qualifier.
+    Real cycles do not descend cleanly. 12→9→7→7→5→5→3→1→1→3→2→12→8→2→0 is an
+    ordinary run: plateaus where a pass re-covers ground, small rebounds, and
+    late spikes where the sweep breaks into a vein nobody had touched. A spike at
+    pass twelve is the protocol working, not failing.
+
+    So this is judged over a wide window and it is only ever used to pick the
+    question's phrasing and to time an advisory notice. It is never a completion
+    signal. The only completion signal is a true empty pass.
     """
-    if len(counts) < 3:
+    if len(counts) < TREND_WINDOW:
         return True
-    recent = counts[-3:]
-    return recent[-1] < recent[0]
+    window = counts[-TREND_WINDOW:]
+    half = TREND_WINDOW // 2
+    # Still moving if the recent half got below anything the earlier half reached.
+    return min(window[half:]) < min(window[:half])
 
 
 # ============================================================
@@ -414,11 +428,13 @@ def _print_notices(cycle: dict, counts: list[int], pass_number: int) -> None:
 
     stalled = stalled_run(counts)
     if stalled >= escalate_after:
-        print(f"NOTE — yields have not shrunk for {stalled} passes with the importance")
-        print("qualifier already in play. That usually means the phase is too")
-        print("underspecified to wash rather than merely unswept. Consider stopping and")
-        print("taking what you have to a human. Your call, not the machine's — it will")
-        print("keep asking as long as you keep finding.")
+        print(f"NOTE — the sweep has not reached new ground for {stalled} passes with the")
+        print("importance qualifier already in play. Bumpy yields are normal — plateaus,")
+        print("rebounds and late spikes all happen in healthy cycles — so this is not a")
+        print("sign you are finished, and it is not permission to stop. It is worth")
+        print("considering whether the phase is underspecified rather than merely")
+        print("unswept, in which case a human should see what you have. Keep going")
+        print("otherwise; the machine will keep asking as long as you keep finding.")
         print()
 
 
