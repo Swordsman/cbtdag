@@ -8,7 +8,7 @@ Before execution:
 - dag.json exists and is validated
 - State JSON initialized (all tasks `pending`, all contracts at their DAG-specified maturity, all chunks `pending`)
 - Resource manifest configured (see `manifest.md`) — or defaults used
-- CLI tool (`cbtdag-cli.py`) available for surgical DAG queries
+- CLI tool (`taskdagger-cli.py`) available for surgical DAG queries
 - Work order output directory configured
 
 ## Critical rules
@@ -47,8 +47,8 @@ Main execution loop:
 
 ```
 while tasks remain:
-  1. Query parallel-ready tasks: `cbtdag-cli.py parallel-ready`
-  2. Query chunk status: `cbtdag-cli.py chunk-status`
+  1. Query parallel-ready tasks: `taskdagger-cli.py parallel-ready`
+  2. Query chunk status: `taskdagger-cli.py chunk-status`
   3. For each ready task not yet dispatched:
      a. Check contract archive for replay hit (hash match)
      b. If hit: run previous implementation against current fixtures
@@ -61,7 +61,7 @@ while tasks remain:
      c. If no hit: generate work order (see work_order_template.md)
      d. Dispatch work order to worker (Type 2 if available)
   4. Collect worker results (done/stuck)
-  5. Update state: `cbtdag-cli.py complete/fail <task-id>`
+  5. Update state: `taskdagger-cli.py complete/fail <task-id>`
   6. Check chunk transitions:
      - All members complete → run chunk_verification (if this chunk has sub_chunks, see Recursive execution — wait for all children `verified` first)
      - Verification pass → mark chunk `verified`, expose outputs
@@ -86,9 +86,9 @@ Reality is the final reviewer. Contracts and per-chunk tests encode what was ant
 
 For each task to be dispatched:
 
-1. `cbtdag-cli.py task {task_id}` — task details
-2. `cbtdag-cli.py task-contracts {task_id}` — provides/requires contracts
-3. `cbtdag-cli.py task-stubs {task_id}` — stub paths for dependencies
+1. `taskdagger-cli.py task {task_id}` — task details
+2. `taskdagger-cli.py task-contracts {task_id}` — provides/requires contracts
+3. `taskdagger-cli.py task-stubs {task_id}` — stub paths for dependencies
 4. Compute contract hashes for provides-contracts
 5. Check contract archive for replay hits
 6. Generate work order .md file (schema in `work_order_template.md`)
@@ -169,19 +169,19 @@ archive-list                — all entries across the archive search path
 archive-info <hash>         — full metadata for one entry
 archive-reindex             — rebuild index.json from entry dirs (self-healing)
 ```
-All accept `--json` for machine-readable output. Archive path: `--archive PATH` overrides; default is `{dag_dir}/.cbtdag/contract-archive`, with `$CBTDAG_ARCHIVE` searched as an additional read location (cross-project sharing). Lookup verdicts: `hit`, `hit_convention_mismatch` (treat as warm start), `partial_warm_start:n/m` (coarse miss, fine hits), `warm_start_candidate` (signature match only), `miss`.
+All accept `--json` for machine-readable output. Archive path: `--archive PATH` overrides; default is `{dag_dir}/.taskdagger/contract-archive`, with `$TASKDAGGER_ARCHIVE` searched as an additional read location (cross-project sharing). Lookup verdicts: `hit`, `hit_convention_mismatch` (treat as warm start), `partial_warm_start:n/m` (coarse miss, fine hits), `warm_start_candidate` (signature match only), `miss`.
 
 ### Environment
 ```
-export CBTDAG_FILE=/path/to/dag.json    # default dag path
+export TASKDAGGER_FILE=/path/to/dag.json    # default dag path
 ```
 
 ## Wash gates
 
 Enabled by `wash.executor` in the manifest (default on). The machine has no
-cbtdag dependency and does not read the manifest, so you pass the `wash.*`
+taskdagger dependency and does not read the manifest, so you pass the `wash.*`
 threshold values to it as flags — see `manifest.md` → Who applies these. Set
-`CBTDAG_WASH_ID` per washer, yours and each worker's, or concurrent cycles share
+`TASKDAGGER_WASH_ID` per washer, yours and each worker's, or concurrent cycles share
 a current-cycle pointer and load into each other's records. The executor's phases
 are long-running and interleaved, so "end of phase" is anchored to artifact
 boundaries rather than to the clock:

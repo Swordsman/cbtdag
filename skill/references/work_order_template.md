@@ -124,7 +124,7 @@ actually examined and ruled out.
 Machine: `{washing_machine_path}` (absolute path — you may not be on the same
 machine as whoever wrote this order)
 Records to: `{wash_dir}`
-Run with `CBTDAG_WASH_ID={task_id}` set, so your cycle does not share a
+Run with `TASKDAGGER_WASH_ID={task_id}` set, so your cycle does not share a
 current-cycle pointer with whatever else is washing in this project right now.
 
 ## Chunk Context
@@ -143,9 +143,9 @@ current-cycle pointer with whatever else is washing in this project right now.
 
 The executor generates work orders by:
 
-1. Querying task details via CLI: `cbtdag-cli.py task {task_id}`
-2. Querying provides/requires contracts: `cbtdag-cli.py task-contracts {task_id}`
-3. Querying stub paths: `cbtdag-cli.py task-stubs {task_id}`
+1. Querying task details via CLI: `taskdagger-cli.py task {task_id}`
+2. Querying provides/requires contracts: `taskdagger-cli.py task-contracts {task_id}`
+3. Querying stub paths: `taskdagger-cli.py task-stubs {task_id}`
 4. Selecting applicable conventions from `metadata.conventions` (matching `applies_to`) and rendering the Semantic Conventions section
 5. Including the Write Safety section when the task's outputs modify existing files or are large enough that interruption mid-write is plausible
 6. Computing contract hash: hash(signature + invariants + fixtures + side_effects) for each provides-contract
@@ -153,7 +153,7 @@ The executor generates work orders by:
 8. If replay hit with passing fixtures → skip implementation; the replayed artifact still enters chunk verification and integration testing like any freshly built one (see caution below)
 9. If near-match → include warm start section
 10. If no match → generate standard work order
-11. Including the Wash section only when `wash.worker` is enabled or the task is listed in `wash.per_task_overrides`, rendered with the machine's resolved absolute path, the project's wash record directory, the manifest's `wash.*` threshold values, and `CBTDAG_WASH_ID` set to the task id — the worker may be on another machine, cannot resolve skill-relative paths, and never sees the manifest
+11. Including the Wash section only when `wash.worker` is enabled or the task is listed in `wash.per_task_overrides`, rendered with the machine's resolved absolute path, the project's wash record directory, the manifest's `wash.*` threshold values, and `TASKDAGGER_WASH_ID` set to the task id — the worker may be on another machine, cannot resolve skill-relative paths, and never sees the manifest
 12. Writing the .md file to the work orders directory
 
 ## Replay caution
@@ -192,7 +192,7 @@ The worker does not need to understand DAGs, chunks, executors, or phases. It ju
 ## Storage convention
 
 ```
-.cbtdag/work-orders/
+.taskdagger/work-orders/
 ├── {task_id}.md              # the work order
 ├── {task_id}.result.md       # worker's completion report (optional)
 └── {task_id}.artifacts/      # implementation artifacts (if applicable)
@@ -203,7 +203,7 @@ The worker does not need to understand DAGs, chunks, executors, or phases. It ju
 After a task is verified, the executor stores the fulfilled contract:
 
 ```
-.cbtdag/contract-archive/
+.taskdagger/contract-archive/
 └── {contract_hash}/
     ├── contract.json         # the contract definition
     ├── work_order.md         # the work order that produced it

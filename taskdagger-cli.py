@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """
-Contract-Based Task DAG CLI - Surgical access to cbtdag DAGs for AI agents.
+Contract-Based Task DAG CLI - Surgical access to taskdagger DAGs for AI agents.
 Superset of tdag-cli.py: all tdag commands plus contract and chunk commands.
 
 This is REUSABLE infrastructure - not tied to any specific project.
-Point it at any cbtdag JSON file.
+Point it at any taskdagger JSON file.
 
 Usage:
-    python cbtdag-cli.py --dag /path/to/dag.json <command> [args]
+    python taskdagger-cli.py --dag /path/to/dag.json <command> [args]
 
-Or set TDAG_FILE environment variable:
-    export TDAG_FILE=/path/to/dag.json
-    python cbtdag-cli.py <command> [args]
+Or set TASKDAGGER_FILE environment variable:
+    export TASKDAGGER_FILE=/path/to/dag.json
+    python taskdagger-cli.py <command> [args]
 """
 
 import argparse
@@ -33,7 +33,7 @@ def get_dag_path(args_dag: Optional[str]) -> Path:
     if args_dag:
         return Path(args_dag)
 
-    env_path = os.environ.get("TDAG_FILE")
+    env_path = os.environ.get("TASKDAGGER_FILE")
     if env_path:
         return Path(env_path)
 
@@ -43,7 +43,7 @@ def get_dag_path(args_dag: Optional[str]) -> Path:
         if (cwd / name).exists():
             return cwd / name
 
-    sys.exit("Error: No DAG file specified. Use --dag or set TDAG_FILE environment variable.")
+    sys.exit("Error: No DAG file specified. Use --dag or set TASKDAGGER_FILE environment variable.")
 
 
 def get_state_path(dag_path: Path) -> Path:
@@ -82,20 +82,20 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
-def is_cbtdag_state(state: dict) -> bool:
-    """True if state has cbtdag contract/chunk layers."""
+def is_taskdagger_state(state: dict) -> bool:
+    """True if state has taskdagger contract/chunk layers."""
     return "contracts" in state and "chunks" in state
 
 
-def require_cbtdag_state(state: Optional[dict]) -> None:
+def require_taskdagger_state(state: Optional[dict]) -> None:
     """Exit with helpful message if state is missing or is tdag-format only."""
     if state is None:
         sys.exit("Error: State not initialized. Run 'init' first.")
-    if not is_cbtdag_state(state):
+    if not is_taskdagger_state(state):
         sys.exit(
             "Error: Contract/chunk state is not initialized.\n"
             "This state file appears to be tdag-format only.\n"
-            "Run 'init --mode parallel' (or --mode hybrid) with --force to reinitialize with cbtdag layers."
+            "Run 'init --mode parallel' (or --mode hybrid) with --force to reinitialize with taskdagger layers."
         )
 
 
@@ -149,7 +149,7 @@ def cmd_status(dag: dict, state: Optional[dict], verbose: bool) -> None:
 
     # Task summary
     metrics = state["metrics"]
-    # Support both tdag metrics shape and cbtdag metrics shape
+    # Support both tdag metrics shape and taskdagger metrics shape
     if "tasks" in metrics and isinstance(metrics["tasks"], dict):
         task_metrics = metrics["tasks"]
         by_status = task_metrics.get("by_status", {})
@@ -165,7 +165,7 @@ def cmd_status(dag: dict, state: Optional[dict], verbose: bool) -> None:
           f"Blocked: {by_status.get('blocked', 0)} | Failed: {by_status.get('failed', 0)}")
 
     # Contract + chunk summary if available
-    if is_cbtdag_state(state):
+    if is_taskdagger_state(state):
         cm = metrics.get("contracts", {})
         total_c = cm.get("total", len(state["contracts"]))
         by_mat = cm.get("by_maturity", {})
@@ -259,7 +259,7 @@ def cmd_task(dag: dict, state: Optional[dict], task_id: str, verbose: bool) -> N
         print(f"Status: {ts.get('status', 'unknown')}")
         mode = ts.get("readiness_mode", task.get("readiness_mode", "sequential"))
         print(f"ReadinessMode: {mode}")
-        if is_cbtdag_state(state):
+        if is_taskdagger_state(state):
             print(f"SequentialReady: {ts.get('sequential_ready', False)}")
             print(f"ParallelReady: {ts.get('parallel_ready', False)}")
             chunk_id = ts.get("chunk_id") or task.get("chunk_id")
@@ -288,7 +288,7 @@ def cmd_task(dag: dict, state: Optional[dict], task_id: str, verbose: bool) -> N
     if contract_ids:
         print(f"\nContracts ({len(contract_ids)}):")
         for cid in contract_ids:
-            if state and is_cbtdag_state(state):
+            if state and is_taskdagger_state(state):
                 cs = state["contracts"].get(cid, {})
                 mat = cs.get("maturity", "?")
                 print(f"  [{mat}] {cid}")
@@ -639,12 +639,12 @@ def cmd_structure(dag: dict, state: Optional[dict], verbose: bool) -> None:
 
 
 # ============================================================
-# QUERY COMMANDS \u2014 cbtdag new
+# QUERY COMMANDS \u2014 taskdagger new
 # ============================================================
 
 def cmd_contracts(dag: dict, state: Optional[dict], verbose: bool) -> None:
     """List all contracts with maturity status, scope, fixture count."""
-    require_cbtdag_state(state)
+    require_taskdagger_state(state)
 
     contracts_state = state["contracts"]
     dag_contracts = {c["id"]: c for c in dag.get("contracts", [])}
@@ -678,7 +678,7 @@ def cmd_contracts(dag: dict, state: Optional[dict], verbose: bool) -> None:
 
 def cmd_contract(dag: dict, state: Optional[dict], contract_id: str, verbose: bool) -> None:
     """Full contract details: parties, definition, fixtures, stub status, maturity history."""
-    require_cbtdag_state(state)
+    require_taskdagger_state(state)
 
     if contract_id not in state["contracts"]:
         sys.exit(f"Error: Contract not found: {contract_id}")
@@ -725,7 +725,7 @@ def cmd_contract(dag: dict, state: Optional[dict], contract_id: str, verbose: bo
 
 def cmd_parallel_ready(dag: dict, state: Optional[dict], verbose: bool) -> None:
     """List tasks that are parallel_ready (all required contracts frozen)."""
-    require_cbtdag_state(state)
+    require_taskdagger_state(state)
 
     task_index = build_task_index(dag)
     ready = []
@@ -774,7 +774,7 @@ def cmd_parallel_ready(dag: dict, state: Optional[dict], verbose: bool) -> None:
 
 def cmd_chunks(dag: dict, state: Optional[dict], verbose: bool) -> None:
     """List all chunks with member count, quality_metric, boundary contract count, status."""
-    require_cbtdag_state(state)
+    require_taskdagger_state(state)
 
     chunks_state = state["chunks"]
 
@@ -812,7 +812,7 @@ def cmd_chunks(dag: dict, state: Optional[dict], verbose: bool) -> None:
 
 def cmd_chunk(dag: dict, state: Optional[dict], chunk_id: str, verbose: bool) -> None:
     """Chunk details: members, boundary contracts (with maturity), internal contracts, verification status."""
-    require_cbtdag_state(state)
+    require_taskdagger_state(state)
 
     if chunk_id not in state["chunks"]:
         sys.exit(f"Error: Chunk not found: {chunk_id}")
@@ -872,7 +872,7 @@ def cmd_chunk(dag: dict, state: Optional[dict], chunk_id: str, verbose: bool) ->
 
 def cmd_chunk_ready(dag: dict, state: Optional[dict], verbose: bool) -> None:
     """Chunks whose input boundary contracts are all frozen AND upstream chunks are verified."""
-    require_cbtdag_state(state)
+    require_taskdagger_state(state)
 
     chunks_state = state["chunks"]
     ready_chunks = []
@@ -924,7 +924,7 @@ def cmd_chunk_ready(dag: dict, state: Optional[dict], verbose: bool) -> None:
 
 def cmd_contract_status(dag: dict, state: Optional[dict], verbose: bool) -> None:
     """Summary: N frozen / N provisional / N broken, boundary frozen %, parallelism unlocked %."""
-    require_cbtdag_state(state)
+    require_taskdagger_state(state)
 
     contracts = state["contracts"]
     total = len(contracts)
@@ -970,7 +970,7 @@ def cmd_contract_status(dag: dict, state: Optional[dict], verbose: bool) -> None
 
 def cmd_frozen_boundary(dag: dict, state: Optional[dict], verbose: bool) -> None:
     """List only boundary contracts that are frozen (the critical gate contracts)."""
-    require_cbtdag_state(state)
+    require_taskdagger_state(state)
 
     frozen_boundary = [
         (cid, cs) for cid, cs in state["contracts"].items()
@@ -992,7 +992,7 @@ def cmd_frozen_boundary(dag: dict, state: Optional[dict], verbose: bool) -> None
 
 def cmd_broken(dag: dict, state: Optional[dict], verbose: bool) -> None:
     """List broken contracts and the tasks/chunks they affect."""
-    require_cbtdag_state(state)
+    require_taskdagger_state(state)
 
     broken = [(cid, cs) for cid, cs in state["contracts"].items()
               if cs.get("maturity") == "broken"]
@@ -1026,13 +1026,13 @@ def cmd_broken(dag: dict, state: Optional[dict], verbose: bool) -> None:
 
 
 # ============================================================
-# MUTATION COMMANDS \u2014 cbtdag new
+# MUTATION COMMANDS \u2014 taskdagger new
 # ============================================================
 
 def cmd_freeze_contract(dag: dict, state: Optional[dict], state_path: Path,
                         contract_id: str) -> None:
     """Mark a contract as frozen (requires fixtures to exist in the DAG)."""
-    require_cbtdag_state(state)
+    require_taskdagger_state(state)
 
     if contract_id not in state["contracts"]:
         sys.exit(f"Error: Contract not found: {contract_id}")
@@ -1053,7 +1053,7 @@ def cmd_freeze_contract(dag: dict, state: Optional[dict], state_path: Path,
         "timestamp": now,
         "result": "passed",
         "strategy": "fixture_validation",
-        "details": f"Contract frozen via cbtdag-cli freeze-contract"
+        "details": f"Contract frozen via taskdagger-cli freeze-contract"
     })
 
     # Re-evaluate parallel_ready for consumer tasks
@@ -1098,7 +1098,7 @@ def cmd_freeze_contract(dag: dict, state: Optional[dict], state_path: Path,
 def cmd_break_contract(dag: dict, state: Optional[dict], state_path: Path,
                        contract_id: str, reason: str) -> None:
     """Mark a contract broken with reason."""
-    require_cbtdag_state(state)
+    require_taskdagger_state(state)
 
     if contract_id not in state["contracts"]:
         sys.exit(f"Error: Contract not found: {contract_id}")
@@ -1156,7 +1156,7 @@ def cmd_break_contract(dag: dict, state: Optional[dict], state_path: Path,
 
 def cmd_chunk_start(dag: dict, state: Optional[dict], state_path: Path, chunk_id: str) -> None:
     """Mark a chunk as building."""
-    require_cbtdag_state(state)
+    require_taskdagger_state(state)
 
     if chunk_id not in state["chunks"]:
         sys.exit(f"Error: Chunk not found: {chunk_id}")
@@ -1186,7 +1186,7 @@ def cmd_chunk_start(dag: dict, state: Optional[dict], state_path: Path, chunk_id
 
 def cmd_chunk_verify(dag: dict, state: Optional[dict], state_path: Path, chunk_id: str) -> None:
     """Mark a chunk as verified."""
-    require_cbtdag_state(state)
+    require_taskdagger_state(state)
 
     if chunk_id not in state["chunks"]:
         sys.exit(f"Error: Chunk not found: {chunk_id}")
@@ -1219,7 +1219,7 @@ def cmd_chunk_verify(dag: dict, state: Optional[dict], state_path: Path, chunk_i
 def cmd_chunk_fail(dag: dict, state: Optional[dict], state_path: Path,
                    chunk_id: str, reason: str) -> None:
     """Mark a chunk as failed."""
-    require_cbtdag_state(state)
+    require_taskdagger_state(state)
 
     if chunk_id not in state["chunks"]:
         sys.exit(f"Error: Chunk not found: {chunk_id}")
@@ -1251,7 +1251,7 @@ def cmd_chunk_fail(dag: dict, state: Optional[dict], state_path: Path,
 
 def cmd_expose_outputs(dag: dict, state: Optional[dict], state_path: Path, chunk_id: str) -> None:
     """Mark chunk outputs as exposed to consumers (called after chunk-verify)."""
-    require_cbtdag_state(state)
+    require_taskdagger_state(state)
 
     if chunk_id not in state["chunks"]:
         sys.exit(f"Error: Chunk not found: {chunk_id}")
@@ -1372,7 +1372,7 @@ def cmd_init(dag: dict, state: Optional[dict], state_path: Path, dag_path: Path,
     new_state = {
         "dag_id": dag.get("epic", {}).get("id", "unknown"),
         "dag_file": str(dag_path),
-        "schema_version": "cbtdag-1.0",
+        "schema_version": "taskdagger-1.0",
         "started_at": now_iso(),
         "updated_at": now_iso(),
         "status": "in_progress",
@@ -1421,7 +1421,7 @@ def cmd_start(dag: dict, state: Optional[dict], state_path: Path, task_id: str) 
     ts["attempts"] += 1
 
     # Transition owning chunk to building if still pending
-    if is_cbtdag_state(state) and ts.get("chunk_id"):
+    if is_taskdagger_state(state) and ts.get("chunk_id"):
         chunk = state["chunks"].get(ts["chunk_id"])
         if chunk and chunk["status"] == "pending":
             chunk["status"] = "building"
@@ -1441,7 +1441,7 @@ def cmd_start(dag: dict, state: Optional[dict], state_path: Path, task_id: str) 
         "task_id": task_id,
         "details": f"Started attempt {ts['attempts']}"
     }
-    if is_cbtdag_state(state):
+    if is_taskdagger_state(state):
         log_entry["contract_id"] = None
         log_entry["chunk_id"] = ts.get("chunk_id")
     state["execution_log"].append(log_entry)
@@ -1480,7 +1480,7 @@ def cmd_complete(dag: dict, state: Optional[dict], state_path: Path, task_id: st
         "task_id": task_id,
         "details": summary or "Task completed"
     }
-    if is_cbtdag_state(state):
+    if is_taskdagger_state(state):
         log_entry["contract_id"] = None
         log_entry["chunk_id"] = ts.get("chunk_id")
 
@@ -1540,7 +1540,7 @@ def cmd_fail(dag: dict, state: Optional[dict], state_path: Path, task_id: str, e
         propagate_blocked(state, dag, task_id)
 
         # Fail owning chunk if applicable
-        if is_cbtdag_state(state) and ts.get("chunk_id"):
+        if is_taskdagger_state(state) and ts.get("chunk_id"):
             chunk = state["chunks"].get(ts["chunk_id"])
             if chunk and chunk["status"] in ("building", "verifying"):
                 chunk["status"] = "failed"
@@ -1561,7 +1561,7 @@ def cmd_fail(dag: dict, state: Optional[dict], state_path: Path, task_id: str, e
             "task_id": task_id,
             "details": f"Failed after {ts['attempts']} attempts: {error}"
         }
-        if is_cbtdag_state(state):
+        if is_taskdagger_state(state):
             log_entry["contract_id"] = None
             log_entry["chunk_id"] = ts.get("chunk_id")
         state["execution_log"].append(log_entry)
@@ -1574,7 +1574,7 @@ def cmd_fail(dag: dict, state: Optional[dict], state_path: Path, task_id: str, e
             "task_id": task_id,
             "details": f"Attempt {ts['attempts']} failed: {error}"
         }
-        if is_cbtdag_state(state):
+        if is_taskdagger_state(state):
             log_entry["contract_id"] = None
             log_entry["chunk_id"] = ts.get("chunk_id")
         state["execution_log"].append(log_entry)
@@ -1601,7 +1601,7 @@ def cmd_skip(dag: dict, state: Optional[dict], state_path: Path, task_id: str) -
         "task_id": task_id,
         "details": "Manually skipped"
     }
-    if is_cbtdag_state(state):
+    if is_taskdagger_state(state):
         log_entry["contract_id"] = None
         log_entry["chunk_id"] = ts.get("chunk_id")
     state["execution_log"].append(log_entry)
@@ -1731,7 +1731,7 @@ def update_ready_status(state: dict, dag: dict) -> None:
 
         # Parallel readiness
         contract_ids = task.get("contract_ids", [])
-        if is_cbtdag_state(state) and contract_ids:
+        if is_taskdagger_state(state) and contract_ids:
             par_ready = all(
                 state["contracts"].get(cid, {}).get("maturity") == "frozen"
                 for cid in contract_ids
@@ -1896,7 +1896,7 @@ def get_critical_path_status(state: dict, dag: dict) -> dict:
 #   {archive}/index.json  hash -> summary (rebuildable; see archive-reindex)
 #
 # Archive resolution order (lookup searches all, save writes to first):
-#   --archive PATH  >  {dag_dir}/.cbtdag/contract-archive  +  $CBTDAG_ARCHIVE (extra, read)
+#   --archive PATH  >  {dag_dir}/.taskdagger/contract-archive  +  $TASKDAGGER_ARCHIVE (extra, read)
 
 
 def canonical_contract(contract: dict) -> dict:
@@ -1953,8 +1953,8 @@ def resolve_archive_dirs(args_archive: Optional[str], dag_path: Path) -> list:
     """Ordered archive search path. First entry is the write target."""
     if args_archive:
         return [Path(args_archive)]
-    dirs = [dag_path.parent / ".cbtdag" / "contract-archive"]
-    extra = os.environ.get("CBTDAG_ARCHIVE")
+    dirs = [dag_path.parent / ".taskdagger" / "contract-archive"]
+    extra = os.environ.get("TASKDAGGER_ARCHIVE")
     if extra:
         dirs.append(Path(extra))
     return dirs
@@ -2113,7 +2113,7 @@ def cmd_archive_save(dag: dict, state: Optional[dict], contract_id: str,
     contract = contracts[contract_id]
 
     # Advisory only — spec-only mode has no enforced state.
-    if state is not None and is_cbtdag_state(state):
+    if state is not None and is_taskdagger_state(state):
         cs = state.get("contracts", {}).get(contract_id, {})
         if cs.get("maturity") != "frozen":
             print(f"Warning: contract {contract_id} is not frozen in state "
@@ -2346,7 +2346,7 @@ def cmd_archive_reindex(archive_dirs: list, as_json: bool) -> None:
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Contract-Based Task DAG CLI - Surgical access for AI agents (cbtdag superset of tdag)",
+        description="Contract-Based Task DAG CLI - Surgical access for AI agents (taskdagger superset of tdag)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Commands (tdag inherited):
@@ -2356,7 +2356,7 @@ Commands (tdag inherited):
   Mutate: init [--mode sequential|parallel|hybrid], start <id>,
           complete <id> [msg], fail <id> <err>, skip <id>, note <id> <text>
 
-Commands (cbtdag new):
+Commands (taskdagger new):
   Query:  contracts, contract <id>, parallel-ready, chunks, chunk <id>,
           chunk-ready, contract-status, frozen-boundary, broken
   Mutate: freeze-contract <id>, break-contract <id> <reason>,
@@ -2371,24 +2371,24 @@ Commands (contract archive / replay):
   archive-list                 all entries across the archive search path
   archive-info <hash>          full metadata for one entry
   archive-reindex              rebuild index.json from entry dirs
-  Archive path: --archive PATH > {dag_dir}/.cbtdag/contract-archive
-                (+ $CBTDAG_ARCHIVE searched as an extra read location)
+  Archive path: --archive PATH > {dag_dir}/.taskdagger/contract-archive
+                (+ $TASKDAGGER_ARCHIVE searched as an extra read location)
   All archive commands accept --json for machine-readable output.
 
 Examples:
-    cbtdag-cli.py --dag ./dag.json status
-    cbtdag-cli.py --dag ./dag.json init --mode parallel
-    cbtdag-cli.py --dag ./dag.json contracts
-    cbtdag-cli.py --dag ./dag.json freeze-contract auth-token-interface
-    cbtdag-cli.py --dag ./dag.json parallel-ready
-    cbtdag-cli.py --dag ./dag.json chunk-verify auth-token-chunk
-    cbtdag-cli.py --dag ./dag.json archive-save auth-token-interface --impl-ref src/auth/
-    cbtdag-cli.py --dag ./dag.json archive-lookup auth-token-interface --json
-    cbtdag-cli.py --dag ./dag.json replay-report
+    taskdagger-cli.py --dag ./dag.json status
+    taskdagger-cli.py --dag ./dag.json init --mode parallel
+    taskdagger-cli.py --dag ./dag.json contracts
+    taskdagger-cli.py --dag ./dag.json freeze-contract auth-token-interface
+    taskdagger-cli.py --dag ./dag.json parallel-ready
+    taskdagger-cli.py --dag ./dag.json chunk-verify auth-token-chunk
+    taskdagger-cli.py --dag ./dag.json archive-save auth-token-interface --impl-ref src/auth/
+    taskdagger-cli.py --dag ./dag.json archive-lookup auth-token-interface --json
+    taskdagger-cli.py --dag ./dag.json replay-report
 """
     )
 
-    parser.add_argument("--dag", "-d", help="Path to DAG JSON file (or set TDAG_FILE env)")
+    parser.add_argument("--dag", "-d", help="Path to DAG JSON file (or set TASKDAGGER_FILE env)")
     parser.add_argument("command", help="Command to run")
     parser.add_argument("args", nargs="*", help="Command arguments")
     parser.add_argument("-v", "--verbose", action="store_true", help="Verbose output")
@@ -2396,7 +2396,7 @@ Examples:
     parser.add_argument("--mode", default="hybrid",
                         choices=["sequential", "parallel", "hybrid"],
                         help="Execution mode for init (default: hybrid)")
-    parser.add_argument("--archive", help="Contract archive path (overrides default + $CBTDAG_ARCHIVE)")
+    parser.add_argument("--archive", help="Contract archive path (overrides default + $TASKDAGGER_ARCHIVE)")
     parser.add_argument("--json", action="store_true", help="Machine-readable JSON output (archive commands)")
     parser.add_argument("--impl-ref", help="Implementation artifact pointer (archive-save)")
     parser.add_argument("--work-order", help="Work order .md to copy into the entry (archive-save)")
@@ -2454,7 +2454,7 @@ Examples:
     elif cmd == "structure":
         cmd_structure(dag, state, args.verbose)
 
-    # ---- cbtdag new query commands ----
+    # ---- taskdagger new query commands ----
     elif cmd == "contracts":
         cmd_contracts(dag, state, args.verbose)
     elif cmd == "contract":
@@ -2503,7 +2503,7 @@ Examples:
             sys.exit("Error: note command requires task_id and note text")
         cmd_note(dag, state, state_path, args.args[0], " ".join(args.args[1:]))
 
-    # ---- cbtdag new mutation commands ----
+    # ---- taskdagger new mutation commands ----
     elif cmd in ("freeze-contract", "freeze_contract"):
         if not args.args:
             sys.exit("Error: freeze-contract command requires contract_id")

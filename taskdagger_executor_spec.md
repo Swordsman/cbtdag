@@ -1,23 +1,23 @@
-# CBTDAG EXECUTOR SPECIFICATION v1.0
+# TASKDAGGER EXECUTOR SPECIFICATION v1.0
 # Consuming and Processing Contract-Based Task DAGs
 
 ═══════════════════════════════════════════════════════════════
 
 ## OVERVIEW
 
-This document specifies how to build an **executor** that consumes Contract-Based Task DAG (cbtdag) JSON and coordinates three-phase execution through to completion.
+This document specifies how to build an **executor** that consumes Contract-Based Task DAG (taskdagger) JSON and coordinates three-phase execution through to completion.
 
-cbtdag is the successor to tdag. The architectural shift is this: **contract freezing replaces dependency completion as the build readiness gate.** A task need not wait for its upstream implementations to finish — it need only wait for the interfaces on its incoming edges to be committed. This enables parallel speculative builds bounded and isolated by chunks.
+taskdagger is the successor to tdag. The architectural shift is this: **contract freezing replaces dependency completion as the build readiness gate.** A task need not wait for its upstream implementations to finish — it need only wait for the interfaces on its incoming edges to be committed. This enables parallel speculative builds bounded and isolated by chunks.
 
 **Scope boundaries:**
-- **Orchestrator** (separate doc): Transforms project descriptions into cbtdag DAG JSON with contracts and chunk assignments
+- **Orchestrator** (separate doc): Transforms project descriptions into taskdagger DAG JSON with contracts and chunk assignments
 - **Executor** (this doc): Consumes DAG JSON and coordinates three-phase execution
 - **Agent** (e.g., Claude Code): Performs the actual work on individual tasks
 
 The executor is the middle layer. It does not plan the work and does not do the work. It manages three phases: contract compilation verification, parallel build, and integration verification.
 
 **Relationship to tdag executor spec:**
-This spec mirrors the depth and structure of `task_dag_executor_spec.md`. Everything in the tdag executor spec applies as a baseline. This document specifies the **delta**: what changes and what is added when contracts and chunks are introduced. cbtdag is a strict superset — a tdag DAG runs inside cbtdag without modification.
+This spec mirrors the depth and structure of `task_dag_executor_spec.md`. Everything in the tdag executor spec applies as a baseline. This document specifies the **delta**: what changes and what is added when contracts and chunks are introduced. taskdagger is a strict superset — a tdag DAG runs inside taskdagger without modification.
 
 ═══════════════════════════════════════════════════════════════
 
@@ -31,20 +31,20 @@ ready ≡ all dependencies completed
 
 A task cannot start until every task it depends on has finished. This serializes work along dependency chains even when the only real dependency is an interface definition, not an implementation.
 
-### cbtdag readiness predicates (two, not one)
+### taskdagger readiness predicates (two, not one)
 
 ```
 parallel_ready   ≡ all edge contracts frozen
 sequential_ready ≡ all dependencies completed  (tdag compat)
 ```
 
-**parallel_ready** is the primary predicate in cbtdag's parallel build phase. A task whose incoming contracts are all frozen may begin implementation immediately — the upstream task implementing those contracts may still be in progress. The contract is the dependency, not the implementation.
+**parallel_ready** is the primary predicate in taskdagger's parallel build phase. A task whose incoming contracts are all frozen may begin implementation immediately — the upstream task implementing those contracts may still be in progress. The contract is the dependency, not the implementation.
 
 **sequential_ready** is preserved for backward compatibility and for integration verification, where real outputs (not stubs) must be in hand.
 
 A task's `readiness_mode` field selects which predicate governs it:
 - `sequential` — uses `sequential_ready` only (tdag behavior)
-- `parallel` — uses `parallel_ready` only (cbtdag parallel build)
+- `parallel` — uses `parallel_ready` only (taskdagger parallel build)
 - `hybrid` — requires both predicates to be true before starting
 
 ### The chunk gate (third gate)
@@ -57,7 +57,7 @@ chunk_gate ≡ all upstream chunks verified (or frozen-stub available)
 
 A consuming chunk cannot start its build phase until the producing chunk has either been verified (real outputs) or has published frozen boundary contract stubs. This is not a task-level gate — it is a chunk-level readiness condition evaluated by the chunk scheduler.
 
-Together, the three gates orchestrate cbtdag's execution:
+Together, the three gates orchestrate taskdagger's execution:
 
 ```
 Phase 1: contract_gate    — all contracts validated and frozen
@@ -68,46 +68,46 @@ Phase 3: sequential_ready — all deps completed → integration verification ru
 
 ═══════════════════════════════════════════════════════════════
 
-## CBTDAG-CLI: TOKEN-EFFICIENT DAG ACCESS
+## TASKDAGGER-CLI: TOKEN-EFFICIENT DAG ACCESS
 
-**CRITICAL**: Do NOT load full DAG JSON, full state JSON, or contract stubs into every agent context. Use `cbtdag-cli.py` for surgical access.
+**CRITICAL**: Do NOT load full DAG JSON, full state JSON, or contract stubs into every agent context. Use `taskdagger-cli.py` for surgical access.
 
 ### Key Commands for Executors
 
 ```bash
 # Query readiness
-python cbtdag-cli.py --dag /path/to/dag.json parallel-ready
-python cbtdag-cli.py --dag /path/to/dag.json sequential-ready
-python cbtdag-cli.py --dag /path/to/dag.json chunk-status
+python taskdagger-cli.py --dag /path/to/dag.json parallel-ready
+python taskdagger-cli.py --dag /path/to/dag.json sequential-ready
+python taskdagger-cli.py --dag /path/to/dag.json chunk-status
 
 # Contract inspection
-python cbtdag-cli.py --dag /path/to/dag.json contract-status
-python cbtdag-cli.py --dag /path/to/dag.json contract <contract-id>
-python cbtdag-cli.py --dag /path/to/dag.json stub <contract-id>
+python taskdagger-cli.py --dag /path/to/dag.json contract-status
+python taskdagger-cli.py --dag /path/to/dag.json contract <contract-id>
+python taskdagger-cli.py --dag /path/to/dag.json stub <contract-id>
 
 # Task context (surgical — returns only what the agent needs)
-python cbtdag-cli.py --dag /path/to/dag.json task <task-id>
-python cbtdag-cli.py --dag /path/to/dag.json task-contracts <task-id>
-python cbtdag-cli.py --dag /path/to/dag.json task-stubs <task-id>
+python taskdagger-cli.py --dag /path/to/dag.json task <task-id>
+python taskdagger-cli.py --dag /path/to/dag.json task-contracts <task-id>
+python taskdagger-cli.py --dag /path/to/dag.json task-stubs <task-id>
 
 # Chunk inspection
-python cbtdag-cli.py --dag /path/to/dag.json chunk <chunk-id>
-python cbtdag-cli.py --dag /path/to/dag.json chunk-members <chunk-id>
-python cbtdag-cli.py --dag /path/to/dag.json chunk-boundary <chunk-id>
+python taskdagger-cli.py --dag /path/to/dag.json chunk <chunk-id>
+python taskdagger-cli.py --dag /path/to/dag.json chunk-members <chunk-id>
+python taskdagger-cli.py --dag /path/to/dag.json chunk-boundary <chunk-id>
 
 # Mutation: task lifecycle
-python cbtdag-cli.py --dag /path/to/dag.json start <task-id>
-python cbtdag-cli.py --dag /path/to/dag.json complete <task-id> "Summary"
-python cbtdag-cli.py --dag /path/to/dag.json fail <task-id> "Error"
+python taskdagger-cli.py --dag /path/to/dag.json start <task-id>
+python taskdagger-cli.py --dag /path/to/dag.json complete <task-id> "Summary"
+python taskdagger-cli.py --dag /path/to/dag.json fail <task-id> "Error"
 
 # Mutation: contract lifecycle
-python cbtdag-cli.py --dag /path/to/dag.json freeze-contract <contract-id> [--stub-path PATH]
-python cbtdag-cli.py --dag /path/to/dag.json break-contract <contract-id> "Reason"
+python taskdagger-cli.py --dag /path/to/dag.json freeze-contract <contract-id> [--stub-path PATH]
+python taskdagger-cli.py --dag /path/to/dag.json break-contract <contract-id> "Reason"
 
 # Mutation: chunk lifecycle
-python cbtdag-cli.py --dag /path/to/dag.json verify-chunk <chunk-id>
-python cbtdag-cli.py --dag /path/to/dag.json fail-chunk <chunk-id> "Reason"
-python cbtdag-cli.py --dag /path/to/dag.json expose-outputs <chunk-id>
+python taskdagger-cli.py --dag /path/to/dag.json verify-chunk <chunk-id>
+python taskdagger-cli.py --dag /path/to/dag.json fail-chunk <chunk-id> "Reason"
+python taskdagger-cli.py --dag /path/to/dag.json expose-outputs <chunk-id>
 ```
 
 ### Agent Invocation Pattern
@@ -119,7 +119,7 @@ import subprocess
 def get_agent_context(dag_file: str, task_id: str) -> dict:
     def cli(*args):
         result = subprocess.run(
-            ["python", "cbtdag-cli.py", "--dag", dag_file, *args],
+            ["python", "taskdagger-cli.py", "--dag", dag_file, *args],
             capture_output=True, text=True
         )
         return result.stdout
@@ -138,8 +138,8 @@ context = f"Full DAG: {json.dumps(dag)}\nExecute: {task_id}"
 ### Environment Variable
 
 ```bash
-export CBTDAG_FILE=/path/to/project/dag.json
-python cbtdag-cli.py parallel-ready   # Just works
+export TASKDAGGER_FILE=/path/to/project/dag.json
+python taskdagger-cli.py parallel-ready   # Just works
 ```
 
 ═══════════════════════════════════════════════════════════════
@@ -148,13 +148,13 @@ python cbtdag-cli.py parallel-ready   # Just works
 
 Before execution begins, the executor must have:
 
-1. **Valid cbtdag DAG JSON** — Output from the orchestrator's chunking phase, verified for integrity
+1. **Valid taskdagger DAG JSON** — Output from the orchestrator's chunking phase, verified for integrity
 2. **Contracts section** — All contracts declared with maturity, fixtures, provider/consumer task links
 3. **Chunks section** — Complete chunk assignments (every task in exactly one chunk), chunk boundary contracts declared
 4. **State storage** — Persistent storage following `progress_tracking_schema.md`
 5. **Agent access** — Ability to invoke the execution agent (Claude Code, API, etc.)
 6. **Artifact storage** — File system or storage for task outputs and generated stubs
-7. **cbtdag-cli.py** — CLI for token-efficient DAG access
+7. **taskdagger-cli.py** — CLI for token-efficient DAG access
 8. **Operating mode** — One of `spec-only`, `validated`, `enforced` (see Operating Modes section)
 
 ═══════════════════════════════════════════════════════════════
@@ -465,7 +465,7 @@ generated               in parallel            - internal composition
 ```python
 async def execution_loop(dag: dict, state: dict, manifest: dict, mode: str) -> None:
     """
-    Main cbtdag execution loop.
+    Main taskdagger execution loop.
     Runs until all chunks are verified/failed or DAG is otherwise settled.
     """
     # Phase 1: Contract compilation verification
@@ -742,7 +742,7 @@ def handle_stall(dag: dict, state: dict) -> None:
 
 ## TASK STATE MACHINE
 
-The cbtdag task state machine extends tdag's with two new transitions driven by the `parallel_ready` predicate and contract breakage.
+The taskdagger task state machine extends tdag's with two new transitions driven by the `parallel_ready` predicate and contract breakage.
 
 ```
                           ┌──────────┐
@@ -999,7 +999,7 @@ def build_execution_context(
 ) -> dict:
     """
     Construct the context dict passed to the agent for task_id.
-    Uses cbtdag-cli.py for surgical extraction wherever possible.
+    Uses taskdagger-cli.py for surgical extraction wherever possible.
     """
     task = get_task_by_id(dag, task_id)
     task_state = state["tasks"][task_id]
@@ -1419,12 +1419,12 @@ def handle_chunk_verification_failure(
 
 | Situation | Option | Command |
 |---|---|---|
-| Task failed, retry needed | Force retry | `cbtdag-cli.py retry-task <task-id>` |
-| Task failed, skip acceptable | Manual skip | `cbtdag-cli.py skip <task-id> "reason"` |
-| Human will complete the task manually | Mark complete | `cbtdag-cli.py complete <task-id> "done manually"` |
+| Task failed, retry needed | Force retry | `taskdagger-cli.py retry-task <task-id>` |
+| Task failed, skip acceptable | Manual skip | `taskdagger-cli.py skip <task-id> "reason"` |
+| Human will complete the task manually | Mark complete | `taskdagger-cli.py complete <task-id> "done manually"` |
 | Contract broken, impl can be fixed | Fix impl, retry task | Fix code, then retry |
-| Contract broken, spec needs revision | Re-negotiate and re-freeze | `cbtdag-cli.py freeze-contract <id> --stub-path new_stub.py` |
-| Chunk verification failed, fix and retry | Restart chunk | `cbtdag-cli.py restart-chunk <chunk-id>` |
+| Contract broken, spec needs revision | Re-negotiate and re-freeze | `taskdagger-cli.py freeze-contract <id> --stub-path new_stub.py` |
+| Chunk verification failed, fix and retry | Restart chunk | `taskdagger-cli.py restart-chunk <chunk-id>` |
 | DAG structurally wrong | Abort, fix orchestrator output | Re-run orchestrator |
 
 ═══════════════════════════════════════════════════════════════
@@ -1479,7 +1479,7 @@ def handle_human_task_interactive(task: dict, state: dict) -> None:
 ```python
 def handle_human_task_queued(task: dict, state: dict) -> None:
     """Add to pending queue; continue other work."""
-    pending_file = ".cbtdag/pending_human_tasks.json"
+    pending_file = ".taskdagger/pending_human_tasks.json"
     pending = load_json(pending_file) if os.path.exists(pending_file) else []
     pending.append({
         "task_id": task["id"],
@@ -1538,11 +1538,11 @@ Contract breakage and chunk verification failures must always produce human noti
 def notify_human(message: str) -> None:
     """
     Send human notification. Implementation depends on environment.
-    At minimum: print to stderr and write to .cbtdag/notifications.log.
+    At minimum: print to stderr and write to .taskdagger/notifications.log.
     """
     import sys
     print(f"\n[HUMAN ACTION REQUIRED] {message}", file=sys.stderr)
-    with open(".cbtdag/notifications.log", "a") as f:
+    with open(".taskdagger/notifications.log", "a") as f:
         f.write(f"[{_now()}] {message}\n{'─'*60}\n")
 ```
 
@@ -1675,7 +1675,7 @@ def generate_stub(contract: dict, dag: dict, output_dir: str) -> str:
 
 ## BACKWARD COMPATIBILITY: RUNNING TDAG DAGS
 
-cbtdag can run a tdag DAG JSON natively in sequential mode. No migration required.
+taskdagger can run a tdag DAG JSON natively in sequential mode. No migration required.
 
 ### Automatic tdag Detection
 
@@ -1723,11 +1723,11 @@ async def execution_loop_tdag_compat(dag: dict, state: dict, manifest: dict) -> 
 
 ### Migration Path
 
-To migrate a tdag DAG to cbtdag:
+To migrate a tdag DAG to taskdagger:
 
 ```bash
-# Pass tdag DAG through cbtdag orchestrator to add contracts and chunks
-python cbtdag-cli.py migrate \
+# Pass tdag DAG through taskdagger orchestrator to add contracts and chunks
+python taskdagger-cli.py migrate \
   --tdag-file ./old_project/task-dag.json \
   --output ./new_project/dag.json \
   --mode draft  # Generates provisional contracts from task descriptions
@@ -1739,7 +1739,7 @@ The migrator:
 3. Applies default chunking (semantic hierarchy: queue → chunk)
 4. Computes quality metrics for each chunk
 5. Generates warnings for chunks with quality_metric < 0.5
-6. Outputs a cbtdag DAG with all contracts marked `provisional`
+6. Outputs a taskdagger DAG with all contracts marked `provisional`
 
 The human then reviews and freezes contracts before running Phase 1.
 
@@ -1776,8 +1776,8 @@ def resume_execution(dag_file: str, state_file: str, mode: str) -> None:
     if os.path.exists(state_file):
         state = load_json(state_file)
         # Validate state schema version matches
-        if state.get("schema_version") != "cbtdag-1.0":
-            raise ValueError(f"Schema mismatch: {state.get('schema_version')} != cbtdag-1.0")
+        if state.get("schema_version") != "taskdagger-1.0":
+            raise ValueError(f"Schema mismatch: {state.get('schema_version')} != taskdagger-1.0")
         log(f"Resuming: {count_by_status(state, 'completed')} tasks done, "
             f"{count_by_status(state, 'in_progress')} were in-progress (will be reset)")
         # Tasks that were in_progress when the executor crashed need to be reset
@@ -1935,7 +1935,7 @@ def generate_completion_report(dag: dict, state: dict) -> dict:
 
 ## EXTERNAL SERVICE HEALTH CHECKS
 
-Same health check infrastructure as the tdag executor spec, extended for cbtdag.
+Same health check infrastructure as the tdag executor spec, extended for taskdagger.
 
 ### Pre-Execution Check
 
@@ -2160,7 +2160,7 @@ T=0:05   (auth).(token).(generate) completes.
          ═══════════════════════════════════════════════════════
 
 T=0:06   Human chooses option 1: fix implementation.
-         $ cbtdag-cli.py retry-task "(auth).(token).(generate)"
+         $ taskdagger-cli.py retry-task "(auth).(token).(generate)"
          auth-token-interface: broken → provisional (renegotiation)
          auth-chunk: members_completed = 0 → member tasks re-queued
          api-chunk: failed → pending (awaiting auth-token-interface re-freeze)
@@ -2457,8 +2457,8 @@ def restart_chunk(state: dict, dag: dict, chunk_id: str) -> None:
 - [ ] Automated stub generation by contract type (function, API, schema, event)
 - [ ] Automated chunk verification (no human needed for fixture runs)
 - [ ] After-action report (retrospective analysis)
-- [ ] cbtdag-cli.py with all commands
-- [ ] Migration tool: tdag DAG → cbtdag DAG
+- [ ] taskdagger-cli.py with all commands
+- [ ] Migration tool: tdag DAG → taskdagger DAG
 
 ═══════════════════════════════════════════════════════════════
 
@@ -2470,7 +2470,7 @@ def restart_chunk(state: dict, dag: dict, chunk_id: str) -> None:
 | `contracts_spec.md` | Contract definition: fixtures, signatures, stubs, maturity lifecycle |
 | `chunks_spec.md` | Chunk architecture: sub-chunks, quality metrics, verification |
 | `progress_tracking_schema.md` | Three-layer state schema (tasks + contracts + chunks) |
-| `cbtdag-cli.py` | CLI Tool: token-efficient surgical DAG access |
+| `taskdagger-cli.py` | CLI Tool: token-efficient surgical DAG access |
 | `after_action_report_spec.md` | Learning: retrospective analysis and knowledge capture |
 | `resource_manifest_spec.md` | Configuration: rate limits, secrets, human gates |
 | `contract-parallel-analysis.md` | Design rationale: why contracts replace deps as readiness gate |

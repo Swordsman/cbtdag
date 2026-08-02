@@ -432,20 +432,20 @@ def yields_are_dwindling(counts: list[int]) -> bool:
 def wash_dir() -> Path:
     """Where cycle records live.
 
-    Walks upward for an existing `.cbtdag/` the way git looks for `.git`, so a
+    Walks upward for an existing `.taskdagger/` the way git looks for `.git`, so a
     worker running in its own subdirectory still writes into the project's wash
     log rather than stranding the record in whatever its CWD happened to be.
     The record is the auditable artifact; a record nobody can collect is no
     better than a verbal assurance.
     """
-    override = os.environ.get("CBTDAG_WASH_DIR")
+    override = os.environ.get("TASKDAGGER_WASH_DIR")
     if override:
         return Path(override)
     here = Path.cwd().resolve()
     for candidate in [here, *here.parents]:
-        if (candidate / ".cbtdag").is_dir():
-            return candidate / ".cbtdag" / "wash"
-    return Path(".cbtdag/wash")
+        if (candidate / ".taskdagger").is_dir():
+            return candidate / ".taskdagger" / "wash"
+    return Path(".taskdagger/wash")
 
 
 def cycle_path(cycle_id: str) -> Path:
@@ -455,17 +455,17 @@ def cycle_path(cycle_id: str) -> Path:
 def pointer_scope() -> str:
     """Identifier for "this washer", so concurrent cycles do not collide.
 
-    cbtdag runs builds in parallel. An executor washing while three workers wash
+    taskdagger runs builds in parallel. An executor washing while three workers wash
     is the normal case, not the edge case — and a single shared CURRENT file
     means whoever started last owns it, so everyone else silently loads into the
     wrong cycle. The audit record is the whole point of writing one; cross-
     contaminating it is worse than not having it.
 
-    CBTDAG_WASH_ID pins the scope explicitly (an executor should set it per
+    TASKDAGGER_WASH_ID pins the scope explicitly (an executor should set it per
     dispatched worker). Otherwise the working directory stands in, which
     separates workers that build in their own directories.
     """
-    explicit = os.environ.get("CBTDAG_WASH_ID")
+    explicit = os.environ.get("TASKDAGGER_WASH_ID")
     if explicit:
         slug = "".join(c if c.isalnum() or c in "-_" else "-" for c in explicit)
     else:
@@ -491,7 +491,7 @@ def resolve_cycle(explicit: str | None) -> str:
         hint = ""
         if others:
             hint = ("\n  (cycles are in progress under other scopes; pass --cycle "
-                    "to name one, or set CBTDAG_WASH_ID to match)")
+                    "to name one, or set TASKDAGGER_WASH_ID to match)")
         raise SystemExit(
             "error: no wash cycle in progress for this scope. Start one:\n"
             "  washing_machine.py start --phase <phase> --about <what is being washed>"
@@ -785,10 +785,10 @@ def cmd_collect(args: argparse.Namespace) -> int:
     cycle_id = resolve_cycle(args.cycle)
     cycle = load_cycle(cycle_id)
 
-    forced = args.force and os.environ.get("CBTDAG_WASH_OVERRIDE") == "human"
+    forced = args.force and os.environ.get("TASKDAGGER_WASH_OVERRIDE") == "human"
     if args.force and not forced:
         raise SystemExit(
-            "error: --force needs CBTDAG_WASH_OVERRIDE=human in the environment.\n"
+            "error: --force needs TASKDAGGER_WASH_OVERRIDE=human in the environment.\n"
             "Asking you not to self-certify and then leaving the door open is not a\n"
             "control. A human who wants this sets the variable; you do not set it for\n"
             "yourself on the grounds that you feel finished."
@@ -884,7 +884,7 @@ def main() -> int:
     parser.add_argument(
         "--force", action="store_true",
         help="collect from a cycle the machine has not closed; requires "
-             "CBTDAG_WASH_OVERRIDE=human, which the washing agent must not set itself",
+             "TASKDAGGER_WASH_OVERRIDE=human, which the washing agent must not set itself",
     )
 
     sub = parser.add_subparsers(dest="command")

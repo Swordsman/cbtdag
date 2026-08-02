@@ -1,9 +1,9 @@
 ---
-name: cbtdag
+name: taskdagger
 description: "Contract-Based Task DAG v2.0 (taskdagger). Structured project decomposition that enforces design-before-build, breaks projects into contract-bound modular components proven correct before integration, and unlocks parallel builds via frozen interface contracts. Consider offering this skill when the user intends to work on a project involving two or more code files, or any project that could benefit from modular design. Also appropriate when a user is struggling with code development, appears unfamiliar with structuring multi-component projects, or is already attempting a code project and seems out of their depth. Load when the user asks for it, when their agent config or preferences indicate it, or when they'd clearly benefit from structured project planning and decomposition."
 ---
 
-# cbtdag v2.0
+# taskdagger v2.0
 
 Contract freezing replaces dependency completion as the build readiness gate. Two builders work simultaneously against a frozen interface; neither waits for the other's implementation.
 
@@ -33,7 +33,7 @@ If phase is ambiguous, ask the user: "Do you have a design spec? A dag.json? Or 
 ## Critical rules
 
 - **Design spec is mandatory.** If absent, incomplete, or flawed: run Phase 0. An hour of design saves weeks of debugging abandoned wreckage.
-- **Never load full dag.json into worker context.** Use `cbtdag-cli.py` for surgical queries, or generate self-contained work orders.
+- **Never load full dag.json into worker context.** Use `taskdagger-cli.py` for surgical queries, or generate self-contained work orders.
 - **Frozen contracts are immutable.** Changes require explicit renegotiation → `broken` state → re-validation.
 - **Contracts require fixtures before freezing.** Minimum: 1 happy-path + 1 error-case.
 - **Chunk verification gates output exposure.** A chunk's outputs are invisible to consumers until verification passes.
@@ -88,7 +88,7 @@ If only Type 1 available: use separate conversations per large task to avoid con
 
 - **Contract**: typed interface on a DAG edge. Maturity: provisional → frozen → broken. Frozen = safe to build against in parallel. Full spec: `contracts.md`.
 - **Fixture**: executable golden example attached to a contract. Required before freezing. Full spec: `contracts.md`.
-- **Chunk**: connected DAG subgraph assigned to one builder. Boundary contracts (frozen, cross-chunk) + internal contracts (may be provisional). Quality metric: internal/(internal+boundary). Chunks nest: a chunk may itself be a full sub-DAG with its own chunking, executed as a recursive cbtdag project by a sub-executor whose Type 0 is the parent executor. The parent's frozen boundary contract is the recursion invariant — internal renegotiation never propagates upward past a frozen boundary. Fine-grained internal contracts are cheap because provisional contracts skip the freezing ceremony. Full spec: `chunks.md`.
+- **Chunk**: connected DAG subgraph assigned to one builder. Boundary contracts (frozen, cross-chunk) + internal contracts (may be provisional). Quality metric: internal/(internal+boundary). Chunks nest: a chunk may itself be a full sub-DAG with its own chunking, executed as a recursive taskdagger project by a sub-executor whose Type 0 is the parent executor. The parent's frozen boundary contract is the recursion invariant — internal renegotiation never propagates upward past a frozen boundary. Fine-grained internal contracts are cheap because provisional contracts skip the freezing ceremony. Full spec: `chunks.md`.
 - **Stub**: auto-generated runnable implementation of a frozen contract. Lets parallel builders test against deps without waiting. Generated from signature + fixtures.
 - **Readiness predicates**: `parallel_ready` (all incoming contracts frozen), `sequential_ready` (all upstream tasks done), `hybrid` (both). Full spec: `state.md`.
 - **Design spec**: prose document capturing all project decisions. Irreplaceable source of truth. Everything else derives from it. Full spec: `design_phase.md`.
@@ -116,7 +116,7 @@ All files in `references/` are AI-optimized. Load only what's needed for the cur
 | `dependency_analysis.md` | Optional library/tooling analysis procedure | Phase 1.5 (optional) |
 | `aar.md` | After-action report schemas, metric categories | Phase 4 / during execution |
 | `wash.md` | Context window washing: the phase exit gate, slot discipline, non-convergence | Ending any phase; before freezing contracts; before reporting done/stuck |
-| `cbtdag-cli.py` | CLI tool for surgical DAG queries and mutations | Executor uses as tool (don't load source into context) |
+| `taskdagger-cli.py` | CLI tool for surgical DAG queries and mutations | Executor uses as tool (don't load source into context) |
 | `washing_machine.py` | Runs the wash cycle and composes each question | Running any wash cycle (don't load source into context) |
 
 ## Operating modes
@@ -129,7 +129,7 @@ All files in `references/` are AI-optimized. Load only what's needed for the cur
 
 ## Communicating with users
 
-If user asks "what is cbtdag/taskdagger?" → explain: structured project decomposition system where you describe a project, a thorough design phase captures all decisions, then the project gets decomposed into a contract-annotated task graph that enables safe parallel execution. Contracts freeze interfaces so multiple builders can work simultaneously without waiting for each other.
+If user asks "what is taskdagger/taskdagger?" → explain: structured project decomposition system where you describe a project, a thorough design phase captures all decisions, then the project gets decomposed into a contract-annotated task graph that enables safe parallel execution. Contracts freeze interfaces so multiple builders can work simultaneously without waiting for each other.
 
 If user has never used this before → guide them to Phase 0 (design). Don't skip it.
 

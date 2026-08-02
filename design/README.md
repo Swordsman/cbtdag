@@ -1,4 +1,4 @@
-# design/ — cbtdag (taskdagger)
+# design/ — taskdagger (taskdagger)
 
 **Created:** 2026-07-26
 **Last modified:** 2026-07-26
@@ -21,7 +21,7 @@
 |---|---|---|
 | 03 | `03-transport-congruity-and-hypergranular-composition.md` | Modular composition principles: transport congruity, hypergranularity, universal library vs domain implementations, swappable categories, abstraction dependency graph |
 | 04 | `04-negative-attestation.md` | Supplementary pattern: declaring that a structurally-similar class explicitly does NOT satisfy a category interface. Activation threshold, mechanism, cross-environment congruity. |
-| 05 | `05-interactive-collaborative-blueprint.md` | Design concept: live, collaborative system blueprint rendered in the browser, co-manipulated by human and AI in real time via MCP + WebSocket. Data model, MCP tools, WebSocket events, renderer behavior, cbtdag phase integration. |
+| 05 | `05-interactive-collaborative-blueprint.md` | Design concept: live, collaborative system blueprint rendered in the browser, co-manipulated by human and AI in real time via MCP + WebSocket. Data model, MCP tools, WebSocket events, renderer behavior, taskdagger phase integration. |
 | 06 | `06-mermaid-blueprint-export.md` | Lightweight Mermaid diagram export for blueprints. Three views: layered, category-first, contract-freeze. Portable, text-based, renders everywhere. Complements the interactive renderer. |
 | 07 | `07-dragonglass-interface-inventory.md` | **Pointer stub.** Content migrated to the Dragonglass repo (`dragonglass:design/01-interface-inventory.md`) when Dragonglass got its own repository. |
 | 08 | `08-open-questions-and-deferred.md` | Items surfaced during context-window wash: validate/health_check rationale, stability tier governance, friction audit remainders, companion skill operational gaps. Applied 2026-08-02 — see doc 10. |
@@ -32,4 +32,4 @@
 
 ## Companion Seed
 
-`references/seed__evolution-by-contract/` — the Evolution by Contract capability category registry. Regenerable companion skill. Contains `SpeaksProtocol` base class, `registry.json` with 17 categories, validation framework. Consulted by cbtdag during design phase to prevent interface drift across projects.
+`references/seed__evolution-by-contract/` — the Evolution by Contract capability category registry. Regenerable companion skill. Contains `SpeaksProtocol` base class, `registry.json` with 17 categories, validation framework. Consulted by taskdagger during design phase to prevent interface drift across projects.

@@ -1,14 +1,14 @@
-# CBTDAG FILE-FIRST SPEC AMENDMENTS
+# TASKDAGGER FILE-FIRST SPEC AMENDMENTS
 
-**Version:** cbtdag v1.1 (proposed)
+**Version:** taskdagger v1.1 (proposed)
 **Status:** Draft spec amendment
-**Supersedes:** cbtdag v1.0 edge-centric contract model
+**Supersedes:** taskdagger v1.0 edge-centric contract model
 
 ---
 
 ## Preamble
 
-This document defines the amendments to the cbtdag specification to
+This document defines the amendments to the taskdagger specification to
 introduce **file-first contracts** as a first-class concept. These
 amendments are additive and backward-compatible: existing DAGs without
 a `files[]` section continue to work under the edge-centric model.
@@ -22,7 +22,7 @@ a `files[]` section continue to work under the edge-centric model.
 3. [File-Level Contract Format](#3-file-level-contract-format)
 4. [File-Level Readiness Predicate](#4-file-level-readiness-predicate)
 5. [Hash Verification](#5-hash-verification)
-6. [Changes to cbtdag-cli.py](#6-changes-to-cbtdag-clipy)
+6. [Changes to taskdagger-cli.py](#6-changes-to-taskdagger-clipy)
 7. [Changes to Progress Tracking Schema](#7-changes-to-progress-tracking-schema)
 8. [Changes to After-Action Reports](#8-changes-to-after-action-reports)
 9. [Changes to Resource Manifest](#9-changes-to-resource-manifest)
@@ -35,7 +35,7 @@ a `files[]` section continue to work under the edge-centric model.
 
 ## 1. Rationale: The Missing Argument
 
-The analysis in `cbtdag-per-file-protocol-extension.md` made five
+The analysis in `taskdagger-per-file-protocol-extension.md` made five
 arguments for file-first contracts. A sixth argument was missed:
 
 ### 1.6 Token Efficiency for AI Builds (The Missing Argument)
@@ -109,7 +109,7 @@ A new `files` array at the top level of the DAG JSON, alongside
       ],
       "contract_id": "contract:token-types",
       "stub_eligible": true,
-      "stub_path": ".cbtdag/stubs/token-types.stub.ts",
+      "stub_path": ".taskdagger/stubs/token-types.stub.ts",
       "generated": false,
       "binary": false,
       "hash_at_freeze": "sha256:a1b2c3d4..."
@@ -251,7 +251,7 @@ interfaces instead of task-level interfaces).
 
       "stub": {
         "generated": true,
-        "path": ".cbtdag/stubs/token-types.stub.ts",
+        "path": ".taskdagger/stubs/token-types.stub.ts",
         "language": "typescript"
       },
 
@@ -450,14 +450,14 @@ workers simultaneously. This eliminates the need for runtime file
 locking (io-shield, FileAccessLayer, queue mechanics).
 
 Hash verification remains useful as a **post-completion integrity
-check**, but it belongs in the **scheduler**, not in the cbtdag
+check**, but it belongs in the **scheduler**, not in the taskdagger
 protocol. The scheduler hashes each file after a worker completes and
 compares against `hash_at_freeze` (if present) or records the hash for
 downstream consumer readiness checks.
 
 ### 5.2 Scheduler Responsibilities
 
-The scheduler (not cbtdag) handles:
+The scheduler (not taskdagger) handles:
 
 1. **Post-completion hash** — SHA-256 the output file when a worker
    reports done. Store in the scheduler's state, not the DAG.
@@ -486,7 +486,7 @@ def on_worker_complete(file_id, file_path, scheduler_state):
 
 ### 5.3 What This Replaces
 
-The following are **not part of the cbtdag v1.1 spec**:
+The following are **not part of the taskdagger v1.1 spec**:
 
 - `FileAccessLayer` (runtime locking abstraction)
 - io-shield integration (file-level locking backend)
@@ -495,11 +495,11 @@ The following are **not part of the cbtdag v1.1 spec**:
 
 These are unnecessary when each file has exactly one owner. If a future
 use case requires multi-writer files, locking can be reintroduced as a
-scheduler-level concern without changing the cbtdag protocol.
+scheduler-level concern without changing the taskdagger protocol.
 
 ---
 
-## 6. Changes to cbtdag-cli.py
+## 6. Changes to taskdagger-cli.py
 
 ### 6.1 New Commands
 
@@ -508,21 +508,21 @@ commands:
 
 ```bash
 # Query commands:
-python cbtdag-cli.py files                          # List all files
-python cbtdag-cli.py file <file-id>                 # Show file details
-python cbtdag-cli.py file-contract <file-id>        # Show file's contract
-python cbtdag-cli.py file-status <file-id>          # Show hash/readiness status
-python cbtdag-cli.py file-owners <file-id>          # Show tasks that own this file
-python cbtdag-cli.py file-consumers <file-id>       # Show tasks consuming this file
-python cbtdag-cli.py file-exports <file-id>         # Show exported symbols
-python cbtdag-cli.py file-imports <file-id>         # Show imported modules
-python cbtdag-cli.py task-files <task-id>           # Show files owned by a task
-python cbtdag-cli.py chunk-files <chunk-id>         # Show files owned by chunk's tasks
+python taskdagger-cli.py files                          # List all files
+python taskdagger-cli.py file <file-id>                 # Show file details
+python taskdagger-cli.py file-contract <file-id>        # Show file's contract
+python taskdagger-cli.py file-status <file-id>          # Show hash/readiness status
+python taskdagger-cli.py file-owners <file-id>          # Show tasks that own this file
+python taskdagger-cli.py file-consumers <file-id>       # Show tasks consuming this file
+python taskdagger-cli.py file-exports <file-id>         # Show exported symbols
+python taskdagger-cli.py file-imports <file-id>         # Show imported modules
+python taskdagger-cli.py task-files <task-id>           # Show files owned by a task
+python taskdagger-cli.py chunk-files <chunk-id>         # Show files owned by chunk's tasks
 
 # Mutation commands:
-python cbtdag-cli.py freeze-file-contract <file-id> # Freeze a file's contract
-python cbtdag-cli.py break-file-contract <file-id>  # Break a file's contract
-python cbtdag-cli.py generate-file-stub <file-id>   # Generate stub for a file
+python taskdagger-cli.py freeze-file-contract <file-id> # Freeze a file's contract
+python taskdagger-cli.py break-file-contract <file-id>  # Break a file's contract
+python taskdagger-cli.py generate-file-stub <file-id>   # Generate stub for a file
 ```
 
 ### 6.2 Implementation: cmd_files
@@ -616,7 +616,7 @@ A new `files` section is added to the progress state, parallel to
       "id": "token-types",
       "contract_maturity": "frozen",
       "stub_generated": true,
-      "stub_path": ".cbtdag/stubs/token-types.stub.ts",
+      "stub_path": ".taskdagger/stubs/token-types.stub.ts",
       "locked_by": null,
       "locked_at": null,
       "current_hash": "sha256:a1b2c3d4...",
@@ -723,7 +723,7 @@ The metrics object gains a `files` section:
 ### 7.5 Execution Event Additions
 
 ```python
-# File events (new in cbtdag v1.1):
+# File events (new in taskdagger v1.1):
 file_locked          — A file was locked by an agent
 file_unlocked        — A file was unlocked (hash logged)
 file_queued          — An agent queued for a locked file
@@ -904,7 +904,7 @@ def generate_file_stub(file_obj, dag, state):
     fixtures = contract.get("fixtures", [])
     exports = file_obj.get("exports", [])
 
-    stub_path = file_obj.get("stub_path", f".cbtdag/stubs/{file_obj['id']}.stub.ts")
+    stub_path = file_obj.get("stub_path", f".taskdagger/stubs/{file_obj['id']}.stub.ts")
     language = contract.get("definition", {}).get("language", "typescript")
 
     stub_content = generate_stub_content(exports, fixtures, language, file_obj["id"])
@@ -1035,9 +1035,9 @@ FILE CONTRACT (must satisfy):
 
 IMPORT STUBS (available, already compiled):
   - src/lib/crypto → exports: sha256, randomBytes
-    Stub at: .cbtdag/stubs/crypto.stub.ts
+    Stub at: .taskdagger/stubs/crypto.stub.ts
   - src/lib/errors → exports: AppError
-    Stub at: .cbtdag/stubs/errors.stub.ts
+    Stub at: .taskdagger/stubs/errors.stub.ts
 
 CHUNK: auth-chunk (building — 3/4 members done)
 
@@ -1076,7 +1076,7 @@ and uses the edge-centric contract model unchanged.
 The orchestrator can auto-generate `files[]` from an existing DAG:
 
 ```
-python cbtdag-cli.py migrate-to-files \
+python taskdagger-cli.py migrate-to-files \
   --dag ./dag.json \
   --output ./dag-with-files.json
 ```
@@ -1105,13 +1105,13 @@ A project can adopt file-first contracts incrementally:
 | `contracts_spec.md` | Add `file_id` field, `signature.exports` format |
 | `chunks_spec.md` | Add file-derived quality metric, file-based boundary detection |
 | `progress_tracking_schema.md` | Add `FileState` object, file metrics, file events |
-| `cbtdag_executor_spec.md` | Add file-first Phase 1, file-level stub generation, scheduler hash verification |
-| `cbtdag_orchestrator_v1_0.md` | Add Phase 4.5 (file decomposition) |
+| `taskdagger_executor_spec.md` | Add file-first Phase 1, file-level stub generation, scheduler hash verification |
+| `taskdagger_orchestrator_v1_0.md` | Add Phase 4.5 (file decomposition) |
 | `resource_manifest_spec.md` | Add `verification` section (hash-based, no locking) |
 | `after_action_report_spec.md` | Add file-level metrics |
 | `claude_code_invocation_patterns.md` | Add file-first prompt pattern |
-| `cbtdag-cli.py` | Add `files` command group |
+| `taskdagger-cli.py` | Add `files` command group |
 
 ---
 
-*End of cbtdag-file-first-spec-amendments.md*
+*End of taskdagger-file-first-spec-amendments.md*

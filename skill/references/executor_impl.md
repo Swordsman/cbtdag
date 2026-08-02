@@ -74,7 +74,7 @@ def is_ready(task_id: str, dag: dict, state: dict) -> bool:
 ```python
 def cli(dag_file: str, *args) -> str:
     result = subprocess.run(
-        ["python", "cbtdag-cli.py", "--dag", dag_file, *args],
+        ["python", "taskdagger-cli.py", "--dag", dag_file, *args],
         capture_output=True, text=True
     )
     return result.stdout
@@ -122,7 +122,7 @@ def generate_stub(contract: dict, manifest: dict) -> list[str]:
     contract_id = contract["id"]
     overrides = cfg.get("per_contract_overrides", {}).get(contract_id, {})
     targets = overrides.get("language_targets", cfg.get("language_targets", []))
-    base_path = cfg.get("output_base_path", ".cbtdag/stubs")
+    base_path = cfg.get("output_base_path", ".taskdagger/stubs")
 
     generated = []
     for lang in targets:
@@ -159,7 +159,7 @@ def run_fixtures(contract: dict, chunk_id: str, manifest: dict) -> bool:
 
 ```
 project/
-├── .cbtdag/
+├── .taskdagger/
 │   ├── dag.json
 │   ├── state.json
 │   ├── stubs/

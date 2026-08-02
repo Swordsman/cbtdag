@@ -6,7 +6,7 @@
 **Authoring CLI:** Hermes Agent (DeepSeek deepseek-v4-pro); rev 2 by Claude Code
 **Session ID:** deepseek-v4-pro-2026-07-26
 
-> **Context:** These principles emerged during the Dragonglass design conversation and apply universally to all projects planned via cbtdag. They extend cbtdag's core insight — contract freezing replaces dependency completion as the readiness gate — to module interface design. The goal is a reusable library of universal abstractions that compounds across projects.
+> **Context:** These principles emerged during the Dragonglass design conversation and apply universally to all projects planned via taskdagger. They extend taskdagger's core insight — contract freezing replaces dependency completion as the readiness gate — to module interface design. The goal is a reusable library of universal abstractions that compounds across projects.
 
 ---
 
@@ -71,7 +71,7 @@ Every concrete transport wraps this:
 
 **Congruity is stronger than consistency.** Consistency means they follow similar conventions. Congruity means they satisfy the same contract — anything wired to one can be wired to another without adapter code.
 
-**Why this matters for cbtdag:** during execution, a worker might be configured to talk to Dragonglass via MCP (on a server) or via REST (in a browser dev environment) or via FUSE (in a CI pipeline that only has file access). The worker doesn't know or care which transport it's using. One line of config changes it.
+**Why this matters for taskdagger:** during execution, a worker might be configured to talk to Dragonglass via MCP (on a server) or via REST (in a browser dev environment) or via FUSE (in a CI pipeline that only has file access). The worker doesn't know or care which transport it's using. One line of config changes it.
 
 ---
 
@@ -152,9 +152,9 @@ Layer 5: Domain (project-specific)
 
 ---
 
-## Applying This to cbtdag Itself
+## Applying This to taskdagger Itself
 
-cbtdag's own architecture should follow these principles:
+taskdagger's own architecture should follow these principles:
 
 - **Work orders** are serialized via a `Serializer` (currently markdown, but the format is swappable)
 - **Worker communication** goes through a `Transport` (currently filesystem + `delegate_task`, could be MCP or HTTP)
@@ -162,7 +162,7 @@ cbtdag's own architecture should follow these principles:
 - **Task state** is tracked via `KVConfig` or an `EventBus` (currently the orchestrator's in-memory state)
 - **After-action reports** are rendered through a `Renderer` (currently markdown, could be HTML dashboards)
 
-Anywhere cbtdag currently hardcodes a format or protocol, it should instead accept a configured implementation of the corresponding universal interface. This is what makes cbtdag portable across execution environments — local filesystem, distributed workers, CI pipelines, agent swarms.
+Anywhere taskdagger currently hardcodes a format or protocol, it should instead accept a configured implementation of the corresponding universal interface. This is what makes taskdagger portable across execution environments — local filesystem, distributed workers, CI pipelines, agent swarms.
 
 ---
 
@@ -190,4 +190,4 @@ Categories are defined as Python classes inheriting from `SpeaksProtocol(ABC)` �
 
 ---
 
-> **Precedence:** This document extends cbtdag's core methodology (contract freezing, DAG decomposition, work order packaging) with interface design principles that apply during the design phase — before DAG assembly begins. These principles should be applied to every project planned via cbtdag.
+> **Precedence:** This document extends taskdagger's core methodology (contract freezing, DAG decomposition, work order packaging) with interface design principles that apply during the design phase — before DAG assembly begins. These principles should be applied to every project planned via taskdagger.

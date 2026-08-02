@@ -113,7 +113,7 @@ Trigger: all chunks verified and integration verification passed.
 }
 ```
 
-## cbtdag-specific metrics (beyond tdag)
+## taskdagger-specific metrics (beyond tdag)
 
 | Metric | What it measures |
 |---|---|
@@ -132,7 +132,7 @@ Trigger: all chunks verified and integration verification passed.
 
 ## Wash records
 
-Every wash cycle writes a record to `.cbtdag/wash/`. They are the only measured
+Every wash cycle writes a record to `.taskdagger/wash/`. They are the only measured
 data the system produces about its own gates, and nothing reads them yet.
 
 Per cycle, the record holds: the phase, what was washed, the per-pass yield

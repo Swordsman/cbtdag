@@ -1,4 +1,4 @@
-# cbtdag
+# taskdagger
 
 Contract-Based Task DAG. The deliverable of this repo is an **AI agent skill** — a bundle a user installs, not a library they import.
 
@@ -7,26 +7,26 @@ Contract-Based Task DAG. The deliverable of this repo is an **AI agent skill** �
 | Path | Role |
 |---|---|
 | `skill/` | **The deliverable.** Complete, ready-to-install skill directory. Source of truth for everything that ships. |
-| `cbtdag-cli.py` | The CLI. Canonical copy; `skill/references/cbtdag-cli.py` symlinks to it. |
+| `taskdagger-cli.py` | The CLI. Canonical copy; `skill/references/taskdagger-cli.py` symlinks to it. |
 | `skill/references/washing_machine.py` | Ships with the skill. Owns wash-cycle termination so the agent doing the washing never decides when it may stop. Lives only under `skill/` — no root copy, no symlink. |
 | `scripts/package_skill.py` | Packager. Turns `skill/` into `dist/` bundles. |
-| `dist/cbtdag.skill` | **Committed.** The installable bundle is this repo's deliverable and there is no release pipeline, so it has to be obtainable without cloning and building. Deterministic, so an unchanged tree produces no diff. |
+| `dist/taskdagger.skill` | **Committed.** The installable bundle is this repo's deliverable and there is no release pipeline, so it has to be obtainable without cloning and building. Deterministic, so an unchanged tree produces no diff. |
 | `dist/*.aimpack*` | Build output, gitignored. Regenerate on demand; it is a transfer format, not the thing people install. |
-| `*_spec.md`, `cbtdag_orchestrator_v1_0.md`, root `README.md` | Long-form source material. `skill/references/*.md` are the condensed shipping versions — these are where they came from, not what ships. |
+| `*_spec.md`, `taskdagger_orchestrator_v1_0.md`, root `README.md` | Long-form source material. `skill/references/*.md` are the condensed shipping versions — these are where they came from, not what ships. |
 | `design/`, `references/seed__evolution-by-contract/` | Dragonglass design notes and the EBC seed. Working material. **Never packaged.** |
-| `cbtdag_scheduler.py`, `tests/`, `build_*.sh` | Repo tooling. Never packaged. |
+| `taskdagger_scheduler.py`, `tests/`, `build_*.sh` | Repo tooling. Never packaged. |
 
 ## Packaging
 
-**Run the `skill-packaging` skill whenever the packaged skill needs rebuilding** — after any edit under `skill/` or to `cbtdag-cli.py`, and any time someone asks to package, build, ship, or release the skill, or asks for a `.skill` or `.aimpack` file. Do not hand-assemble a bundle; the skill exists so assembly is reproducible and the exclusions are enforced rather than remembered.
+**Run the `skill-packaging` skill whenever the packaged skill needs rebuilding** — after any edit under `skill/` or to `taskdagger-cli.py`, and any time someone asks to package, build, ship, or release the skill, or asks for a `.skill` or `.aimpack` file. Do not hand-assemble a bundle; the skill exists so assembly is reproducible and the exclusions are enforced rather than remembered.
 
 It produces, in `dist/`:
 
-- `cbtdag.skill` — a zip with a single top-level `cbtdag/` folder, extension renamed from `.zip`. Deterministic, so an unchanged tree rebuilds byte-identical.
-- `cbtdag.aimpack` — **if aimpack is available.** The packager looks for `$AIMPACK`, then `aimpack` on PATH, then `~/.claude/skills/aimpack/scripts/aimpack.py`. If none is found it prints a skip line and still builds the `.skill`; that is expected, not a failure.
-- `cbtdag.aimpack.txt` — a **hardlink** to `cbtdag.aimpack`, so tools that reject an unfamiliar extension can still read it. Falls back to a copy only if hardlinking fails.
+- `taskdagger.skill` — a zip with a single top-level `taskdagger/` folder, extension renamed from `.zip`. Deterministic, so an unchanged tree rebuilds byte-identical.
+- `taskdagger.aimpack` — **if aimpack is available.** The packager looks for `$AIMPACK`, then `aimpack` on PATH, then `~/.claude/skills/aimpack/scripts/aimpack.py`. If none is found it prints a skip line and still builds the `.skill`; that is expected, not a failure.
+- `taskdagger.aimpack.txt` — a **hardlink** to `taskdagger.aimpack`, so tools that reject an unfamiliar extension can still read it. Falls back to a copy only if hardlinking fails.
 
-**Commit `dist/cbtdag.skill` after rebuilding**; the aimpack outputs stay untracked. The `.skill` is what a user installs and what a release tag points at, so it needs to exist in the tree at the tagged commit. The aimpack is an AI-to-AI transfer container — regenerable, and not worth ~280K of history per rebuild.
+**Commit `dist/taskdagger.skill` after rebuilding**; the aimpack outputs stay untracked. The `.skill` is what a user installs and what a release tag points at, so it needs to exist in the tree at the tagged commit. The aimpack is an AI-to-AI transfer container — regenerable, and not worth ~280K of history per rebuild.
 
 Keep `skill/` text-only. aimpack is a UTF-8 MIME format; handed a binary it prints its usual success line, exits 0, and loses the file. The packager therefore skips the aimpack outputs (and says so) if anything under `skill/` isn't valid UTF-8. The `.skill` zip is unaffected and still builds.
 
@@ -40,7 +40,7 @@ python3 scripts/package_skill.py --no-aimpack
 
 The packager refuses to build on a malformed `SKILL.md`, a `description` over 1024 chars, a reference doc cited in `SKILL.md` but absent from the bundle, a dangling symlink, a shipped `.py` that doesn't parse, or a base64-wrapped doc that doesn't decode or has lost its end marker. Treat those as real errors — the bundle is opaque once shipped, so validation is the only place a mistake is cheap.
 
-**Clone this repo with symlink support.** `skill/references/cbtdag-cli.py` is a symlink. On a checkout with `core.symlinks=false` (the Windows default) it becomes a 19-byte text file holding the link target, which is a perfectly valid regular file as far as every other check is concerned. The `.py` parse check is what stands between that and a shipped bundle containing no CLI.
+**Clone this repo with symlink support.** `skill/references/taskdagger-cli.py` is a symlink. On a checkout with `core.symlinks=false` (the Windows default) it becomes a 19-byte text file holding the link target, which is a perfectly valid regular file as far as every other check is concerned. The `.py` parse check is what stands between that and a shipped bundle containing no CLI.
 
 ## The wash subsystem
 
@@ -64,7 +64,7 @@ Two things to preserve when editing it:
   `_assert_well_formed` guards them. If it starts failing, fix the caller rather
   than relaxing the assertion.
 
-Cycle records land in `.cbtdag/wash/` — runtime state, gitignored here, and the
+Cycle records land in `.taskdagger/wash/` — runtime state, gitignored here, and the
 skill tells consuming projects to ignore it too. Nothing reads them yet; `aar.md`
 says what they are worth.
 
@@ -83,4 +83,4 @@ Change `skill/`. Adding a reference doc means creating it under `skill/reference
 python3 -m pytest tests/
 ```
 
-Covers `cbtdag_scheduler.py`. The packager has no test suite; `--check` is its self-test.
+Covers `taskdagger_scheduler.py`. The packager has no test suite; `--check` is its self-test.

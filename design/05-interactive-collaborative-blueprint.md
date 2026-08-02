@@ -143,9 +143,9 @@ The `GraphRenderer` implementation for blueprints supports modes beyond the stan
 
 ---
 
-## Integration with cbtdag Phases
+## Integration with taskdagger Phases
 
-| cbtdag Phase | Blueprint Role |
+| taskdagger Phase | Blueprint Role |
 |---|---|
 | **Design** | The blueprint IS the design conversation. Human and AI co-manipulate it. The final committed state becomes the design spec. |
 | **DAG Assembly** | The committed blueprint is parsed into contracts, tasks, and chunks. Components become work orders. Connections become frozen contracts. The DAG is generated from the blueprint, not written separately. |

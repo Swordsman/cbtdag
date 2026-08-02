@@ -5,11 +5,11 @@
 
 ## OVERVIEW
 
-This document specifies a system for generating **After-Action Reports (AARs)** during and after Contract-Based Task DAG (cbtdag) execution. The goal is to capture learning opportunities — especially from failures — before context is lost, and to surface cbtdag-specific metrics that inform future orchestration decisions.
+This document specifies a system for generating **After-Action Reports (AARs)** during and after Contract-Based Task DAG (taskdagger) execution. The goal is to capture learning opportunities — especially from failures — before context is lost, and to surface taskdagger-specific metrics that inform future orchestration decisions.
 
 **Core insight**: Failed and abandoned projects contain the most valuable learning opportunities, but they're also the projects least likely to receive retrospective analysis. By generating reports *incrementally* during execution, we capture insights even when "after" never arrives.
 
-**cbtdag additions over tdag**: AARs gain five new metric categories absent in tdag's reporting:
+**taskdagger additions over tdag**: AARs gain five new metric categories absent in tdag's reporting:
 - **Contract accuracy** — how many contracts needed revision during execution; measure of orchestrator contract-drafting quality
 - **Chunk quality retrospective** — did chunk boundaries hold? correlation of `quality_metric` to actual blast radius
 - **Parallelism achieved** — theoretical vs. actual parallel chunk execution; measure of upfront contract specification quality
@@ -56,7 +56,7 @@ Capture enough context that the report is useful months later:
 
 ### 5. Contract-Aware
 
-cbtdag AARs treat contracts and chunks as first-class subjects of retrospective analysis. A report that doesn't account for contract accuracy and chunk blast radius is incomplete.
+taskdagger AARs treat contracts and chunks as first-class subjects of retrospective analysis. A report that doesn't account for contract accuracy and chunk blast radius is incomplete.
 
 ═══════════════════════════════════════════════════════════════
 
@@ -197,7 +197,7 @@ cbtdag AARs treat contracts and chunks as first-class subjects of retrospective 
 
 **Trigger**: Task fails after max retries, chunk fails verification, contract drift detected, critical path stalled
 
-**Purpose**: Deep analysis of what went wrong while context is fresh. In cbtdag, failure reports distinguish between task-level failures, chunk verification failures, and contract drift events — each has different blast radius and recovery path.
+**Purpose**: Deep analysis of what went wrong while context is fresh. In taskdagger, failure reports distinguish between task-level failures, chunk verification failures, and contract drift events — each has different blast radius and recovery path.
 
 **Scope**: The failed task or chunk and its context
 
@@ -458,7 +458,7 @@ cbtdag AARs treat contracts and chunks as first-class subjects of retrospective 
 
 **Trigger**: All tasks completed, all chunks verified (or explicitly marked done)
 
-**Purpose**: Comprehensive retrospective for successful projects, including all cbtdag-specific metrics
+**Purpose**: Comprehensive retrospective for successful projects, including all taskdagger-specific metrics
 
 **Scope**: Entire project lifecycle
 
@@ -583,7 +583,7 @@ cbtdag AARs treat contracts and chunks as first-class subjects of retrospective 
       }
     ],
     "upfront_contract_specification_assessment": "Moderate. 67% parallelism efficiency achieved. Contract revision caused one serial recovery window. Better pre-freeze type specification would have raised this closer to theoretical max.",
-    "notes": "Parallelism is the primary ROI of cbtdag. Every contract revision that causes a verification re-run is a parallelism leak."
+    "notes": "Parallelism is the primary ROI of taskdagger. Every contract revision that causes a verification re-run is a parallelism leak."
   },
 
   "contract_compilation_cost": {
@@ -611,7 +611,7 @@ cbtdag AARs treat contracts and chunks as first-class subjects of retrospective 
       "Phase 1 cost scales with contract count, not task count",
       "ROI improves with project size — larger Phase 2 magnifies Phase 1 investment",
       "Contract revisions are the highest-cost per-event Phase 1 expense",
-      "For projects under 20 tasks, cbtdag overhead may not pay back without very high contract quality"
+      "For projects under 20 tasks, taskdagger overhead may not pay back without very high contract quality"
     ]
   },
 
@@ -711,7 +711,7 @@ cbtdag AARs treat contracts and chunks as first-class subjects of retrospective 
     "Require real-format fixture examples for all string fields with format constraints before freezing boundary contracts",
     "Consider pre-freeze smoke test: require at least one passing fixture run before a contract is allowed to freeze",
     "Raise max_chunks_verifying to 3 for projects with fast fixture runners",
-    "For projects under 20 tasks, evaluate whether cbtdag overhead is justified vs tdag",
+    "For projects under 20 tasks, evaluate whether taskdagger overhead is justified vs tdag",
     "Contract revision overhead is the primary ROI leaker — invest in contract quality upfront"
   ],
 
@@ -727,7 +727,7 @@ cbtdag AARs treat contracts and chunks as first-class subjects of retrospective 
       "reuse_potential": "High — no contract dependencies; self-contained"
     },
     {
-      "path": ".cbtdag/stubs/auth-token-interface/",
+      "path": ".taskdagger/stubs/auth-token-interface/",
       "description": "Revised auth-token-interface stub (post-fix)",
       "reuse_potential": "Medium — reusable by any project consuming this token format"
     }
@@ -846,7 +846,7 @@ def abandonment_daemon():
 
 ```
 project_root/
-├── .cbtdag/
+├── .taskdagger/
 │   ├── dag.json
 │   ├── chunks.json
 │   ├── state.json
@@ -926,7 +926,7 @@ Examples:
 A daemon that:
 1. Monitors all projects in a workspace
 2. Collects AARs as they are generated
-3. Correlates patterns across projects, including cbtdag-specific metrics
+3. Correlates patterns across projects, including taskdagger-specific metrics
 4. Builds a knowledge base calibrated to contract quality, chunk strategy, and parallelism ROI
 5. Informs future orchestrator decisions with historical data
 
@@ -938,7 +938,7 @@ A daemon that:
   "generated_at": "ISO 8601",
   "projects_analyzed": 12,
   "total_reports": 89,
-  "cbtdag_metrics": {
+  "taskdagger_metrics": {
     "contract_accuracy": {
       "mean_accuracy_rate": 0.81,
       "common_revision_causes": [
@@ -1081,7 +1081,7 @@ Generate:
 ### Prompt Template for Completion Analysis
 
 ```
-Analyze this completed cbtdag project and extract learnings:
+Analyze this completed taskdagger project and extract learnings:
 
 PROJECT: {epic_title}
 CHUNKS VERIFIED: {chunks_verified}/{total_chunks}
@@ -1101,8 +1101,8 @@ Generate:
 1. What was the primary ROI driver? What eroded it?
 2. Were chunks sized and chunked correctly? What would you change?
 3. Contract quality assessment: where were contracts well-specified? Where were they ambiguous?
-4. Top 5 recommendations for the next similar project using cbtdag.
-5. Should this type of project use cbtdag or would tdag have been simpler?
+4. Top 5 recommendations for the next similar project using taskdagger.
+5. Should this type of project use taskdagger or would tdag have been simpler?
 ```
 
 ═══════════════════════════════════════════════════════════════
@@ -1124,7 +1124,7 @@ Generate:
 - [ ] Contract accuracy tracking across lifecycle
 - [ ] Parallelism efficiency metrics in milestone and completion reports
 - [ ] Abandonment detection daemon (chunk-state-aware)
-- [ ] Completion report with full cbtdag metrics
+- [ ] Completion report with full taskdagger metrics
 - [ ] LLM-assisted contract drift analysis
 - [ ] Stub accuracy logging per boundary contract
 - [ ] Phase 1 / Phase 2 ROI computation

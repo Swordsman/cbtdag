@@ -1,4 +1,4 @@
-# Contributing to cbtdag / taskdagger
+# Contributing to taskdagger / taskdagger
 
 ## Contact & feedback
 

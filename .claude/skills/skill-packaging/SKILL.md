@@ -1,9 +1,9 @@
 ---
 name: skill-packaging
-description: "Assemble the cbtdag skill in this repo into its distributable bundles — a .skill zip, plus a .aimpack MIME container and its .aimpack.txt hardlink when aimpack is available. Use whenever the packaged skill needs rebuilding: after editing anything under skill/ or cbtdag-cli.py, when asked to package/build/ship/release the skill, when asked for a .skill or .aimpack file, or before handing the skill to anyone. Also use to validate skill/ without producing output."
+description: "Assemble the taskdagger skill in this repo into its distributable bundles — a .skill zip, plus a .aimpack MIME container and its .aimpack.txt hardlink when aimpack is available. Use whenever the packaged skill needs rebuilding: after editing anything under skill/ or taskdagger-cli.py, when asked to package/build/ship/release the skill, when asked for a .skill or .aimpack file, or before handing the skill to anyone. Also use to validate skill/ without producing output."
 ---
 
-# Packaging the cbtdag skill
+# Packaging the taskdagger skill
 
 ## What ships
 
@@ -13,11 +13,11 @@ description: "Assemble the cbtdag skill in this repo into its distributable bund
 |---|---|
 | `design/` | Dragonglass design notes, working material |
 | `references/seed__evolution-by-contract/` | EBC seed, separate artifact |
-| `*_spec.md`, `cbtdag_orchestrator_v1_0.md`, root `README.md` | Long-form sources; `skill/references/*.md` are the condensed shipping versions |
-| `cbtdag_scheduler.py`, `build_*.sh`, `tests/` | Repo tooling |
+| `*_spec.md`, `taskdagger_orchestrator_v1_0.md`, root `README.md` | Long-form sources; `skill/references/*.md` are the condensed shipping versions |
+| `taskdagger_scheduler.py`, `build_*.sh`, `tests/` | Repo tooling |
 | `*.mimepack.md`, `usage.jsonl`, `expert-session.jsonl`, transcript dumps | Cruft |
 
-Root `cbtdag-cli.py` is the one exception, and it enters through `skill/references/cbtdag-cli.py`, which is a symlink to it. One copy under version control, no drift; the packager resolves the symlink so bundles carry a real file.
+Root `taskdagger-cli.py` is the one exception, and it enters through `skill/references/taskdagger-cli.py`, which is a symlink to it. One copy under version control, no drift; the packager resolves the symlink so bundles carry a real file.
 
 ## Build
 
@@ -25,11 +25,11 @@ Root `cbtdag-cli.py` is the one exception, and it enters through `skill/referenc
 python3 scripts/package_skill.py
 ```
 
-Writes to `dist/`. **Commit `dist/cbtdag.skill`** with whatever `skill/` change produced it — it is the installable deliverable, there is no release pipeline, and a version tag has to find it in the tree. The aimpack outputs are gitignored and regenerated on demand.
+Writes to `dist/`. **Commit `dist/taskdagger.skill`** with whatever `skill/` change produced it — it is the installable deliverable, there is no release pipeline, and a version tag has to find it in the tree. The aimpack outputs are gitignored and regenerated on demand.
 
-- `cbtdag.skill` — zip with a single top-level `cbtdag/` folder, extension renamed. Deterministic: sorted entries, pinned timestamps, normalized modes, so an unchanged tree rebuilds byte-identical.
-- `cbtdag.aimpack` — MIME container, sha256 checksums. Produced only when aimpack is found; the script looks for `$AIMPACK`, then `aimpack` on PATH, then `~/.claude/skills/aimpack/scripts/aimpack.py`. Missing aimpack is not an error — it prints a skip line and the `.skill` still builds.
-- `cbtdag.aimpack.txt` — hardlink to `cbtdag.aimpack`, for tools that refuse an unrecognized extension. Falls back to a copy across filesystems and says which it did.
+- `taskdagger.skill` — zip with a single top-level `taskdagger/` folder, extension renamed. Deterministic: sorted entries, pinned timestamps, normalized modes, so an unchanged tree rebuilds byte-identical.
+- `taskdagger.aimpack` — MIME container, sha256 checksums. Produced only when aimpack is found; the script looks for `$AIMPACK`, then `aimpack` on PATH, then `~/.claude/skills/aimpack/scripts/aimpack.py`. Missing aimpack is not an error — it prints a skip line and the `.skill` still builds.
+- `taskdagger.aimpack.txt` — hardlink to `taskdagger.aimpack`, for tools that refuse an unrecognized extension. Falls back to a copy across filesystems and says which it did.
 
 **aimpack is text-only.** If `skill/` ever gains a non-UTF-8 file, the aimpack outputs are skipped and the reason is printed; the `.skill` zip still builds and is still correct. Do not work around this by packing anyway — handed a binary, aimpack prints its normal success line and exits 0, and the file does not survive the roundtrip. A skipped `.aimpack` is the honest outcome.
 
@@ -40,21 +40,21 @@ Useful flags: `--check` validates and exits without writing; `--no-aimpack` buil
 The script refuses to build on any of these, rather than shipping a broken bundle:
 
 - `SKILL.md` missing, or its frontmatter absent, unterminated, or missing `name` / `description`
-- frontmatter `name` not `cbtdag` (it is also the bundle basename and the zip's root folder)
+- frontmatter `name` not `taskdagger` (it is also the bundle basename and the zip's root folder)
 - `description` over 1024 characters
 - a reference file cited in `SKILL.md` that is not in the bundle — catches the common failure where a doc is renamed or added to the routing table but never created
 - a dangling symlink under `skill/`
 - a base64-wrapped doc that fails to decode, or decodes without its end marker — a truncated payload is still *valid* base64 and passes every other check, so the marker (`SENTINEL` in the script) is the only thing that distinguishes a whole document from half of one
-- a shipped `.py` that does not parse — this specifically catches a clone made with `core.symlinks=false` (the Windows default), where `skill/references/cbtdag-cli.py` arrives as a 19-byte text file containing `../../cbtdag-cli.py`. It is a real file, not a dangling symlink, so nothing else notices; without this check the build would succeed and ship a bundle with no CLI in it
+- a shipped `.py` that does not parse — this specifically catches a clone made with `core.symlinks=false` (the Windows default), where `skill/references/taskdagger-cli.py` arrives as a 19-byte text file containing `../../taskdagger-cli.py`. It is a real file, not a dangling symlink, so nothing else notices; without this check the build would succeed and ship a bundle with no CLI in it
 
 ## After building
 
 Sanity-check before handing the bundle anywhere:
 
 ```
-unzip -l dist/cbtdag.skill             # every path under a single cbtdag/ root,
+unzip -l dist/taskdagger.skill             # every path under a single taskdagger/ root,
                                        # count matching the script's file tally
-stat -c '%h %n' dist/cbtdag.aimpack*   # link count 2 on both
+stat -c '%h %n' dist/taskdagger.aimpack*   # link count 2 on both
 ```
 
 Report the file sizes and where the outputs landed. If the skill's content changed, say what moved — the bundle is opaque once shipped.

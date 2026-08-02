@@ -91,7 +91,7 @@ Applies only to chunks with `sub_chunks` (see `chunks.md` → Recursive chunks).
 
 | Predicate | Condition | Used for |
 |---|---|---|
-| `parallel_ready` | All incoming edge contracts frozen | Parallel build (default in cbtdag) |
+| `parallel_ready` | All incoming edge contracts frozen | Parallel build (default in taskdagger) |
 | `sequential_ready` | All upstream tasks completed | Integration verification, tdag compat |
 | `hybrid` | Both predicates true | Tasks requiring both |
 

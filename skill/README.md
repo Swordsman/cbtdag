@@ -1,4 +1,4 @@
-# cbtdag v2.0 (Contract-Based Task DAG)
+# taskdagger v2.0 (Contract-Based Task DAG)
 
 *Future name: taskdagger*
 

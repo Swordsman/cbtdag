@@ -1,11 +1,11 @@
 # PROGRESS TRACKING SCHEMA v1.0
-# State Management for Contract-Based Task DAG (cbtdag) Execution
+# State Management for Contract-Based Task DAG (taskdagger) Execution
 
 ═══════════════════════════════════════════════════════════════
 
 ## OVERVIEW
 
-This document defines the JSON schema for tracking execution progress through a Contract-Based Task DAG (cbtdag). cbtdag is a successor to tdag that introduces two new first-class primitives:
+This document defines the JSON schema for tracking execution progress through a Contract-Based Task DAG (taskdagger). taskdagger is a successor to tdag that introduces two new first-class primitives:
 
 - **Contracts** — typed interfaces on DAG edges with a maturity lifecycle (`provisional → frozen → broken`)
 - **Chunks** — isolated subgraphs with boundary contracts that can be built and verified independently
@@ -151,7 +151,7 @@ failed ────────────────────────�
 {
   "dag_id": "string — matches epic.id from DAG",
   "dag_file": "string — path to source DAG JSON",
-  "schema_version": "string — e.g. 'cbtdag-1.0'",
+  "schema_version": "string — e.g. 'taskdagger-1.0'",
   "started_at": "ISO 8601 timestamp",
   "updated_at": "ISO 8601 timestamp",
   "status": "in_progress | completed | failed | paused",
@@ -387,14 +387,14 @@ execution_resumed       — Full execution resumed
 execution_completed     — All tasks settled (completed/failed/skipped)
 ```
 
-**Contract events (new in cbtdag):**
+**Contract events (new in taskdagger):**
 ```
 contract_frozen         — A contract transitions from provisional to frozen
 contract_broken         — A contract transitions to broken (broken_reason logged in details)
 contract_verified       — A contract passes a verification run (not yet frozen)
 ```
 
-**Chunk events (new in cbtdag):**
+**Chunk events (new in taskdagger):**
 ```
 chunk_build_started     — A chunk transitions from pending to building
 chunk_verifying         — A chunk transitions from building to verifying
@@ -414,7 +414,7 @@ When starting execution, initialize state from DAG. The DAG is expected to carry
 
 ```python
 def initialize_state(dag: dict, dag_file: str = None) -> dict:
-    """Create initial progress state from a cbtdag DAG."""
+    """Create initial progress state from a taskdagger DAG."""
     from datetime import datetime, timezone
 
     now = datetime.now(timezone.utc).isoformat()
@@ -493,7 +493,7 @@ def initialize_state(dag: dict, dag_file: str = None) -> dict:
     state = {
         "dag_id": dag["epic"]["id"],
         "dag_file": dag_file,
-        "schema_version": "cbtdag-1.0",
+        "schema_version": "taskdagger-1.0",
         "started_at": now,
         "updated_at": now,
         "status": "in_progress",
@@ -976,7 +976,7 @@ Scenario: a three-chunk auth service DAG with 6 tasks, 4 contracts (2 boundary),
 {
   "dag_id": "auth-service-v2",
   "dag_file": "./auth_service_dag.json",
-  "schema_version": "cbtdag-1.0",
+  "schema_version": "taskdagger-1.0",
   "started_at": "2026-05-08T09:00:00Z",
   "updated_at": "2026-05-08T11:47:00Z",
   "status": "in_progress",
@@ -1405,7 +1405,7 @@ For tools that support JSON Schema validation:
   "properties": {
     "dag_id": {"type": "string"},
     "dag_file": {"type": ["string", "null"]},
-    "schema_version": {"type": "string", "pattern": "^cbtdag-"},
+    "schema_version": {"type": "string", "pattern": "^taskdagger-"},
     "started_at": {"type": "string", "format": "date-time"},
     "updated_at": {"type": "string", "format": "date-time"},
     "status": {"enum": ["in_progress", "completed", "failed", "paused"]},
@@ -1492,7 +1492,7 @@ For tools that support JSON Schema validation:
 | `task_dag_orchestrator_v1_3.md` (tdag) | Planning: project → DAG JSON |
 | `task_dag_executor_spec.md` (tdag) | Execution: orchestrating task flow |
 | `progress_tracking_schema.md` (tdag) | Predecessor schema: task-layer only |
-| `progress_tracking_schema.md` (cbtdag) | This document |
+| `progress_tracking_schema.md` (taskdagger) | This document |
 | `contracts_spec.md` | Contract definition: fixtures, signatures, stubs |
 | `after_action_report_spec.md` | Learning: retrospective analysis |
 | `resource_manifest_spec.md` | Configuration: runtime constraints |

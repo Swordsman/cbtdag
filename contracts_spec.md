@@ -1,6 +1,6 @@
-# CBTDAG CONTRACTS SPECIFICATION v1.0
+# TASKDAGGER CONTRACTS SPECIFICATION v1.0
 
-**System:** Contract-Based Task DAG (cbtdag)
+**System:** Contract-Based Task DAG (taskdagger)
 **Document:** Contract Schema, Maturity Lifecycle, and Executor Integration
 **Status:** Design-phase authoritative spec
 
@@ -10,21 +10,21 @@
 
 ### 1.1 What This Document Covers
 
-This specification defines the contract system in cbtdag: what contracts are, their complete schema,
+This specification defines the contract system in taskdagger: what contracts are, their complete schema,
 the maturity lifecycle that gates parallel build, validation rules, executor integration, and the three
 operating modes that control enforcement level.
 
 Companion specs that this document assumes familiarity with:
 - `chunks_spec.md` — chunk architecture, boundary vs. internal scope classification, chunk verification
 - `progress_tracking_schema.md` — runtime state tracking for tasks, contracts, and chunks
-- `cbtdag_orchestrator_v1_0.md` — how contracts are produced during the planning phase
+- `taskdagger_orchestrator_v1_0.md` — how contracts are produced during the planning phase
 
-### 1.2 The Role of Contracts in cbtdag
+### 1.2 The Role of Contracts in taskdagger
 
 In tdag, a task becomes ready when its upstream dependencies are complete. This forces serial sequencing
 at any point where one workstream depends on another: chunk B cannot start until chunk A is done.
 
-In cbtdag, the readiness gate changes. A task becomes `parallel_ready` when the contracts on its
+In taskdagger, the readiness gate changes. A task becomes `parallel_ready` when the contracts on its
 incoming edges are **frozen**. The upstream implementation may still be in flight. Both sides build to
 the frozen contract simultaneously. The contract is the shared ground truth; neither side needs the
 other's implementation to proceed.
@@ -34,14 +34,14 @@ This is not an optional annotation layer on top of tdag semantics. It is a struc
 | System | Readiness gate |
 |--------|----------------|
 | tdag | Upstream task completed |
-| cbtdag | Incoming edge contracts frozen |
+| taskdagger | Incoming edge contracts frozen |
 
 Contracts must be first-class objects that directly control execution. If they do not gate readiness,
 there is no benefit to having them — just annotation overhead with no parallel-build payoff.
 
 ### 1.3 Contracts vs. Artifacts vs. Edges
 
-All three exist in cbtdag and serve different purposes:
+All three exist in taskdagger and serve different purposes:
 
 - **Artifacts** describe *files and data objects* produced and consumed by tasks. They answer "what
   file?".
@@ -58,7 +58,7 @@ tdag introduced contracts as optional edge annotations. The fields `verification
 `blocking` existed; fixtures did not; contract maturity did not. Contracts had no effect on task
 readiness in tdag — they were advisory.
 
-cbtdag makes contracts mandatory, adds the `contract_maturity` lifecycle, and makes `frozen` maturity
+taskdagger makes contracts mandatory, adds the `contract_maturity` lifecycle, and makes `frozen` maturity
 the condition for `parallel_ready`. The schema is a strict superset of tdag's contract schema, with
 the following additions:
 
@@ -658,7 +658,7 @@ logs a warning. In `enforced` mode, this analysis runs before every parallel dis
 
 ## 6. Operating Modes
 
-cbtdag supports three operating modes. The mode is set in `epic.mode` and may be overridden at
+taskdagger supports three operating modes. The mode is set in `epic.mode` and may be overridden at
 invocation time by the executor.
 
 ### 6.1 `spec-only`
@@ -1028,7 +1028,7 @@ This cannot be waived in `enforced` mode.
 
 ### 9.1 Contract Compilation Phase (Orchestrator)
 
-The orchestrator produces contracts during Phase 4 of decomposition (see `cbtdag_orchestrator_v1_0.md`
+The orchestrator produces contracts during Phase 4 of decomposition (see `taskdagger_orchestrator_v1_0.md`
 Section Phase 4). Key steps:
 
 1. **Enumerate edges**: every directed task dependency edge receives exactly one contract ID.
@@ -1095,7 +1095,7 @@ Quick reference for implementers:
 
 | Document | Purpose |
 |---|---|
-| `cbtdag_orchestrator_v1_0.md` | Planning: produces contracts during decomposition |
+| `taskdagger_orchestrator_v1_0.md` | Planning: produces contracts during decomposition |
 | `chunks_spec.md` | Chunk architecture: scope classification, boundary stub mechanism, chunk verification |
 | `progress_tracking_schema.md` | Runtime state: `ContractState`, `ChunkState`, update operations |
 | `tdag/contracts_spec.md` | Predecessor: contracts as optional tdag adjuncts (no maturity, no fixtures) |

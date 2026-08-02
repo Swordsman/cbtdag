@@ -1,26 +1,26 @@
 ---
 name: evolution-by-contract
-description: "Registry of swappable capability categories with frozen interfaces. Tracks abstract protocols, their canonical method signatures, known implementations, and validation suites. Consulted by cbtdag during the design phase to prevent interface drift across sessions and projects. Use when the design phase asks 'what category handles this?' or when selecting an implementation for a component."
+description: "Registry of swappable capability categories with frozen interfaces. Tracks abstract protocols, their canonical method signatures, known implementations, and validation suites. Consulted by taskdagger during the design phase to prevent interface drift across sessions and projects. Use when the design phase asks 'what category handles this?' or when selecting an implementation for a component."
 version: 1.1.0
-author: cbtdag seed
+author: taskdagger seed
 license: MIT
 metadata:
   hermes:
-    tags: [design, contracts, interfaces, registry, cbtdag, composition]
+    tags: [design, contracts, interfaces, registry, taskdagger, composition]
     category: software-development
-    related_skills: [cbtdag]
+    related_skills: [taskdagger]
     stability: evolving
 ---
 
 # Evolution by Contract
 
-Tracks swappable capability categories — abstract interfaces with frozen method signatures — so that every project built with cbtdag uses the same shapes for the same concepts.
+Tracks swappable capability categories — abstract interfaces with frozen method signatures — so that every project built with taskdagger uses the same shapes for the same concepts.
 
 **Core premise:** If two sessions define `DocumentStore` differently, their implementations can't compose. This registry prevents that by being the single source of truth for what each category *is*.
 
 ## When This Skill Activates
 
-- cbtdag design phase: "this component needs search — what categories handle that?"
+- taskdagger design phase: "this component needs search — what categories handle that?"
 - Selecting an implementation: "we need a DocumentStore. What implementations exist and what are their tradeoffs?"
 - Adding a new category: "this concept doesn't exist in the registry yet. Let's define it."
 - Merging registries: "another project has categories we don't. Let's reconcile."
@@ -30,7 +30,7 @@ Tracks swappable capability categories — abstract interfaces with frozen metho
 The registry (`registry.json`) is the data. The skill provides the tools to read, write, and validate against it.
 
 ```
-cbtdag design phase
+taskdagger design phase
     ↓
 "what category handles search?"
     ↓
@@ -171,7 +171,7 @@ Every category in the registry has a corresponding class that inherits from `Spe
 
 ## Regeneration from Seed
 
-If this skill is not installed, cbtdag's design phase can regenerate it from the seed at `cbtdag/references/seed__evolution-by-contract/`. The seed contains:
+If this skill is not installed, taskdagger's design phase can regenerate it from the seed at `taskdagger/references/seed__evolution-by-contract/`. The seed contains:
 
 - This SKILL.md
 - `registry.json` — the initial category catalog
@@ -187,4 +187,4 @@ The regenerated skill starts with the seed's registry (17 categories, all known 
 
 ## Seed Reference
 
-See `cbtdag/references/seed__evolution-by-contract/` for regeneration instructions.
+See `taskdagger/references/seed__evolution-by-contract/` for regeneration instructions.

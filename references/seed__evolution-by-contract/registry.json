@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
   "generated": "2026-07-26",
-  "generated_by": "cbtdag seed",
+  "generated_by": "taskdagger seed",
   "description": "Evolution by Contract — capability category registry. Every category has a frozen abstract interface. Implementations satisfy it structurally and pass the validation suite.",
   "stability_tiers": {
     "stable": "Interface is frozen. Breaking changes require a major version bump and migration guide.",

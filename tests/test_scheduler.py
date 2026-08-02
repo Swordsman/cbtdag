@@ -5,7 +5,7 @@ from unittest.mock import patch, MagicMock
 
 import sys
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from cbtdag_scheduler import Scheduler, run_scheduler
+from taskdagger_scheduler import Scheduler, run_scheduler
 
 
 FOUR_FILE_DAG = {

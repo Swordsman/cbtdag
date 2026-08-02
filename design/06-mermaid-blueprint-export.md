@@ -6,7 +6,7 @@
 **Authoring CLI:** Hermes Agent (DeepSeek deepseek-v4-pro)
 **Session ID:** deepseek-v4-pro-2026-07-26
 
-> **Status:** Design spec. A lightweight, text-based visualization mode for cbtdag blueprints. Complements the full interactive browser renderer. Implemented as a `MermaidSerializer` in the universal library's Serializer category.
+> **Status:** Design spec. A lightweight, text-based visualization mode for taskdagger blueprints. Complements the full interactive browser renderer. Implemented as a `MermaidSerializer` in the universal library's Serializer category.
 
 ---
 
@@ -154,10 +154,10 @@ class MermaidBlueprintSerializer:
         """
 ```
 
-### Usage in cbtdag Pipeline
+### Usage in taskdagger Pipeline
 
 ```
-cbtdag design → BlueprintState → MermaidBlueprintSerializer → .md file in design/
+taskdagger design → BlueprintState → MermaidBlueprintSerializer → .md file in design/
 ```
 
 During the design phase, every committed blueprint state gets an auto-generated Mermaid export written alongside it. The design doc includes the diagram inline. When the human shares the design doc, the diagram travels with it — no separate tool needed.

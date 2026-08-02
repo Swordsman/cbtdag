@@ -6,7 +6,7 @@
 **Authoring CLI:** Hermes Agent (DeepSeek deepseek-v4-pro); rev 2 by Claude Code
 **Session ID:** deepseek-v4-pro-2026-07-26
 
-> **Status:** Migrated. This document's full content now lives in the Dragonglass repository as `design/01-interface-inventory.md` (github.com/swordsman/dragonglass). It was originally authored here because the Dragonglass design session ran inside the cbtdag project before Dragonglass had its own repository.
+> **Status:** Migrated. This document's full content now lives in the Dragonglass repository as `design/01-interface-inventory.md` (github.com/swordsman/dragonglass). It was originally authored here because the Dragonglass design session ran inside the taskdagger project before Dragonglass had its own repository.
 
 ---
 

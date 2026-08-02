@@ -5,13 +5,13 @@
 
 ## Purpose
 
-This directory is a **seed** — a bootstrap copy of the `evolution-by-contract` companion skill. It lives inside cbtdag so that the skill is always regenerable, even if the live skill is missing or corrupted.
+This directory is a **seed** — a bootstrap copy of the `evolution-by-contract` companion skill. It lives inside taskdagger so that the skill is always regenerable, even if the live skill is missing or corrupted.
 
 ## When to Use the Seed
 
-- **Regeneration:** cbtdag's design phase detects the skill is not installed → reads seed → generates skill → installs it → proceeds.
+- **Regeneration:** taskdagger's design phase detects the skill is not installed → reads seed → generates skill → installs it → proceeds.
 - **Reset:** The live skill has diverged in ways that can't be merged cleanly → delete live skill → regenerate from seed → manually re-add project-specific categories.
-- **First install:** Fresh cbtdag setup, no companion skills installed → seed becomes the initial registry.
+- **First install:** Fresh taskdagger setup, no companion skills installed → seed becomes the initial registry.
 
 ## What the Seed Contains
 

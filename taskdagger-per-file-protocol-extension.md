@@ -1,4 +1,4 @@
-# Should Per-File Worker Isolation Be a First-Class cbtdag Concept?
+# Should Per-File Worker Isolation Be a First-Class taskdagger Concept?
 
 **A critical re-examination of the earlier "semantic specialization" conclusion**
 
@@ -7,11 +7,11 @@
 ## 1. The Original Conclusion Was Wrong
 
 In `per-file-analysis.md`, I concluded that per-file worker isolation "maps
-cleanly onto cbtdag without requiring architectural extensions — it is a
+cleanly onto taskdagger without requiring architectural extensions — it is a
 semantic specialization." This was a defensive position that protected the
 status quo at the cost of missing a genuine architectural insight.
 
-**The core question**: Should cbtdag's contract model be *file-centric*
+**The core question**: Should taskdagger's contract model be *file-centric*
 (contracts describe what a file exports/imports) rather than *edge-centric*
 (contracts describe what crosses a task dependency)?
 
@@ -25,7 +25,7 @@ that loses information.
 
 ### 2.1 Files Are the Atomic Unit of Software
 
-Every cbtdag task produces files and consumes files. The `output_artifacts` and
+Every taskdagger task produces files and consumes files. The `output_artifacts` and
 `input_artifacts` fields on every task are already file paths. But these fields
 are metadata — they carry no contractual weight. The contract lives on the DAG
 edge, not on the file.
@@ -37,7 +37,7 @@ This is a mismatch. In real software engineering:
 - A TypeScript `.d.ts` file IS a contract
 - A Protobuf `.proto` file IS a contract
 
-By placing the contract on the edge rather than on the file, cbtdag forces every
+By placing the contract on the edge rather than on the file, taskdagger forces every
 consumer of a file to duplicate what that file exports. If three tasks all
 import from `token-types.ts`, that file's interface is specified three times
 (once per incoming edge contract) instead of once (on the file itself).
@@ -48,7 +48,7 @@ task-specific re-description.
 
 ### 2.2 The Edge Model Loses Granularity
 
-In the current cbtdag model, a task has a single set of `provides` contracts
+In the current taskdagger model, a task has a single set of `provides` contracts
 and a single set of `requires` contracts. If a task produces two files with
 very different interfaces (say, a public API module and an internal utility),
 both share the same contract specification.
@@ -105,7 +105,7 @@ agent must import from a special stub path. With file-level stubs:
 - io-shield's lock/unlock mechanism naturally handles the replacement
 
 This eliminates the entire "stub path translation" problem that the current
-cbtdag spec wrestles with (see `claude_code_invocation_patterns.md` section on
+taskdagger spec wrestles with (see `claude_code_invocation_patterns.md` section on
 stub usage patterns).
 
 ---
@@ -522,7 +522,7 @@ graph in addition to the task dependency graph.
 
 ## 9. Addressing the Original "Rejected Approaches" Section
 
-The cbtdag spec has a prominent "Rejected Approaches" section that explicitly
+The taskdagger spec has a prominent "Rejected Approaches" section that explicitly
 rejects several ideas. Let me check whether file-first contracts would
 contradict any of these:
 
@@ -609,7 +609,7 @@ io-shield backend is one possible implementation, not baked into the schema.
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│                   CBTDAG CORE PROTOCOL                           │
+│                   TASKDAGGER CORE PROTOCOL                           │
 ├─────────────────────────────────────────────────────────────────┤
 │  tasks[]        — Units of work                                  │
 │  contracts[]    — Interface specifications (file-level or edge)  │
@@ -638,9 +638,9 @@ io-shield backend is one possible implementation, not baked into the schema.
 | `contracts_spec.md` | Add `file_id` field to contracts. Allow `signature.exports` format. |
 | `chunks_spec.md` | No change — chunk model is unchanged. |
 | `progress_tracking_schema.md` | Add `FileState` object (parallel to `TaskState`, `ContractState`, `ChunkState`). Add `file_access` metrics. |
-| `cbtdag_executor_spec.md` | Add `FileAccessLayer` section. Add file locking to pre/post task hooks. Add file hash verification to chunk verification. |
+| `taskdagger_executor_spec.md` | Add `FileAccessLayer` section. Add file locking to pre/post task hooks. Add file hash verification to chunk verification. |
 | `resource_manifest_spec.md` | Add `file_access.backend` configuration. Add `file_access.backends.io_shield` settings (TTL, heartbeat interval). |
-| `cbtdag-cli.py` | Add `files` command group. Add `file <file-id>`, `file-contract <file-id>`, `file-lock <file-id>`, `file-status`. |
+| `taskdagger-cli.py` | Add `files` command group. Add `file <file-id>`, `file-contract <file-id>`, `file-lock <file-id>`, `file-status`. |
 | `after_action_report_spec.md` | Add file-level metrics (file lock contention, file hash verification failures, file contract accuracy). |
 | `claude_code_invocation_patterns.md` | Add file-level prompt patterns. The agent sees file contracts instead of edge contracts. |
 
@@ -650,14 +650,14 @@ io-shield backend is one possible implementation, not baked into the schema.
 
 ### The Honest Assessment
 
-**The file-first model SHOULD be a first-class concept in the cbtdag protocol,
+**The file-first model SHOULD be a first-class concept in the taskdagger protocol,
 not a semantic specialization layered on top.**
 
 The reasons:
 
 1. **Files are the natural unit of interface.** Every software project has
    files. Every file has an interface (its exports). Placing contracts on
-   files rather than edges aligns cbtdag with how software actually works.
+   files rather than edges aligns taskdagger with how software actually works.
 
 2. **File-level readiness is strictly more precise.** A task waiting on an
    upstream task that produces five files shouldn't block on all five if it

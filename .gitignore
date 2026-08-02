@@ -1,5 +1,5 @@
 dist/*
-!dist/cbtdag.skill
+!dist/taskdagger.skill
 __pycache__/
 *.pyc
-.cbtdag/
+.taskdagger/

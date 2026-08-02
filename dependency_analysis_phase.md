@@ -5,9 +5,9 @@
 
 ## OVERVIEW
 
-This document specifies the **Dependency Analysis Phase** for cbtdag — an optional but recommended step between DAG generation and execution.
+This document specifies the **Dependency Analysis Phase** for taskdagger — an optional but recommended step between DAG generation and execution.
 
-**Purpose:** Identify external libraries that can simplify or accelerate task implementation, with three cbtdag-specific additions over tdag's analysis:
+**Purpose:** Identify external libraries that can simplify or accelerate task implementation, with three taskdagger-specific additions over tdag's analysis:
 
 1. **Contract-aware recommendations**: When a library has built-in types or schemas that can serve directly as contract definitions or can generate them, note this.
 2. **Stub generation libraries**: When a task's required contracts will be stubbed during parallel build, identify libraries that generate runnable stubs from type signatures.
@@ -18,7 +18,7 @@ This document specifies the **Dependency Analysis Phase** for cbtdag — an opti
 2. **Counter AI bias**: LLMs default to "roll everything from scratch" — this explicitly prompts for library consideration
 3. **Late binding**: Dependency decisions can change per-environment without regenerating the DAG
 4. **Transparency**: Library suggestions are visible and reviewable before execution
-5. **Contract alignment**: In cbtdag, the library choice affects contract format — a Zod schema IS a runnable contract spec; a plain interface is not
+5. **Contract alignment**: In taskdagger, the library choice affects contract format — a Zod schema IS a runnable contract spec; a plain interface is not
 
 ═══════════════════════════════════════════════════════════════
 
@@ -31,7 +31,7 @@ This document specifies the **Dependency Analysis Phase** for cbtdag — an opti
                       │
                       ▼
 ┌─────────────────────────────────────────────────────────────┐
-│  cbtdag Orchestrator                                        │
+│  taskdagger Orchestrator                                        │
 │  (Generates clean DAG + contracts — no library assumptions) │
 └─────────────────────┬───────────────────────────────────────┘
                       │
@@ -51,7 +51,7 @@ This document specifies the **Dependency Analysis Phase** for cbtdag — an opti
                       │
                       ▼
 ┌─────────────────────────────────────────────────────────────┐
-│  cbtdag Executor                                            │
+│  taskdagger Executor                                            │
 │  (Uses hints when invoking agents; uses contract_tooling    │
 │   to generate stubs and run fixtures)                       │
 └─────────────────────────────────────────────────────────────┘
@@ -63,7 +63,7 @@ This document specifies the **Dependency Analysis Phase** for cbtdag — an opti
 
 ### Step 1: Load the DAG and Contracts
 
-Read the cbtdag JSON file. Focus on:
+Read the taskdagger JSON file. Focus on:
 - Task descriptions and acceptance criteria
 - Output artifacts (file types, frameworks implied)
 - Queue/subsystem groupings (indicate domains)
@@ -112,7 +112,7 @@ For each candidate library, consider:
    - Minor convenience → Skip
    - Major boilerplate elimination or contract-spec duality → Include
 
-2. **Contract alignment**: Does the library's type system map cleanly to cbtdag contract signatures?
+2. **Contract alignment**: Does the library's type system map cleanly to taskdagger contract signatures?
    - Zod schemas export both TypeScript types and runtime validators — this eliminates a translation step between contract definition and enforcement
    - Pydantic models serve as both contract spec and validation logic in Python
    - Note: if a library is chosen as the contract spec format, this is a high-leverage choice that affects the entire contracts infrastructure, not just one task
@@ -137,7 +137,7 @@ For each candidate library, consider:
 
 ### Step 4: Build the Dependency Map
 
-Create the `dependency_hints` structure (same as tdag) plus the `contract_tooling` structure (cbtdag addition):
+Create the `dependency_hints` structure (same as tdag) plus the `contract_tooling` structure (taskdagger addition):
 
 ```json
 {
@@ -219,9 +219,9 @@ The dependency hints and contract tooling are **additive**. They annotate the DA
 
 ### The Contract Duality Principle
 
-In cbtdag, a library that can serve as both the implementation tool and the contract specification format is more valuable than a library that only helps with implementation. When evaluating candidates, always ask:
+In taskdagger, a library that can serve as both the implementation tool and the contract specification format is more valuable than a library that only helps with implementation. When evaluating candidates, always ask:
 
-> Can this library's type or schema definition serve as the cbtdag contract signature directly?
+> Can this library's type or schema definition serve as the taskdagger contract signature directly?
 
 If yes, the team gets: one source of truth for the interface, runnable validation at both spec and implementation layers, and stubs that are automatically consistent with the contract.
 
@@ -272,7 +272,7 @@ When a chunk's boundary contracts are frozen and consuming chunks start building
 
 **TypeScript / JavaScript**
 
-| Library | Role | Usage in cbtdag |
+| Library | Role | Usage in taskdagger |
 |---------|------|-----------------|
 | `vitest` (`vi.fn()`, `vi.spyOn()`) | Stub functions and partial mocks | Primary stub mechanism for function-type contracts. `const stubFn = vi.fn().mockReturnValue(validContractOutput)` |
 | `@faker-js/faker` | Synthetic fixture data | Generates realistic deterministic data for fixture files. Seed with contract ID hash for reproducibility. |
@@ -282,7 +282,7 @@ When a chunk's boundary contracts are frozen and consuming chunks start building
 
 **Python**
 
-| Library | Role | Usage in cbtdag |
+| Library | Role | Usage in taskdagger |
 |---------|------|-----------------|
 | `pytest-mock` (`mocker.MagicMock()`) | Function and object stubs | Primary stub mechanism. `mock_token = MagicMock(spec=AuthToken)` |
 | `Faker` (python-faker) | Synthetic fixture data | `faker.pystr()`, `faker.unix_time()`, etc. for fixture generation |
@@ -334,7 +334,7 @@ By language, the tools used to run fixture-based contract testing. These must be
 
 **Primary: Vitest**
 
-Recommended for new cbtdag projects. Fast, native ESM, excellent TypeScript support.
+Recommended for new taskdagger projects. Fast, native ESM, excellent TypeScript support.
 
 ```json
 {
@@ -460,10 +460,10 @@ For projects already using Jest or requiring extensive mocking ecosystems.
 
 ## ANALYSIS PROMPT TEMPLATE
 
-Use this prompt to run dependency analysis on a cbtdag:
+Use this prompt to run dependency analysis on a taskdagger:
 
 ```
-I have a cbtdag (Contract-Based Task DAG) that needs dependency analysis.
+I have a taskdagger (Contract-Based Task DAG) that needs dependency analysis.
 Please review each task and contract and identify external libraries that
 could simplify implementation, serve as contract specifications, generate stubs,
 or run contract fixtures.
@@ -486,7 +486,7 @@ or run contract fixtures.
 - Include install commands
 - Map specific task IDs to their recommended libraries
 
-**cbtdag-specific outputs required:**
+**taskdagger-specific outputs required:**
 1. dependency_hints (same format as tdag, with added contract_role fields)
 2. contract_tooling (new: specifies the contract enforcement stack for this project)
 
@@ -635,7 +635,7 @@ or run contract fixtures.
 ### Reading Dependency Hints
 
 ```python
-def build_cbtdag_execution_context(task_id: str, dag: dict) -> dict:
+def build_taskdagger_execution_context(task_id: str, dag: dict) -> dict:
     task = get_task_by_id(dag, task_id)
 
     hints = dag.get("metadata", {}).get("dependency_hints", {})
@@ -706,11 +706,11 @@ Prefer these libraries over rolling custom implementations unless you have a spe
 
 ## CLI INTEGRATION
 
-The `cbtdag-cli.py` tool can expose dependency hints and contract tooling:
+The `taskdagger-cli.py` tool can expose dependency hints and contract tooling:
 
 ```bash
 # Show libraries for a specific task
-python cbtdag-cli.py --dag task-dag.json libs "(auth).(token).(refresh)"
+python taskdagger-cli.py --dag task-dag.json libs "(auth).(token).(refresh)"
 
 # Output:
 # Libraries for (auth).(token).(refresh):
@@ -722,7 +722,7 @@ python cbtdag-cli.py --dag task-dag.json libs "(auth).(token).(refresh)"
 #     Contract role: fixture_runner
 
 # Show contract tooling for the project
-python cbtdag-cli.py --dag task-dag.json contract-tooling
+python taskdagger-cli.py --dag task-dag.json contract-tooling
 
 # Output:
 # Contract tooling:
