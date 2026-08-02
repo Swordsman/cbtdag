@@ -1,0 +1,96 @@
+# Contracts Reference
+
+A contract lives on a DAG edge (A→B). It specifies what A promises to give B and what B can rely on. Every edge has exactly one contract. Contracts are first-class objects that directly control execution — frozen contracts gate `parallel_ready`.
+
+## Schema
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `id` | string | ✓ | Unique kebab-case ID. Immutable once frozen. |
+| `name` | string | ✓ | Human-readable name. |
+| `type` | enum | ✓ | `interface` (callable signature), `schema` (data shape), `behavioral` (system guarantee) |
+| `parties.provider` | task_id | ✓ | Task producing the output |
+| `parties.consumers` | task_id[] | ✓ | Tasks consuming the output |
+| `definition.language` | string | ✓ | Type language: `typescript`, `python`, `json-schema`, `natural`, etc. |
+| `definition.description` | string | ✓ | What the contract guarantees. Must be sufficient for a builder to implement against without inspecting other tasks. |
+| `definition.signature` | string | opt | Code-level signature. Not required when language is `natural`. |
+| `definition.invariants` | string[] | opt | Behavioral guarantees on every value crossing this edge. |
+| `definition.side_effects` | string[] | ✓ | Side effects provider commits to. Use `["none"]` explicitly when none. Required for parallelism analysis (shared resource writes block parallel execution). |
+| `contract_maturity` | enum | ✓ | `provisional`, `frozen`, `broken`. Controls `parallel_ready`. |
+| `scope` | enum | derived | `internal` (both endpoints same chunk), `boundary` (different chunks). Computed during chunking. |
+| `fixtures` | array | ✓ when frozen | ≥1 happy-path + ≥1 error-case required before freezing. |
+| `stub` | object | opt | `{ generated: bool, path?: string, language?: string }`. Populated by executor after freezing. |
+| `verification_strategy` | enum | ✓ | `type_check`, `schema_validation`, `test_assertion`, `human_review` |
+| `blocking` | bool | ✓ | If true, consumers blocked until contract verified. Always true for boundary contracts in `enforced` mode. |
+
+## Contract types
+
+| Type | Signature field | What it specifies |
+|---|---|---|
+| `interface` | Full callable signature | Function/method: provider exposes callable, consumer invokes it |
+| `schema` | Schema or type definition | Data shape: provider produces data in this shape, consumer reads it |
+| `behavioral` | Not required | System-level guarantee not captured by types alone (e.g., idempotency) |
+
+## Scope rules
+
+| Condition | Scope |
+|---|---|
+| Provider and all consumers in same chunk | `internal` |
+| Provider and ≥1 consumer in different chunks | `boundary` |
+
+Internal: may remain `provisional` during chunk build. Must be resolved before `chunk_verification`.
+Boundary: must be `frozen` before any consuming chunk begins building. This is the primary parallel execution gate.
+
+## Maturity lifecycle
+
+| From | Condition | To |
+|---|---|---|
+| `provisional` | All fixtures pass + stub generated + both parties agree | `frozen` |
+| `provisional` | Consistency check fails or spec error discovered | `broken` |
+| `frozen` | Integration verification reveals gap | `broken` |
+| `broken` | Contract renegotiated | `provisional` |
+
+Frozen contracts are immutable. Any change requires explicit renegotiation → `broken` → renegotiate → `provisional` → re-freeze.
+
+## Fixture schema
+
+```json
+{
+  "label": "string (descriptive name)",
+  "input": { "...": "input data matching contract input type" },
+  "expected_output": { "...": "for happy-path fixtures" },
+  "expected_error": { "...": "for error-case fixtures" },
+  "notes": "optional context",
+  "auto_generated": false
+}
+```
+
+Requirements before freezing:
+- ≥1 fixture with `expected_output` (happy-path)
+- ≥1 fixture with `expected_error` (error-case)
+- All fixtures must be executable (not pseudocode)
+
+## Stub generation
+
+After a contract is frozen, the executor generates a runnable stub:
+- Accepts contracted input type
+- Returns hardcoded happy-path fixture value
+- Raises contracted error for error-case inputs
+- Placed at configured stub path
+
+Stubs let parallel builders test against dependencies without waiting for real implementations.
+
+## Contract hashing (for replay)
+
+Hash = deterministic_hash(signature + invariants + fixtures + side_effects). Used for:
+- Replay cache lookup: if an identical contract was previously fulfilled and verified, skip implementation
+- Cross-project sharing: fulfilled contracts indexed by hash in contract archive
+- Near-match detection: similar hashes suggest warm-start opportunities
+
+## Contracts vs. artifacts vs. edges
+
+- **Artifacts**: files/data objects produced and consumed. Answer "what file?"
+- **Edges**: directed dependency links. Answer "who depends on whom?"
+- **Contracts**: shape, behavior, invariants at a boundary. Answer "what does A promise B?"
+
+Every edge carries exactly one contract. A contract is not the edge — it's the specification on the edge.

@@ -1,0 +1,177 @@
+# Executor Protocol
+
+The executor consumes dag.json and coordinates three-phase execution. It does not plan the work (orchestrator) and does not do the work (workers). It manages phases, tracks state, dispatches work orders, and handles failures.
+
+## Prerequisites
+
+Before execution:
+- dag.json exists and is validated
+- State JSON initialized (all tasks `pending`, all contracts at their DAG-specified maturity, all chunks `pending`)
+- Resource manifest configured (see `manifest.md`) — or defaults used
+- CLI tool (`cbtdag-cli.py`) available for surgical DAG queries
+- Work order output directory configured
+
+## Critical rules
+
+Never load full dag.json into worker context. Use the CLI for surgical queries. Generate self-contained work orders per task (see `work_order_template.md`).
+
+Never do a worker's job for it. Workers are black boxes; intervening damages isolation integrity, corrupts the replay archive, and decimates your token budget. If tempted, or when a worker fails or reports stuck: load `worker_autonomy.md` first.
+
+Before first dispatch (and when resuming after a pause): brief the user on the gameplan — load `build_briefing.md`. If any workers will run in external environments, also load `distributed_execution.md` before dispatch.
+
+## Recursive execution
+
+A chunk with `sub_chunks` (see `chunks.md` → Recursive chunks) is executed by spawning a sub-executor scoped to that chunk's sub-DAG, running the same three-phase protocol internally. The parent occupies that sub-executor's Type 0.
+
+Verification scope does not change with nesting:
+
+- A parent chunk's `chunk_verification` checks the parent's own boundary contracts only — the ones this chunk exposes to *its* siblings/consumers. It does not re-run or re-check the nested internal contracts one level down; those were already verified at their own level, inside the sub-executor's own `chunk_verification`, before that sub-DAG reported back as complete.
+- Nested internal contracts verify once, at the level they were frozen and built at, and never re-verify upward. This is the upward-immutability invariant in operational terms: re-verifying upward would mean the parent needs to understand child internals, which defeats the point of nesting.
+- The parent's `verifying` state cannot be entered until every child chunk has reached `verified` (see `state.md` → Nested chunk state rollup). At that point the parent trusts the children's boundary conformance as given and checks only its own.
+
+## Three-phase execution
+
+### Phase 1: Contract verification
+
+Before build begins, verify all contracts:
+1. All boundary contracts are `frozen`
+2. All frozen contracts have passing fixtures
+3. Cross-contract consistency holds
+4. Stubs generated for all frozen boundary contracts (in `enforced` mode)
+
+If any boundary contract is `provisional`: halt and report. Resolution required before Phase 2.
+
+### Phase 2: Parallel build
+
+Main execution loop:
+
+```
+while tasks remain:
+  1. Query parallel-ready tasks: `cbtdag-cli.py parallel-ready`
+  2. Query chunk status: `cbtdag-cli.py chunk-status`
+  3. For each ready task not yet dispatched:
+     a. Check contract archive for replay hit (hash match)
+     b. If hit: run previous implementation against current fixtures
+        - If pass: mark task complete, skip worker dispatch — but the replayed
+          artifact still goes through chunk verification and integration
+          testing like any other implementation (hash match proves interface
+          equivalence, not semantic equivalence; see work_order_template.md)
+        - If fail, or origin project had different/absent conventions:
+          dispatch with warm start (previous impl attached)
+     c. If no hit: generate work order (see work_order_template.md)
+     d. Dispatch work order to worker (Type 2 if available)
+  4. Collect worker results (done/stuck)
+  5. Update state: `cbtdag-cli.py complete/fail <task-id>`
+  6. Check chunk transitions:
+     - All members complete → run chunk_verification (if this chunk has sub_chunks, see Recursive execution — wait for all children `verified` first)
+     - Verification pass → mark chunk `verified`, expose outputs
+     - Verification fail → mark chunk `failed`, assess blast radius
+  7. Check for contract drift (frozen contract broken by implementation)
+     - Apply drift policy from manifest: notify / halt / continue
+```
+
+### Phase 3: Integration verification
+
+After all chunks verified:
+1. Switch to `sequential_ready` predicate
+2. Run integration verification tasks (cross-chunk composition checks)
+3. Verify boundary contracts against real implementations (not stubs)
+4. Run cross-chunk interaction tests: real chunks composed together, exercising realistic end-to-end paths. Contracts prove each boundary in isolation; this is where emergent interplay effects surface.
+5. Run cross-chunk semantic alignment tests: verify the declared conventions hold end-to-end. Chunks can each pass verification while interpreting a convention oppositely; only end-to-end execution against known-correct expected results eliminates that case.
+6. Generate after-action report (see `aar.md`)
+
+Reality is the final reviewer. Contracts and per-chunk tests encode what was anticipated; the integration phase exists because there is always something that wasn't. Its tests should set up realistic whole-system conditions with exactly one provably correct outcome, so that any misalignment — anticipated or not — registers as a failure.
+
+## Work order dispatch
+
+For each task to be dispatched:
+
+1. `cbtdag-cli.py task {task_id}` — task details
+2. `cbtdag-cli.py task-contracts {task_id}` — provides/requires contracts
+3. `cbtdag-cli.py task-stubs {task_id}` — stub paths for dependencies
+4. Compute contract hashes for provides-contracts
+5. Check contract archive for replay hits
+6. Generate work order .md file (schema in `work_order_template.md`)
+7. Dispatch to worker
+
+Workers report: "done" (with summary) or "stuck" (with blocker description).
+
+## Failure handling
+
+### Task failure
+1. Load `worker_autonomy.md` — ask the worker what went wrong before anything else; unexplained failures usually indicate a faulty contract, not a faulty worker
+2. Check retry budget (from manifest or task metadata)
+3. If retries remain: reset to `ready`, re-dispatch (consider a different model or environment per the autonomy ladder)
+4. If `partial`: re-dispatch with partial context
+5. If exhausted: mark `failed`, check downstream impact, and assess the contract itself for fault
+
+### Chunk failure
+1. Internal failure (member task): retry within chunk; consuming chunks unaffected
+2. Verification failure: diagnose which check failed
+   - Internal composition: rework within chunk, re-verify
+   - Boundary conformance: boundary contract may need renegotiation → `broken`
+3. Boundary contract broken: apply drift policy
+
+### Contract drift
+When a frozen contract transitions to `broken`:
+
+| Policy | Action |
+|---|---|
+| `notify` | Log event, continue execution, flag for review |
+| `halt` | Pause all consumers of this contract |
+| `continue` | Log event, continue (consumers may fail at verification) |
+
+## Chunk gate
+
+A consuming chunk cannot start Phase 2 until producing chunks have either:
+- Been `verified` (real outputs available), OR
+- Published frozen boundary contract stubs (stub-based build)
+
+This is a chunk-level gate, not task-level.
+
+## CLI commands reference
+
+### Queries
+```
+parallel-ready          — tasks ready for parallel build
+sequential-ready        — tasks ready for sequential/integration
+chunk-status            — all chunks with current state
+contract-status         — all contracts with maturity
+task <id>               — full task details
+task-contracts <id>     — provides/requires contracts for a task
+task-stubs <id>         — stub paths for a task's dependencies
+contract <id>           — full contract details
+stub <id>               — stub content for a contract
+chunk <id>              — chunk details
+chunk-members <id>      — tasks in a chunk
+chunk-boundary <id>     — boundary contracts for a chunk
+```
+
+### Mutations
+```
+start <task-id>                      — mark in_progress
+complete <task-id> "summary"         — mark completed
+fail <task-id> "error"               — mark failed
+freeze-contract <id> [--stub-path]   — freeze a contract
+break-contract <id> "reason"         — break a contract
+verify-chunk <id>                    — mark verified
+fail-chunk <id> "reason"             — mark failed
+expose-outputs <id>                  — expose verified chunk outputs
+```
+
+### Contract archive / replay
+```
+contract-hash [id]          — semantic hash(es); no id = all contracts
+archive-save <id>           — store fulfilled contract (--impl-ref, --work-order)
+archive-lookup <id>         — replay check: exact → near-miss → hierarchical children
+replay-report               — batch lookup across the whole DAG (use in build briefing)
+archive-list                — all entries across the archive search path
+archive-info <hash>         — full metadata for one entry
+archive-reindex             — rebuild index.json from entry dirs (self-healing)
+```
+All accept `--json` for machine-readable output. Archive path: `--archive PATH` overrides; default is `{dag_dir}/.cbtdag/contract-archive`, with `$CBTDAG_ARCHIVE` searched as an additional read location (cross-project sharing). Lookup verdicts: `hit`, `hit_convention_mismatch` (treat as warm start), `partial_warm_start:n/m` (coarse miss, fine hits), `warm_start_candidate` (signature match only), `miss`.
+
+### Environment
+```
+export CBTDAG_FILE=/path/to/dag.json    # default dag path
+```
