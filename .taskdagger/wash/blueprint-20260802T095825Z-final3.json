@@ -1,0 +1,98 @@
+{
+  "cycle_id": "blueprint-20260802T095825Z-final3",
+  "phase": "blueprint",
+  "about": "FINAL 3 \u2014 post-merge, aiming at the newest commit and unswept repo surfaces",
+  "started": "2026-08-02T09:58:25.246145+00:00",
+  "state": "clean",
+  "skepticism_after": 20,
+  "emphasis_after": 10,
+  "required_empty_passes": 2,
+  "escalate_after_stalled": 8,
+  "passes": [
+    {
+      "pass": 1,
+      "at": "2026-08-02T09:58:25.292559+00:00",
+      "slot_a": [
+        {
+          "finding": "The required_empty_passes feature reintroduced the termination criterion through its own surface: the flag name in the worker-visible work order command line, the --help string (consecutive empty passes needed to close a cycle), and manifest.md prose \u2014 an agent-loadable reference doc the executor reads before washing",
+          "why_it_matters": "Nine leaks were purged two commits ago; this is the same leak shipped back in the same day by the fix for under-sampling. The washing agent is handed the criterion on the command line it is told to type",
+          "where": "washing_machine.py:900, work_order_template.md:97, manifest.md:152"
+        },
+        {
+          "finding": "skill-packaging SKILL.md validation list omits the base64 decode and end-marker checks",
+          "why_it_matters": "The packaging skill is the instruction set for building the bundle; a builder following it does not know truncated operator notes are a refused build rather than a mystery",
+          "where": ".claude/skills/skill-packaging/SKILL.md:40"
+        },
+        {
+          "finding": "aar.md says every threshold lives in wash.md, but the thresholds were moved out of wash.md when the docs split by audience",
+          "why_it_matters": "Anyone following aar.md to calibrate goes to a file that no longer contains them",
+          "where": "references/aar.md"
+        }
+      ],
+      "slot_b": [
+        {
+          "finding": "Cycle records on disk still allow a determined agent to infer the criterion from a completed cycle",
+          "why_junk": "Known, accepted, and documented in the operator notes as the residual degradation; sealing it needs a design change (records writable-only mid-cycle) that is out of scope and recorded there as such"
+        }
+      ],
+      "slot_c": []
+    },
+    {
+      "pass": 2,
+      "at": "2026-08-02T10:00:08.066154+00:00",
+      "slot_a": [
+        {
+          "finding": "skill/README.md line 21 \u2014 in the shipped bundle \u2014 states the termination criterion in plaintext (sweeping repeatedly until a pass turns up nothing), twenty lines above the paragraph explaining that the operator notes are encoded specifically to keep that criterion away from agents",
+          "why_it_matters": "The leak is in the deliverable itself, and the edit that put it there was aimed at the repo-root README and landed in skill/ through a cwd accident \u2014 the repo-root paragraph it was meant to create does not exist",
+          "where": "skill/README.md:21"
+        },
+        {
+          "finding": "Out-of-scope observations are routed to slot B in both wash.md and the work order (speculation about them goes in B / hunches about it go in B), which contradicts what slot C became when it was repurposed",
+          "why_it_matters": "A worker spotting a cross-boundary smell it cannot verify is the canonical C item \u2014 somebody with better coverage should look \u2014 and B is the trash. Routing it to B buries exactly the signal the executor post-review exists to collect",
+          "where": "wash.md:106, work_order_template.md:120"
+        }
+      ],
+      "slot_b": [
+        {
+          "finding": "cycle state name clean appears in status output after close",
+          "why_junk": "Post-close output is the accepted-degradation surface already documented in the operator notes; mid-cycle status says washing"
+        }
+      ],
+      "slot_c": []
+    },
+    {
+      "pass": 3,
+      "at": "2026-08-02T10:00:25.714432+00:00",
+      "slot_a": [],
+      "slot_b": [
+        {
+          "finding": "repo-root README still lacks the wash paragraph the misdirected edit was meant to add",
+          "why_junk": "Root README is unshipped long-form source material; CLAUDE.md already orients repo agents, and adding public prose about washing is an editorial choice for the author, not a defect"
+        }
+      ],
+      "slot_c": [
+        {
+          "note": "Carried forward, cycle four now: whether escalate_after_stalled earns its place behind the unbalanced-load and restatement signatures. The C pile that never drains is starting to describe itself."
+        }
+      ]
+    },
+    {
+      "pass": 4,
+      "at": "2026-08-02T10:00:52.826321+00:00",
+      "slot_a": [],
+      "slot_b": [
+        {
+          "finding": "__pycache__ reappeared under skill/references from importlib testing",
+          "why_junk": "Triple-guarded: packager excludes it, .gitignore covers it, never tracked. Removed as hygiene, not a defect"
+        },
+        {
+          "finding": "design_phase.md until-the-user-confirms wording resembles the criterion",
+          "why_junk": "It is the human-facing completeness question, a different mechanism explicitly contrasted with washing in the same file; no cycle semantics revealed"
+        }
+      ],
+      "slot_c": []
+    }
+  ],
+  "ran_clean_at": "2026-08-02T10:00:52.826412+00:00",
+  "clean_on_pass": 4
+}

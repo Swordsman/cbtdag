@@ -1,0 +1,42 @@
+{
+  "cycle_id": "blueprint-20260802T043336Z",
+  "phase": "blueprint",
+  "about": "wash threshold recalibration",
+  "started": "2026-08-02T04:33:36.476147+00:00",
+  "state": "clean",
+  "skepticism_after": 20,
+  "escalate_after_stalled": 5,
+  "passes": [
+    {
+      "pass": 1,
+      "at": "2026-08-02T04:33:36.521169+00:00",
+      "slot_a": [
+        {
+          "finding": "SKILL.md critical rule still implies a wash is short and bounded; nothing there prepares a reader for a 20-pass cycle",
+          "why_it_matters": "An executor reading only SKILL.md may abandon a healthy long cycle as pathological",
+          "where": "SKILL.md:46"
+        }
+      ],
+      "slot_b": [
+        {
+          "finding": "The observed-distribution table is anecdotal, not measured",
+          "why_junk": "It is explicitly labelled as observed and used for calibration, not as a spec; withholding it would leave the reader with no calibration at all"
+        }
+      ],
+      "slot_c": []
+    },
+    {
+      "pass": 2,
+      "at": "2026-08-02T04:33:44.396832+00:00",
+      "slot_a": [],
+      "slot_b": [],
+      "slot_c": [
+        {
+          "note": "Recalibration washed clean in 2. The finding was that SKILL.md, read alone, still implied bounded cycles after wash.md had been corrected \u2014 the same class as the earlier design_phase.md contradiction: a summary left asserting what its source no longer says."
+        }
+      ]
+    }
+  ],
+  "ran_clean_at": "2026-08-02T04:33:44.396914+00:00",
+  "clean_on_pass": 2
+}

@@ -1,0 +1,77 @@
+{
+  "cycle_id": "blueprint-20260802T093417Z-480f0f01",
+  "phase": "blueprint",
+  "about": "FINAL 2 \u2014 validation surface and repo hygiene",
+  "started": "2026-08-02T09:34:17.200470+00:00",
+  "state": "clean",
+  "skepticism_after": 20,
+  "emphasis_after": 10,
+  "escalate_after_stalled": 8,
+  "passes": [
+    {
+      "pass": 1,
+      "at": "2026-08-02T09:34:17.244952+00:00",
+      "slot_a": [
+        {
+          "finding": ".cbtdag/wash/ is tracked in git \u2014 9 wash records from this session are committed, and .gitignore does not cover it",
+          "why_it_matters": ".cbtdag is runtime state the skill writes into any project that uses it, like .git or node_modules. Committing it puts session artifacts in the deliverable repo permanently, and every future project using cbtdag will do the same unless the skill says not to",
+          "where": ".gitignore"
+        },
+        {
+          "finding": "The packager never verifies that wash_operator_notes.md actually decodes",
+          "why_it_matters": "It is the one shipped file whose contents are unreadable by inspection. A truncated or hand-edited payload ships silently and the human documentation is simply gone \u2014 exactly the opaque-once-shipped failure the other --check rules exist to prevent",
+          "where": "scripts/package_skill.py"
+        },
+        {
+          "finding": "The operator notes predate the concurrency work: no CBTDAG_WASH_ID, no mention that parallel washes need scoping, and the config section does not say the executor is what applies the thresholds",
+          "where": "references/wash_operator_notes.md",
+          "why_it_matters": "An operator setting up a parallel build reads that file specifically to understand configuration, and it now omits the setting that prevents silent record corruption"
+        }
+      ],
+      "slot_b": [
+        {
+          "finding": "build_briefing.md does not mention wash gates as pause points in the gameplan",
+          "why_junk": "The briefing covers waves and noteworthy jobs; a gate that runs automatically at phase end is not a pause the user chooses between, and listing every automatic step would bury the decisions that need them"
+        }
+      ],
+      "slot_c": []
+    },
+    {
+      "pass": 2,
+      "at": "2026-08-02T09:35:28.834025+00:00",
+      "slot_a": [
+        {
+          "finding": "CLAUDE.md says cycle records land in .cbtdag/wash/ but does not say the directory is gitignored runtime state, and the skill never tells a consuming project to ignore it either",
+          "why_it_matters": "Every project that adopts cbtdag will commit its wash records the same way this repo just did, permanently, unless something says otherwise",
+          "where": "CLAUDE.md and references/wash.md"
+        },
+        {
+          "finding": "The sentinel is defined in scripts/package_skill.py but the operator notes document does not say it must be preserved",
+          "why_it_matters": "Anyone editing the notes and re-encoding without the trailing marker gets a build failure with no indication of what the marker is for",
+          "where": "scripts/package_skill.py SENTINEL"
+        }
+      ],
+      "slot_b": [
+        {
+          "finding": "The decode check assumes the exact wrapper format (| less then EOF)",
+          "why_junk": "It is guarded \u2014 a wrapper that does not match simply is not treated as a base64 doc, and the sentinel check catches any file that claims to be one and is not intact"
+        }
+      ],
+      "slot_c": []
+    },
+    {
+      "pass": 3,
+      "at": "2026-08-02T09:35:45.715675+00:00",
+      "slot_a": [],
+      "slot_b": [
+        {
+          "finding": "wash.md now tells projects to gitignore .cbtdag/, duplicating what CLAUDE.md says",
+          "why_junk": "Different audiences \u2014 CLAUDE.md is for maintainers of this repo, wash.md ships to consuming projects that never see CLAUDE.md"
+        }
+      ],
+      "slot_c": []
+    }
+  ],
+  "ran_clean_at": "2026-08-02T09:35:45.715736+00:00",
+  "clean_on_pass": 3
+}
