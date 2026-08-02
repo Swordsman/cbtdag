@@ -644,10 +644,19 @@ def _print_notices(
 
 
 def _print_already_surfaced(cycle: dict) -> None:
-    """Echo back what is already accounted for, so the clarifier in the question
-    is actionable rather than an appeal to memory."""
-    print("Already accounted for this cycle — no need to raise these again,")
-    print("though a [B] or [C] that turns out to be real can move to [A]:")
+    """Echo back what has been surfaced, as targeting input.
+
+    This list is not a dedup checklist. Handing it over as "things not to repeat"
+    teaches the wrong loop: sweep for what is important, then subtract what you
+    already have. That re-reaches the same salient region every pass and discards
+    most of what it retrieves, and it never gets deeper, because attention was
+    aimed with "important" and "important" points at the same place every time.
+
+    The list is the accumulated set, inverted, to be used as a search term — aim
+    away from it. That is what makes the next pass reach ground the previous ones
+    could not.
+    """
+    print("Surfaced so far. Do not aim here — aim at what these are not:")
     for entry in cycle["passes"]:
         for item in entry["slot_a"]:
             print(f"  [A] {_oneline(item['finding'])}")

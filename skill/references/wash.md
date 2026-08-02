@@ -14,19 +14,27 @@ conjunction:
     important  AND  not-yet-given-consideration-in-this-context
 
 Both halves do work. Without the first you return noise. Without the second you
-return what you were already thinking about — which is the part of your context
-that needed no help.
+return what you were already thinking about — the part of your context that
+needed no help.
 
-The useful property is what happens to a target once you hit it. Naming a
-forgotten thing pulls it out of deep context and into near context. It is now
-considered. It therefore stops satisfying the second half of the conjunction, and
-the same question, asked again, can no longer select it.
+**Where the second half is applied is the entire mechanism.** It is not a filter
+you run over your results. It is part of the search itself.
 
-So each pass is aimed somewhere new by construction. Not because you tried
-harder, not because the wording changed — the previous pass mechanically removed
-its own targets from the target set. Repetition here is not redundancy. Every
-pass searches a strictly different region than the one before it, and that is
-why answering the same question repeatedly is not the waste it looks like.
+Sweeping for everything important and then dropping what you already have is the
+wrong loop. Attention gets aimed with "important", and "important" points at the
+same salient region every time — so you re-retrieve what you already had, discard
+most of it as duplicates, and never reach any deeper. The work is wasted and the
+sweep does not move.
+
+Instead: take everything surfaced so far, invert it, and use *that* as the search
+term. This is what "forgetting/overlooking/etc" means in the question — not
+"important, minus what I have", but "aim where the things I do not have are". The
+accumulated set steers attention away from itself. Each pass therefore reaches
+ground the previous passes could not, and repetition is not redundancy: every
+pass searches a strictly different region than the one before it.
+
+Which is also why the machine echoes back what you have surfaced. That list is
+not a do-not-repeat checklist. It is what you aim away from.
 
 Understanding this should make you better at it. Aim deliberately: at what you
 skimmed, at what you assumed was fine, at what you decided early and never
