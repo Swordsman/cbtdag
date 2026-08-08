@@ -7,28 +7,28 @@ executor wash passes 2 and 10; AAR `README.md`, `session-report.json`
 ## Problem
 
 A tier can contain no integration task, report **31/31 complete** with
-`tasks_failed_permanently: 0`, and ship a product that does not work. That
-happened here. taskdagger has no mechanism preventing it, because "done" is
-defined as every task's own tests passing, and no task owns composition.
+`tasks_failed_permanently: 0`, and have **no gate anywhere in the stack capable of
+seeing whether the UI renders**. That is a structural gap in taskdagger,
+independent of whether it caused a failure in any particular build.
 
-## Evidence
+## Evidence — verified structural gap
 
-**Outcome.** The Dragonglass PoC frontend did not work — **the CSS did not
-render** — and was repaired afterwards by an external model (Kimi), in work that
-never reached the remote. The AAR reports the same build as:
+All of the following is checked against the tree and the AAR, and none of it
+depends on the uncertain anecdote in the next section.
 
-> 31/31 PoC tasks complete. 1299 Python tests, **320 frontend tests across 11
-> files, clean strict typecheck, green production build.**
+- **`e2e/` contains only `.gitkeep`** — scaffolded at G1, never filled, because
+  every `glue.qa.*` task is MVP or Should tier.
+- **7 of 11** frontend test files are mock-based, and **none mounts the app shell
+  against a running backend.** Each worker hand-rolled its own fetch mocks from
+  the frozen REST fixtures.
+- **The executor's end-to-end verification was backend-only** — human note → MCP
+  → sync → REST. That is the AAR's headline demonstration, and it never opened a
+  browser.
+- **No PoC task performs composition verification at all.** The AAR says so
+  itself: *"No PoC task performs that verification — every `glue.qa.*` task is MVP
+  or Should tier — so it was done by the executor. That gap is itself a finding."*
 
-Both statements are true. That is the finding.
-
-**Be precise about the failure class.** This was a *visual* failure, not a
-semantic one — no contract was violated, no interface disagreed with another. The
-last two commits of the build were "Wire live preview + panels + CSS into the
-shell" and "Dark theme stylesheet (K3 pass) — full Obsidian-inspired styling."
-The stylesheet was written and wired. It did not come out on the screen.
-
-Nothing in the entire gate stack can see that:
+Nothing in the gate stack can see rendering:
 
 | Gate | Why it passes a page with no styling |
 |---|---|
@@ -38,7 +38,31 @@ Nothing in the entire gate stack can see that:
 | Contract fixtures | taskdagger contracts are typed interfaces with executable examples. **There is no way to express "it looks right"** in a signature, invariant or fixture. |
 
 So a frontend contract can be perfectly satisfied by something that renders as
-unstyled HTML, and every gate in the protocol will agree it is done.
+unstyled HTML, and every gate in the protocol will agree it is done. **That is
+the finding, and it stands on the four verified points above alone.**
+
+## The motivating anecdote — uncertain, do not rely on it
+
+An earlier revision of this work order asserted that the PoC frontend shipped
+broken with CSS that did not render, and treated that as established. **It is
+not.** The operator's account, in full:
+
+> it might've been that kimi's css didn't render, I'm not really sure what
+> happened, I just know that whatever happened kimi did a lot of front-end work
+
+So what is known is only that an external model (Kimi) did substantial frontend
+work after the build. Whether the taskdagger-produced frontend was broken,
+whether the render failure was in Kimi's own later work, or what the fault
+actually was — none of that is established, and the Kimi work is not on any
+remote branch here to inspect.
+
+This changes nothing about the work order, because the structural gap is verified
+independently. It does mean **no one should cite this as "the build shipped a
+broken frontend"** — that claim has not been checked, and the AAR reports the
+opposite.
+
+If it matters later, it is answerable: find Kimi's frontend work, diff it against
+the build output, and see what it actually changed.
 
 **Why the gates could not catch it.** Verified against the tree:
 
