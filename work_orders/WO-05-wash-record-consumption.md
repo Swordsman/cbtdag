@@ -47,6 +47,48 @@ the wash, clearing ground rather than describing it.
 Design implication: the unit of storage is a **shape with a detector**, not a
 finding. `defect-shapes.md` S1–S9 is the prototype.
 
+### The architecture the executor proposed (transcript 1689)
+
+Not a corpus — a **promotion pipeline**:
+
+```
+raw finding  →  shape  →  mechanical detector (if mechanizable)
+                       →  gate question       (if not)
+```
+
+**Only the last stage ships.** A raw finding is project-specific and worthless
+elsewhere; a shape generalises; a detector runs. Four of the eight shapes
+identified were mechanizable immediately, which the executor called "the
+highest-value slice and a small amount of code."
+
+### Two failure modes to design against — both easy to miss
+
+**Survivorship.** This is the one that quietly ruins the whole idea:
+
+> The KB only records defects that were **found**. Anything that shipped silently
+> never enters, so the corpus systematically **over-represents the catchable and
+> under-represents the dangerous**. […] when a bug surfaces later in the
+> lifecycle, file it retroactively against the phase that should have caught it.
+> Otherwise you're **training on your successes**.
+
+So the pipeline needs a back-channel: a defect found at integration, in
+production, or by a user must be filable against the phase that should have
+caught it, not only against where it was noticed. Without that, the KB gets
+progressively more confident about exactly the defect classes that were never the
+problem.
+
+**Slot B is the half that generalises best.** Currently the underrated slot:
+
+> Rejected findings carry judgment **with rationale** — "considered renegotiating
+> the frozen fixture, rejected because it invalidates the hash for seven
+> consumers, recorded as interpretation instead." That's **precedent**, and it's
+> more directly reusable than slot A, because **the next executor faces the same
+> decision rather than the same bug.** A KB that only harvests slot A throws away
+> the half that generalizes best.
+
+Any reader or schema built here must treat B as first-class. The obvious
+implementation — harvest slot A, ignore the rest — is the wrong one.
+
 ## Problem
 
 Two halves of the same gap. Wash records are written and never read; AARs are

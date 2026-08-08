@@ -51,7 +51,8 @@ Five requirements follow directly:
 2. **Proper stop boundaries**, specified rather than emergent.
 3. **Categorise findings by when they must be caught**: what must be surfaced
    *before* a freeze versus what can safely be intercepted at build time. A wash
-   that cannot tell these apart cannot be scoped.
+   that cannot tell these apart cannot be scoped. **The executor answered this
+   directly — see below; it does not need re-deriving.**
 4. **Better washing during design and DAG construction**, which is where the
    defects should have been caught.
 5. **A pass/token budget and executor oversight**, because a worker wash with
@@ -74,6 +75,50 @@ steered it away from the very region the defects were in.
 That is why WO-01's semantic validators matter to this work order: they change
 what the wash is aiming away *from*. Run checks before the wash, never inject
 their findings into it.
+
+The executor's phrasing is worth keeping: **"The DAG was structurally immaculate
+and semantically broken."** And on the fixture gate specifically — *"It validated
+that fixtures **exist**, never that they're **satisfiable**. That's the
+`tsc`/`stderr` defect sitting inside the validation that was supposed to catch
+it."*
+
+### Answering requirement 3 — surfaced beforehand vs intercepted at build time
+
+Also already answered, in the same reply (transcript 1679). Do not re-derive it.
+
+| Defect | Catchable pre-freeze? |
+|---|---|
+| `raw_frontmatter` missing | **Yes** — three contracts, one data flow, pure inspection |
+| `read-note` `title` | **Yes** — signature contradicts its own invariant, one contract |
+| `DocumentStore.search` | **Yes** — contract vs vendored `registry.json`, both in-repo |
+| MCP SDK shape | **No** — requires installing `mcp` and introspecting |
+| `data-href` stripped | **No** — the sanitizer allowlist did not exist yet; F9 chose it later |
+| `tsc` writes stdout | **No** — requires running `tsc` |
+
+> the blueprint wash could have caught **at most three of six**, and those three
+> are precisely the ones a *linter* catches better than a sweep. Field-flow
+> inconsistency isn't an attention gap — it's a mechanical invariant. **You don't
+> sweep for it.**
+
+The rule that follows, and it is the answer to the requirement:
+
+- **Documentary defects must die before freeze.** They are immutable afterwards
+  and they are mechanically detectable. Assembly validation gains field-flow,
+  intra-contract coherence, and ABC conformance → **WO-01**.
+- **Empirical defects cannot be caught before freeze at all.** The instrument is
+  a freeze-time smoke probe plus the worker instruction to report `stuck` rather
+  than shim → **WO-02**. The one place that instruction was given is the one
+  empirical defect caught cleanly and early.
+
+So the wash is responsible for **neither category**. That is what makes it
+scopeable: it stops being the safety net for defect classes that have better
+instruments, and becomes what `wash.md` says it is — a sweep for what attention
+missed.
+
+### On the budget unit
+
+> Passes are a bad proxy: **37 passes in a 20k context is cheap, in a 500k context
+> it's ruinous. Same number, two orders of magnitude apart.**
 
 ---
 

@@ -74,6 +74,19 @@ requirements, so contract authors write to them rather than discovering them.
 - `python3 -m pytest tests/` passes.
 - `python3 scripts/package_skill.py --check` passes.
 
+## Note: the executor offered to build this and was never taken up on it
+
+Closing line of transcript 1679:
+
+> I can turn the three documentary checks into actual validation code against
+> `dag.json` if you want it as an artifact rather than a conclusion — **the
+> field-flow one would have flagged `raw_frontmatter` in about ten lines.**
+
+The session ended before that happened. Treat "ten lines" as the real scale of
+the field-flow check: this work order is not a research task, and the three
+documentary checks are small. If any part of it starts looking large, that is a
+signal the scope has drifted past what the evidence supports.
+
 ## Notes
 
 The ABC check needs the category registry to resolve the ABC. In Dragonglass that

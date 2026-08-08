@@ -296,6 +296,35 @@ Cited by line number; full text in the transcript.
 | 932 | Drone origin: subagents each "pilot their own deepseek api instance like a little remote control drone… the token burn is inside deepseek but each deepseek is directly piloted by a sonnet or opus", to "preserve your quota so you have a hope of finishing this" | WO-16 |
 | 1783 | The 19-file read: "could have concatenated all of those via bash into a single call, or at least a small handful, like maybe 3" | WO-13 |
 
+### The catchability split — the executor's answer, worth having in full
+
+Transcript 1679 answers "surfaced beforehand vs intercepted at build time"
+concretely, per defect:
+
+| Defect | Catchable pre-freeze? |
+|---|---|
+| `raw_frontmatter` missing | **Yes** — three contracts, one data flow, pure inspection |
+| `read-note` `title` | **Yes** — signature contradicts its own invariant, one contract |
+| `DocumentStore.search` | **Yes** — contract vs vendored `registry.json`, both in-repo |
+| MCP SDK shape | **No** — requires installing `mcp` and introspecting |
+| `data-href` stripped | **No** — the sanitizer allowlist did not exist yet |
+| `tsc` writes stdout | **No** — requires running `tsc` |
+
+> the blueprint wash could have caught **at most three of six**, and those three
+> are precisely the ones a *linter* catches better than a sweep. Field-flow
+> inconsistency isn't an attention gap — it's a mechanical invariant. **You don't
+> sweep for it.**
+
+Documentary defects must die before freeze (→ WO-01, mechanical). Empirical ones
+cannot be caught before freeze at all (→ WO-02, freeze-time probe plus
+report-`stuck`-not-shim). **The wash owns neither** — which is precisely what
+makes it scopeable.
+
+And on why the structural gate gave false comfort: *"It validated that fixtures
+**exist**, never that they're **satisfiable**. That's the `tsc`/`stderr` defect
+sitting inside the validation that was supposed to catch it."* Or in one line —
+**"The DAG was structurally immaculate and semantically broken."**
+
 **Line 1652 also poses a question this document can answer.** Type 0 asks: the
 blueprint phase *did* run a wash, so "what was wrong with the wash such that it
 didn't catch those failures in advance?" `wash-analysis.md` F4 has it —
