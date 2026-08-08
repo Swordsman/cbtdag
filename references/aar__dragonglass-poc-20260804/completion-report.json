@@ -1,0 +1,55 @@
+{
+  "report_type": "completion",
+  "project_id": "dragonglass",
+  "generated_at": "2026-08-04T03:30:21.107297+00:00",
+  "phase_reported": "PoC (tier 1 of 5); MVP/Should/Nice/Thorough not attempted",
+  "summary": {
+    "total_tasks_in_dag": 98,
+    "poc_tasks": 31,
+    "poc_completed": 31,
+    "failed_then_recovered": [
+      "backend.store.notes-schema",
+      "frontend.search.full-text"
+    ],
+    "skipped": 0,
+    "total_contracts": 63,
+    "contracts_frozen_at_start": 29,
+    "contracts_frozen_at_end": 31,
+    "contracts_renegotiated": [
+      "contract-store-notes",
+      "contract-mcp-read-note"
+    ],
+    "contracts_amended_provisional": [
+      "contract-ui-wikilink-render"
+    ],
+    "contracts_reinterpreted_not_changed": [
+      "contract-scaffold-frontend-build",
+      "contract-mcp-server-core"
+    ]
+  },
+  "contract_accuracy_score": 0.793,
+  "contract_accuracy_note": "6 of 29 frozen contracts were defective as written (3 renegotiated/amended, 2 reinterpreted, 1 work-order-level). Score = fraction of frozen contracts that held unmodified.",
+  "parallelism_achieved": {
+    "theoretical_max_parallel_chunks": 4,
+    "actual_max_parallel_chunks": 3,
+    "max_simultaneous_workers": 9,
+    "waves_executed": 6,
+    "pools_run_concurrently": "backend and frontend throughout waves 3-6; frontend never read backend source"
+  },
+  "stub_accuracy": {
+    "stubs_generated": 0,
+    "note": "spec-only mode emits no stubs. Parallel readiness was contract-mediated by executor judgement, which is formally outside executor.md's chunk gate (see key_learnings)."
+  },
+  "semantic_alignment_retrospective": {
+    "conventions_declared": 18,
+    "misalignments_caught_at_dag_assembly": 0,
+    "misalignments_caught_by_executor_wash": 3,
+    "misalignments_caught_by_workers_at_build_time": 3,
+    "misalignments_caught_at_integration": 1,
+    "conventions_that_should_have_been_declared": [
+      "precedence between a convention and a frozen contract when they disagree (hit 3 times: reject() deferred-vs-builtin, ABC method vocabulary, conv-pagination vs rest-search limits)",
+      "whether metadata.ebc_category implies isinstance attestation or is an organisational label (only 1 of 63 contracts actually mandated attestation)",
+      "boot ordering for bidirectional sync: flush-before-ingest, else unflushed agent writes are destroyed"
+    ]
+  }
+}

@@ -1,0 +1,207 @@
+{
+  "cycle_id": "worker-20260802T213323Z-worker-b",
+  "phase": "worker",
+  "about": "backend.store.notes-schema",
+  "started": "2026-08-02T21:33:23.042864+00:00",
+  "state": "washing",
+  "skepticism_after": 20,
+  "emphasis_after": 10,
+  "confidence": 1,
+  "escalate_after_stalled": 8,
+  "passes": [
+    {
+      "pass": 1,
+      "at": "2026-08-02T21:35:23.333069+00:00",
+      "slot_a": [
+        {
+          "finding": "put() can silently corrupt the frontmatter dict for non-string keys and tuples, violating the contract's central round-trip invariant. json.dumps({1: 'a'}) -> '{\"1\": \"a\"}' -> loads -> {'1': 'a'}: an int key becomes a str key. YAML frontmatter routinely produces int keys (`1: value`) and pyyaml can produce tuples, which become lists. Nothing in _encode catches this, so put/get returns a DIFFERENT dict with no error at all.",
+          "why_it_matters": "Invariant 1 of contract-store-notes is 'put/get round-trips frontmatter dict, body string byte-identically'. A lossy path that raises nothing is the worst failure mode: fifteen consumers, including glue.sync.db-to-vault, would write back frontmatter that differs from what they read. My existing tests only used string keys, so they never touched it.",
+          "where": "src/dragonglass/core/store/notes.py :: _encode(), frontmatter json.dumps block"
+        },
+        {
+          "finding": "No test asserts that list() returns fully-inflated NoteRecords. search() has test_search_returns_fully_inflated_records; list() has no equivalent. Only path/modified_at/title are ever inspected on list() output.",
+          "why_it_matters": "This is exactly the point where the frozen contract (list -> list[NoteRecord]) diverges from the DocumentStore ABC docstring (list -> list[DocumentSummary], 'id + title + updated_at'). An implementation that returned trimmed summaries would satisfy every ordering, filter and pagination test I wrote. A deliberate divergence needs a test pinning it, not just a docstring.",
+          "where": "tests/core/test_notes_store.py :: TestListOrdering / TestListFilters"
+        },
+        {
+          "finding": "The deliberate decision NOT to enforce the .md extension on note paths is undocumented. conv-paths says 'note paths carry the .md extension in APIs and storage', and _validate_note_path silently accepts 'attachments/img.png' (there is even a test asserting it is accepted) with no comment saying why.",
+          "why_it_matters": "conv-paths is listed as an authoritative interpretation I must not guess about. Leaving the omission silent makes a considered call read as an oversight to the chunk verifier, and leaves the next worker unsure whether tightening it is a fix or a regression.",
+          "where": "src/dragonglass/core/store/notes.py :: _validate_note_path docstring"
+        }
+      ],
+      "slot_b": [
+        {
+          "finding": "put() should hard-reject any path not ending in .md, per conv-paths.",
+          "why_junk": "Over-strict beyond the contract. The only error fixture is escape-related; no invariant mentions the extension. Rejecting inputs the contract permits is itself a contract violation, and .canvas / attachment paths plausibly need storing. Documenting the choice is the right resolution, not enforcing it."
+        },
+        {
+          "finding": "search() should call FTS5 / SearchProvider so results are ranked properly.",
+          "why_junk": "Explicitly forbidden by the contract and by conv-layering: a layer-1 store must not import a layer-2 category. FTS5Search serves REST and MCP; this method exists only to satisfy the DocumentStore ABC."
+        },
+        {
+          "finding": "The tag filter should expand hierarchically so tag='proj' also matches 'proj/sub'.",
+          "why_junk": "Hierarchical tag expansion is backend.store.tags-schema's job. Exact match is the predictable layer-1 primitive; guessing at expansion here would double-implement a neighbouring task's semantics."
+        },
+        {
+          "finding": "open_store() should set journal_mode=WAL.",
+          "why_junk": "Pragmas belong to backend.store.wal-mode, a separate task running right now. Setting the same knob from two places is how they end up fighting."
+        }
+      ],
+      "slot_c": [
+        {
+          "note": "The DocumentStore category ABC documents search() as returning a SearchResult with .items/.total_count and list() as returning DocumentSummary; contract-store-notes freezes both as plain list[NoteRecord]. My contract wins inside my wall and isinstance still attests, but a consumer written against the generic category shape will be surprised."
+        },
+        {
+          "note": "tags are denormalised into a JSON column here; backend.store.tags-schema will presumably add a normalised tags table. Whoever owns that must keep the two in sync on put(), which is a write path in my file."
+        },
+        {
+          "note": "put() is autocommit-per-row (isolation_level=None). A full-vault sync doing thousands of puts will fsync per note. Batching is a caller-side BEGIN, but no consumer contract mentions it."
+        }
+      ]
+    },
+    {
+      "pass": 2,
+      "at": "2026-08-02T21:36:26.136968+00:00",
+      "slot_a": [
+        {
+          "finding": "NoteRecord's dataclass signature does not match the frozen one. The contract spells out exactly which fields have defaults: 'NoteRecord: dataclass(path, title, frontmatter, body, tags, created_at, modified_at, size_bytes, raw_frontmatter=None, dirty=False)'. Only the last two carry defaults. I gave defaults to six more (frontmatter=dict, body='', tags=list, created_at='', modified_at='', size_bytes=0), so NoteRecord(path='a.md', title='A') constructs happily in my version and would be a TypeError under the frozen signature.",
+          "why_it_matters": "The hash cbc9af9e9f8c2637 was frozen over this exact signature and fifteen consumers code against it. Worse than the mismatch itself: my defaults are all invalid values. created_at='' fails conv-timestamps, so a consumer who forgets a field gets a record that constructs silently and only explodes at put(), far from the mistake. Required-means-required is the whole point of the frozen shape.",
+          "where": "src/dragonglass/core/store/notes.py :: NoteRecord field declarations; tests/core/test_notes_store.py :: test_note_record_field_order_and_defaults_match_the_contract (asserts the two real defaults but never asserts the other eight have NONE)"
+        },
+        {
+          "finding": "Acceptance criterion 6 says 'Full test suite (unit tests + all provided-contract fixtures) passes', but the dispatch forbids running the whole suite because four other workers have half-written files in the tree. I ran only my own file, so I have not actually verified criterion 6 as written, and I had not checked the two already-complete neighbours (tests/test_repo_layout.py, tests/test_scaffold.py) whose invariants my artifacts could plausibly break: 'no index.db anywhere in the repo' and 'no files under src/ outside the frozen package dirs'.",
+          "why_it_matters": "My test suite creates SQLite databases. If any fixture had leaked one into the repo tree, the vault-runtime-data invariant would break a neighbouring, already-passing task. Verified directly against the filesystem instead of by running their files: no *.db / *.db-wal / *.db-shm / .dragonglass exists anywhere in the tree, and src/dragonglass/core/store/notes.py sits inside a frozen package dir. The gap was that I asserted the invariant in prose without checking it.",
+          "where": "tests/core/test_notes_store.py (all db fixtures) vs tests/test_repo_layout.py :: TestVaultRuntimeDataInvariant, test_src_contains_no_files_outside_frozen_packages"
+        }
+      ],
+      "slot_b": [
+        {
+          "finding": "get() on a closed store raises sqlite3.ProgrammingError instead of returning None, violating 'get on missing path returns None (no exception)'.",
+          "why_junk": "The invariant is about a missing PATH, not a closed store. Swallowing a closed-connection error into None would turn a wiring bug into silently empty results for every read - exactly the failure mode health_check() exists to surface loudly. Leaving it to raise is correct."
+        },
+        {
+          "finding": "put() should reject paths under .dragonglass/ and .obsidian/ since conv-sync-conflict excludes them from sync.",
+          "why_junk": "conv-sync-conflict governs what the SYNC ENGINE walks, not what the store will accept as a key. Encoding a sync-side exclusion list into a layer-1 store's write validation puts the same rule in two places, and the store has no vault to check against anyway."
+        },
+        {
+          "finding": "Add a dirty=True filter to list()/count() so sync can find un-synced notes.",
+          "why_junk": "Not in the frozen signature. list(limit, offset, tag, modified_since) and count(tag, modified_since) are exactly what fifteen consumers were frozen against; adding a parameter is a contract change, not an implementation detail."
+        }
+      ],
+      "slot_c": [
+        {
+          "note": "NoteRecord carries dirty, and conv-sync-conflict says the DB is authoritative for API reads between sync passes, but nothing in contract-store-notes says who sets or clears dirty. glue.sync.* will have to define that lifecycle."
+        },
+        {
+          "note": "size_bytes is stored but never cross-checked against len(body) or against the vault file. It is presumably the on-disk size including the frontmatter block; if a consumer assumes it equals len(body.encode()), it will be wrong for every note with frontmatter."
+        }
+      ]
+    },
+    {
+      "pass": 3,
+      "at": "2026-08-02T21:37:15.355343+00:00",
+      "slot_a": [
+        {
+          "finding": "test_ordering_is_a_total_order_independent_of_insert_order does not test what its name claims. It re-puts the existing records in reverse, but put() is an ON CONFLICT DO UPDATE, which preserves each row's rowid. Physical row order therefore never changes, so the test cannot detect an implementation that fell back on insertion order. The only real varying-insert-order coverage is the corpus fixture's single hand-shuffled ordering.",
+          "why_it_matters": "'list sorted modified_at desc, tie-break path asc' is a contract invariant, and the classic way to break it is to omit ORDER BY and get insertion order that happens to look right. A test named for that failure mode that structurally cannot see it is worse than no test: it makes the gap look covered.",
+          "where": "tests/core/test_notes_store.py :: TestListOrdering.test_ordering_is_a_total_order_independent_of_insert_order"
+        },
+        {
+          "finding": "The default limit=50 is only verified by inspect.signature, never behaviourally. No test puts more than 50 notes and asserts that a bare list() returns exactly 50.",
+          "why_it_matters": "The signature default and the SQL that consumes it are two different things; a store that read the default but passed -1 through to LIMIT would pass the introspection test and hand a REST endpoint the entire vault. The corpus is six notes, so every pagination test runs below the default and never exercises the cap.",
+          "where": "tests/core/test_notes_store.py :: TestListPagination.test_default_limit_is_fifty"
+        },
+        {
+          "finding": "I set check_same_thread=False and added an RLock so a FastAPI worker pool can share one store, then never tested concurrent access. Passing check_same_thread=False actively removes the sqlite3 module's own guard rail; if my locking is wrong, the failure mode is silent corruption rather than a clear exception.",
+          "why_it_matters": "This is capability I introduced beyond the contract, so its correctness is mine to demonstrate. backend.rest.notes-list and the MCP server will both hit this store from more than one thread. An untested claim of thread-safety in a docstring is exactly the kind of thing downstream tasks take on faith.",
+          "where": "src/dragonglass/core/store/notes.py :: SQLiteDocumentStore.__init__ (check_same_thread=False, self._lock); no corresponding test"
+        }
+      ],
+      "slot_b": [
+        {
+          "finding": "validate()'s empty-search-doesnt-crash check is vacuous because search('') short-circuits to [] before touching SQL.",
+          "why_junk": "The check asserts exactly what its name says - search('') returns a list and does not raise - and that short-circuit IS the implementation being validated. Making it hit SQL to feel more thorough would test a code path that deliberately does not exist."
+        },
+        {
+          "finding": "_decode should defend against a tags/frontmatter column holding non-list/non-dict JSON.",
+          "why_junk": "_decode only ever reads what _encode wrote, and _encode already rejects anything that is not a dict / list-of-str. Adding read-side validation for a state the write side makes unreachable is defensive code with no reachable branch, and it would mask genuine external corruption behind a friendlier exception rather than surfacing it."
+        },
+        {
+          "finding": "list()/count() should validate that tag and modified_since are not passed positionally in the wrong order.",
+          "why_junk": "Python cannot distinguish this, and the frozen signature puts them in a fixed order. A tag that parses as a timestamp or vice versa is not a real confusion; _validate_timestamp already rejects a tag passed as modified_since."
+        }
+      ],
+      "slot_c": [
+        {
+          "note": "Nothing prevents another process from writing malformed JSON into the frontmatter/tags columns; _decode would then raise json.JSONDecodeError out of get()/list(). Whether the store should quarantine such rows is a project-level durability question, not something contract-store-notes speaks to."
+        },
+        {
+          "note": "The notes_modified_at_idx index is (modified_at DESC, path ASC) to serve list(). backend.index.fts5 and backend.store.tags-schema will add their own indexes to the same table; nobody owns the overall index budget for notes."
+        }
+      ]
+    },
+    {
+      "pass": 4,
+      "at": "2026-08-02T21:38:12.491108+00:00",
+      "slot_a": [
+        {
+          "finding": "conv-sync-conflict is one of the seven authoritative conventions in my work order and my component has zero alignment coverage for it. Concretely: put() is an unconditional last-write-wins BY PATH - it never compares rec.modified_at against the stored row - so putting a stale record over a fresher one silently discards the newer content. Nothing in the code or the tests says whether that is correct.",
+          "why_it_matters": "conv-sync-conflict says the strategy is LastWriteWins BY MODIFIED TIMESTAMP. A consumer reading only my code could reasonably assume the store enforces that and skip the check on their side, or conversely assume the store clobbers blindly and add a redundant guard. It is correct that timestamp-based LWW belongs to SyncStrategy at registry layer 3 and not to a layer-1 store, but that is precisely the kind of layering call that has to be written down and pinned by a test rather than left as an accident of implementation.",
+          "where": "src/dragonglass/core/store/notes.py :: SQLiteDocumentStore.put; tests/core/test_notes_store.py (no conv-sync-conflict section)"
+        },
+        {
+          "finding": "validate() on a closed store is untested. The path exists and I believe it degrades gracefully (sqlite3.ProgrammingError subclasses sqlite3.Error, so the schema probe is caught, and the get/search probes are caught by broad excepts), but 'I believe' is doing the work - nothing asserts validate() returns a failing report instead of raising.",
+          "why_it_matters": "validate() is called by wiring_validator at startup and a raise there escapes as a bare sqlite3 error instead of the WiringError with an actionable message that the whole SpeaksProtocol mechanism exists to produce. This is the one method whose contract is 'never explode, always report'.",
+          "where": "src/dragonglass/core/store/notes.py :: SQLiteDocumentStore.validate; tests/core/test_notes_store.py :: TestSpeaksProtocol"
+        }
+      ],
+      "slot_b": [
+        {
+          "finding": "put() should refuse to overwrite a row whose stored modified_at is newer than the incoming record's, to implement LastWriteWins.",
+          "why_junk": "That is SyncStrategy's job at EBC registry layer 3 (conv-sync-conflict names BidirectionalSync + LastWriteWins as the sync strategy). A layer-1 store that silently refused writes would make put() non-total and break every non-sync caller - REST note-put, MCP write-note - that legitimately saves an edit with whatever timestamp it has. The fix is documentation and a test, not behaviour."
+        },
+        {
+          "finding": "tests/core/ needs an __init__.py so pytest can import it unambiguously.",
+          "why_junk": "Not one of my two authorised output artifacts, and unnecessary: pytest's default prepend import mode only needs unique test-file basenames, and test_notes_store.py is unique in this repo. Creating it would also be writing outside my wall while four other workers are live."
+        }
+      ],
+      "slot_c": [
+        {
+          "note": "tests/core/ is a directory several backend tasks will share and it has no __init__.py. If two workers ever land test files with the same basename in different directories, pytest's prepend import mode will fail collection for both. Nobody owns that convention."
+        },
+        {
+          "note": "dragonglass/core/store/__init__.py is forbidden by tests/test_repo_layout.py from containing any import, so there is no package-level re-export of open_store/NoteRecord. Every one of the fifteen consumers must import from dragonglass.core.store.notes directly. That is fine but it is a project-wide ergonomic decision made by a test in another task."
+        }
+      ]
+    },
+    {
+      "pass": 5,
+      "at": "2026-08-03T04:19:36.883805+00:00",
+      "slot_a": [
+        {
+          "finding": "Closing pass after remediation. All ten slot A findings from passes 1-4 are now addressed in code, and one of them was wrong in a way worth recording: I predicted float('inf') would fail the new JSON round-trip check, and it did not. Python's json module round-trips NaN/Infinity faithfully via its own non-standard extension, so the equality check passes while the text written to the frontmatter column is not valid JSON. The real defect was one layer over from where I aimed, and only surfaced because the test was written to assert the outcome rather than the mechanism.",
+          "why_it_matters": "The frontmatter column is read by more than this module - REST will serialise it into JSON responses and any non-Python reader would choke on a bare 'Infinity' token. Fixed at the source with allow_nan=False rather than by relaxing the test to match the code, which was the tempting move once 219 of 220 were green.",
+          "where": "src/dragonglass/core/store/notes.py :: _encode() json.dumps(allow_nan=False); tests/core/test_notes_store.py :: test_frontmatter_that_cannot_survive_json_is_rejected_not_corrupted"
+        }
+      ],
+      "slot_b": [
+        {
+          "finding": "The NaN/Infinity case should have been allowed through since it round-trips correctly in Python, and the test moved to the 'faithful' list.",
+          "why_junk": "That is fixing the test to match the code. Round-tripping within one process is not the bar; the column is shared state read by REST serialisation and by non-Python clients, and 'Infinity' is not a JSON token. Rejecting at write time keeps the invariant true for every reader, not just this one."
+        },
+        {
+          "finding": "Now that NoteRecord has eight required fields, give the test helper's callers defaults back so the suite is less verbose.",
+          "why_junk": "The verbosity is the point and it lives in one helper (make_record) anyway. The frozen signature says which two fields are optional; convenience defaults are exactly what I just removed for making invalid records construct silently."
+        }
+      ],
+      "slot_c": [
+        {
+          "note": "allow_nan=False now guarantees the frontmatter column is standards-valid JSON. No contract states that guarantee, so a later task could reintroduce a lax writer against the same column and nothing would catch it."
+        },
+        {
+          "note": "Acceptance criterion 6 ('full test suite passes') remains unverifiable by me under the dispatch constraint against running the whole suite. Verified by proxy instead: no *.db/.dragonglass anywhere in the tree, and my module sits inside an already-frozen package dir."
+        }
+      ]
+    }
+  ]
+}

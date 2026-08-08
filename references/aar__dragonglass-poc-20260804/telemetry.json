@@ -1,0 +1,236 @@
+{
+  "note": "Subagent token totals as reported by the harness on completion. 'drone' = implementation authored by DeepSeek under a Claude pilot that wrote tests independently.",
+  "workers": [
+    {
+      "task": "glue.scaffold.project-structure",
+      "model": "sonnet",
+      "mode": "direct",
+      "tokens": 102883,
+      "tests": 133
+    },
+    {
+      "task": "glue.scaffold.frontend-build",
+      "model": "sonnet",
+      "mode": "direct",
+      "tokens": 62505,
+      "tests": 11
+    },
+    {
+      "task": "glue.scaffold.python-package",
+      "model": "opus",
+      "mode": "direct",
+      "tokens": 124547,
+      "tests": 322
+    },
+    {
+      "task": "backend.parse.wikilinks-basic",
+      "model": "sonnet",
+      "mode": "direct",
+      "tokens": 89945,
+      "tests": 37
+    },
+    {
+      "task": "frontend.render.markdown-html",
+      "model": "sonnet",
+      "mode": "direct",
+      "tokens": 135074,
+      "tests": 45
+    },
+    {
+      "task": "frontend.panels.backlinks",
+      "model": "sonnet",
+      "mode": "direct",
+      "tokens": 98035,
+      "tests": 21
+    },
+    {
+      "task": "frontend.editor.source-mode",
+      "model": "sonnet",
+      "mode": "direct",
+      "tokens": 122147,
+      "tests": 18
+    },
+    {
+      "task": "frontend.panels.file-explorer",
+      "model": "sonnet",
+      "mode": "direct",
+      "tokens": 117944,
+      "tests": 28
+    },
+    {
+      "task": "frontend.render.wikilink",
+      "model": "sonnet",
+      "mode": "direct",
+      "tokens": 125731,
+      "tests": 26
+    },
+    {
+      "task": "backend.rest.notes-list",
+      "model": "sonnet",
+      "mode": "direct",
+      "tokens": 107268,
+      "tests": 47
+    },
+    {
+      "task": "backend.index.fts5",
+      "model": "sonnet",
+      "mode": "direct",
+      "tokens": 104219,
+      "tests": 48
+    },
+    {
+      "task": "backend.index.links-schema",
+      "model": "sonnet",
+      "mode": "direct",
+      "tokens": 105670,
+      "tests": 35
+    },
+    {
+      "task": "backend.store.wal-mode",
+      "model": "sonnet",
+      "mode": "direct",
+      "tokens": 109609,
+      "tests": 21
+    },
+    {
+      "task": "backend.mcp.search-notes",
+      "model": "sonnet",
+      "mode": "direct",
+      "tokens": 120800,
+      "tests": 18
+    },
+    {
+      "task": "backend.mcp.write-note",
+      "model": "sonnet",
+      "mode": "direct",
+      "tokens": null,
+      "tests": 38,
+      "note": "killed by quota after writing tests; work was complete"
+    },
+    {
+      "task": "backend.rest.note-put",
+      "model": "sonnet",
+      "mode": "direct",
+      "tokens": 128184,
+      "tests": 28
+    },
+    {
+      "task": "frontend.editor.live-preview",
+      "model": "sonnet",
+      "mode": "direct",
+      "tokens": 194390,
+      "tests": 20
+    },
+    {
+      "task": "glue.sync.vault-to-db",
+      "model": "sonnet",
+      "mode": "direct",
+      "tokens": 179442,
+      "tests": 36
+    },
+    {
+      "task": "glue.cli.serve",
+      "model": "sonnet",
+      "mode": "direct",
+      "tokens": 238339,
+      "tests": 36
+    },
+    {
+      "task": "backend.store.notes-schema",
+      "model": "opus",
+      "mode": "direct+wash",
+      "tokens": 166167,
+      "tests": 220
+    },
+    {
+      "task": "backend.parse.frontmatter",
+      "model": "sonnet",
+      "mode": "direct+wash",
+      "tokens": null,
+      "tests": 107,
+      "note": "killed by quota; work was complete"
+    },
+    {
+      "task": "glue.sync.db-to-vault",
+      "model": "sonnet",
+      "mode": "direct+wash",
+      "tokens": 152957,
+      "tests": null
+    },
+    {
+      "task": "frontend.render.callouts",
+      "model": "sonnet+deepseek",
+      "mode": "drone",
+      "tokens": 84423,
+      "tests": 41,
+      "deepseek_rounds": 2
+    },
+    {
+      "task": "frontend.editor.properties-ui",
+      "model": "sonnet+deepseek",
+      "mode": "drone",
+      "tokens": 182006,
+      "tests": 36,
+      "deepseek_rounds": 3
+    },
+    {
+      "task": "backend.mcp.read-note",
+      "model": "sonnet+deepseek",
+      "mode": "drone",
+      "tokens": 120893,
+      "tests": 29,
+      "deepseek_rounds": 1
+    },
+    {
+      "task": "backend.mcp.list-directory",
+      "model": "sonnet+deepseek",
+      "mode": "drone",
+      "tokens": 94408,
+      "tests": 16,
+      "deepseek_rounds": 1
+    },
+    {
+      "task": "backend.rest.search",
+      "model": "sonnet+deepseek",
+      "mode": "drone",
+      "tokens": 86700,
+      "tests": 30,
+      "deepseek_rounds": 1
+    },
+    {
+      "task": "backend.rest.backlinks",
+      "model": "sonnet+deepseek",
+      "mode": "drone",
+      "tokens": 122531,
+      "tests": 23,
+      "deepseek_rounds": 1
+    },
+    {
+      "task": "backend.rest.note-get",
+      "model": "sonnet+deepseek",
+      "mode": "drone",
+      "tokens": 140383,
+      "tests": 37,
+      "deepseek_rounds": 1
+    },
+    {
+      "task": "frontend.search.full-text",
+      "model": "sonnet+deepseek",
+      "mode": "drone",
+      "tokens": 101244,
+      "tests": 32,
+      "deepseek_rounds": 2,
+      "note": "second pilot; first was killed by quota mid-task"
+    }
+  ],
+  "aggregates": {
+    "direct_no_wash_avg_tokens": 109027,
+    "with_worker_wash_avg_tokens": 159562,
+    "wash_overhead_pct": 46,
+    "drone_avg_tokens": 115941,
+    "drone_avg_excluding_retries": 97000,
+    "quota_exhaustion_events": 3,
+    "workers_killed_by_quota": 7,
+    "workers_killed_whose_work_was_salvageable": 3
+  }
+}

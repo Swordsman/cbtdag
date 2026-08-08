@@ -61,8 +61,44 @@ independently. It does mean **no one should cite this as "the build shipped a
 broken frontend"** — that claim has not been checked, and the AAR reports the
 opposite.
 
-If it matters later, it is answerable: find Kimi's frontend work, diff it against
-the build output, and see what it actually changed.
+### OPEN — locate Kimi's frontend work
+
+**Type 0 will find this later.** Recorded so the question stays answerable.
+
+Not present anywhere reachable as of 2026-08-08:
+
+- Not on `dragonglass` `master` (now at `bc4ee36`, which includes the full AAR).
+- Not on any remote branch — `claude/chat-session-tbfvxj`,
+  `claude/cbtdag-dragonglass-scout-73rv4f`, `claude/repo-file-status-3dug1v` and
+  `claude/scout-for-opus-6guowk` all have **0 commits** not in `master`.
+- Not in the AAR corpus; the build it describes predates the work.
+
+What is known, from the executor session transcript:
+
+> line 1783 — *"oh wait actually hold on I had kimi make some stuff let me get
+> that in the repo real quick, there were a few oversights with the frontend it
+> seemed"*
+>
+> line 1791 — *"maybe it would be best at this point to just wrap up the PR and a
+> third session can just compare the two PRs and find a balanced merge between
+> them. I think most of kimi's was frontend anyway and the frontend was pretty
+> barebones and was mostly after PR 4 […] probably not gonna clash much"*
+
+So a second PR was anticipated and there is no sign one was opened. The work may
+exist only in a local clone or another environment.
+
+**What to do when it turns up:**
+
+1. Diff it against `dragonglass` at `bc4ee36` — that is the taskdagger build
+   output, unmodified.
+2. If the changes are substantive CSS or wiring fixes, the frontend did ship
+   broken and this work order's anecdote section can be promoted to evidence.
+3. If they are additive features or polish, the anecdote should be **struck**,
+   and WO-18 continues to stand on the verified structural gap alone.
+
+Either way the work order does not change. This determines only whether
+taskdagger shipped a broken deliverable in this build — worth knowing, not
+load-bearing for the fix.
 
 **Why the gates could not catch it.** Verified against the tree:
 

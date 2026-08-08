@@ -1,0 +1,99 @@
+{
+  "cycle_id": "worker-20260803T104806Z-worker-g",
+  "phase": "worker",
+  "about": "glue.sync.db-to-vault",
+  "started": "2026-08-03T10:48:06.900905+00:00",
+  "state": "clean",
+  "skepticism_after": 20,
+  "emphasis_after": 10,
+  "confidence": 1,
+  "escalate_after_stalled": 8,
+  "passes": [
+    {
+      "pass": 1,
+      "at": "2026-08-03T10:57:18.859690+00:00",
+      "slot_a": [
+        {
+          "finding": "contract-store-notes has no tombstone/soft-delete concept (delete() removes the row outright), yet the work order requires 'honor tombstones, then drop them' as an invariant. I invented a convention: a NoteRecord whose frontmatter dict carries a reserved key __dragonglass_tombstone__ = True is a tombstone.",
+          "why_it_matters": "This is a semantic decision this task made unilaterally that a sibling task (glue.sync.vault-to-db, or whatever writes tombstones in the first place) must agree with, or the two halves of BidirectionalSync will silently fail to compose -- one side would write tombstones a different way and this side would never recognize them as such.",
+          "where": "src/dragonglass/core/sync/db_to_vault.py, TOMBSTONE_KEY constant and module docstring section 'Tombstones'"
+        },
+        {
+          "finding": "The environment runs as root (uid=0), and I verified empirically that chmod 500 does NOT block root from writing into a directory. The work order's contract fixture 'error-unwritable-dir' literally specifies 'vault subdir chmod 500' as the setup.",
+          "why_it_matters": "A literal implementation of that fixture using os.chmod would pass even with a broken error-handling path, giving false confidence. I substituted a monkeypatch of the atomic-write seam to deterministically simulate a permission-style OSError for one specific note, which exercises the real code path (catch OSError, record SyncError, retain dirty flag, other notes unaffected) without depending on privilege level.",
+          "where": "tests/sync/test_db_to_vault.py, TestFixtureErrorUnwritableDir class docstring and test_other_notes_still_written_and_failed_one_errors"
+        },
+        {
+          "finding": "The frozen contract signature only specifies write_vault(store, vault_path, only_dirty=True) -> SyncReport, but the acceptance criteria separately requires 'Implements SyncEngine ABC (write half) with validate()/health_check()'. SyncEngine's abstract methods are reconcile(store_a, store_b, strategy) and dry_run(...) -- signatures that don't literally match write_vault's. I added a DbToVaultSync(SyncEngine) wrapper class where store_b is interpreted as the vault path and strategy is accepted but unused (this one-directional write needs no conflict resolution).",
+          "why_it_matters": "This is a second interface this module now exposes beyond the frozen contract-sync-db-to-vault signature. If a consumer (e.g. a future BidirectionalSync composer) expects a different mapping of store_a/store_b/strategy semantics for this half, my choice may not match theirs. dry_run() in particular is a best-effort preview implementation (classifies would-be written/deleted paths without attempting real filesystem preflight checks), which is a real but shallow interpretation of 'preview what reconcile would do'.",
+          "where": "src/dragonglass/core/sync/db_to_vault.py, class DbToVaultSync and function _dry_run_vault"
+        }
+      ],
+      "slot_b": [],
+      "slot_c": [
+        {
+          "note": "Only own wall (write_vault, SyncReport/SyncError, DbToVaultSync, and their tests) was swept; the store, parser, and any sibling sync module were read only as fixed dependencies, not evaluated for their own correctness."
+        }
+      ]
+    },
+    {
+      "pass": 2,
+      "at": "2026-08-03T10:58:03.144927+00:00",
+      "slot_a": [
+        {
+          "finding": "On a successful write, write_vault only flips rec.dirty to False -- it never refreshes rec.size_bytes to match the actual byte length just written to disk. If a note's serialized size differs from what was stored (e.g. only_dirty=False forcing a rewrite, or any prior drift), the DB's size_bytes field goes stale relative to the file write() actually performed.",
+          "why_it_matters": "Nothing in contract-sync-db-to-vault's invariants mentions size_bytes, so this may be exactly correct restraint (touch only what the contract says: dirty flags and tombstones) -- but it's a real, checkable gap between 'the DB and vault should agree after a sync pass' (the general spirit of BidirectionalSync) and what this code actually does, so it belongs in slot A rather than being silently assumed fine.",
+          "where": "src/dragonglass/core/sync/db_to_vault.py, _write_note(): `store.put(replace(rec, dirty=False))` copies rec's original size_bytes verbatim"
+        },
+        {
+          "finding": "The work order's header says 'check the contract archive before implementing... if fixtures pass, skip implementation.' I did not look for or check any contract archive/prior fulfillment for hash 1c59c813e4d7672a -- I went straight to implementing.",
+          "why_it_matters": "If a verified fulfillment already existed, I'd have duplicated work rather than reusing it. My defense is that my harness's RULES explicitly restrict me to reading only this one work order file and forbid reading dag.json/dag-progress.json/other orchestration files, and give no path to a 'contract archive' within that restricted scope -- so honoring that instruction was not accessible to me as a worker without violating a higher-precedence constraint. Flagging so a reviewer with archive access can double check nothing was duplicated.",
+          "where": "work_orders/glue.sync.db-to-vault.md, 'Contract Hash' section, line 4"
+        }
+      ],
+      "slot_b": [],
+      "slot_c": []
+    },
+    {
+      "pass": 3,
+      "at": "2026-08-03T10:58:28.877237+00:00",
+      "slot_a": [
+        {
+          "finding": "The tombstone convention reuses the same 'frontmatter' dict field that also holds a note's real, round-tripped YAML frontmatter. If any genuine user note ever legitimately contained a top-level key literally named __dragonglass_tombstone__ set to true (e.g. copied from an unrelated system, or a future feature reusing that name), write_vault would delete that note's file and drop its row the next sync pass -- silent data loss with no recovery path, since the row is gone.",
+          "why_it_matters": "This is a real (if low-probability) foot-gun baked into my own chosen convention, not something the contract asked me to accept. It's exactly the kind of polarity/collision risk the task's 'hard constraint' framing warns about -- I should at least flag it since nothing in this module warns a future implementer of the reserved-key collision risk beyond a docstring comment.",
+          "where": "src/dragonglass/core/sync/db_to_vault.py, TOMBSTONE_KEY and _is_tombstone()"
+        },
+        {
+          "finding": "write_vault() and _dry_run_vault() duplicate the same classification loop (path validity check, tombstone check, only_dirty gate) as two independently-written for-loops rather than one shared code path with a dry_run flag threaded through.",
+          "why_it_matters": "If the real classification rules change later (e.g. a new exclusion pattern, a change to the only_dirty semantics), it is easy to update one function and forget the other, silently making dry_run's preview diverge from what reconcile() actually does -- undermining the one thing a preview function exists to guarantee.",
+          "where": "src/dragonglass/core/sync/db_to_vault.py, write_vault() and _dry_run_vault()"
+        },
+        {
+          "finding": "No test exercises running write_vault() twice in a row on the same store/vault and asserting the second run is a true no-op (report.written == [], no file mtimes change, no extra store.put calls) for notes that were already synced and left non-dirty by the first run.",
+          "why_it_matters": "only_dirty's skip-when-not-dirty behavior is tested for a single run with a pre-set dirty=False note, but the more realistic scenario -- write_vault clearing dirty flags itself, then being invoked again -- is only implied, not directly proven. A regression that accidentally re-marks or re-writes already-synced notes on a second pass would not be caught by the current suite.",
+          "where": "tests/sync/test_db_to_vault.py -- no test named test_second_run_is_a_no_op or similar"
+        }
+      ],
+      "slot_b": [],
+      "slot_c": []
+    },
+    {
+      "pass": 4,
+      "at": "2026-08-03T10:59:13.597641+00:00",
+      "slot_a": [],
+      "slot_b": [
+        {
+          "finding": "duplicated classification loop and missing idempotency test",
+          "why_junk": "already addressed: refactored write_vault/_dry_run_vault to share a single _sync() classification path, and added test_second_consecutive_run_is_a_no_op_for_already_synced_notes; re-ran the full suite (37 passed) after the fix"
+        }
+      ],
+      "slot_c": [
+        {
+          "note": "size_bytes staleness and the tombstone reserved-key collision risk were left as documented, accepted risks rather than fixed -- both are deliberate scope decisions (contract-sync-db-to-vault's invariants only mention dirty flags and tombstones, not size_bytes; and the tombstone key is already namespaced/dunder-style to minimize collision) rather than oversights, so left as-is rather than over-engineered further."
+        }
+      ]
+    }
+  ],
+  "ran_clean_at": "2026-08-03T10:59:13.597706+00:00",
+  "clean_on_pass": 4
+}

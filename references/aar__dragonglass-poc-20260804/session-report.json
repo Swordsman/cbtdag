@@ -1,0 +1,50 @@
+{
+  "report_type": "session",
+  "session_id": "7b8596d8-02d3-597e-98c2-a75afe511a92",
+  "project_id": "dragonglass",
+  "generated_at": "2026-08-04T03:31:13.790998+00:00",
+  "scope": "cbtdag/taskdagger Phase 2 execution, PoC tier, start to completion",
+  "tasks_completed": 31,
+  "tasks_failed_permanently": 0,
+  "chunks_touched": [
+    "glue-scaffold-poc",
+    "backend-poc",
+    "frontend-poc",
+    "glue-runtime-poc"
+  ],
+  "contract_events": {
+    "frozen": 31,
+    "broken_then_refrozen": [
+      "contract-store-notes",
+      "contract-mcp-read-note"
+    ],
+    "amended_provisional": [
+      "contract-ui-wikilink-render"
+    ]
+  },
+  "observations": {
+    "what_went_well": [
+      "Pool isolation held: no frontend worker read backend source; frontend built entirely against frozen fixtures.",
+      "Workers self-reported rule violations unprompted (three reported running read-only git status).",
+      "Workers reported blockers honestly rather than fabricating passes; several flagged defects in contracts rather than working around them.",
+      "The drone split (DeepSeek implements, Claude pilot tests independently) caught real bugs in 4 of 7 drone tasks."
+    ],
+    "what_went_poorly": [
+      "Executor wash ran 37 passes mid-build, in a context already carrying worker reports; this was the dominant quota cost.",
+      "Three quota exhaustion events killed 7 workers; 3 had salvageable work that needed manual reconciliation.",
+      "Executor twice marked tasks started and failed to dispatch the agent, leaving tasks falsely in_progress.",
+      "Executor edited a worker's artifact twice without the permission worker_autonomy doctrine requires."
+    ],
+    "unexpected_issues": [
+      "freeze-contract does not reverse break-contract: 16 tasks stayed pinned at blocked/contract_broken after both contracts were re-frozen.",
+      "Chunk member rollup never incremented; chunk state read 0/3 while all 3 members were completed.",
+      "CLI 'ready' output mixes tiers, offering post-PoC tasks that have no work orders."
+    ]
+  },
+  "carry_forward": [
+    "Assembly-time validation is entirely structural; add semantic checks (see defect-shapes.md).",
+    "Wash at gate boundaries in a minimal context, not mid-phase in an accumulated one.",
+    "Worker washes need a hard ceiling and executor-visible pass counts.",
+    "PoC tier contains no integration task; the only end-to-end verification came from the executor."
+  ]
+}

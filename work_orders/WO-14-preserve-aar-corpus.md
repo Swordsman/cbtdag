@@ -1,7 +1,6 @@
 # WO-14 — Rescue and preserve the Dragonglass AAR corpus
 
-**Priority:** P1 — do this first; everything else here depends on the source
-surviving
+**Priority:** P1 — **DONE 2026-08-08.** Both halves complete; see Status below.
 **Source:** `design/11-dragonglass-execution-findings.md` §1
 
 ## Problem
@@ -34,7 +33,21 @@ executor and worker transcripts.
 
 Every work order in this directory cites it.
 
-## Merge is clean — checked 2026-08-08
+## Status: complete
+
+- **Rescued.** `dragonglass` master fast-forwarded `9469fa2..bc4ee36`. The four
+  stranded commits, including all transcripts, are on master and pushed.
+- **Copied.** The analytical layer (~224 KB, no transcripts) is in this repo at
+  `references/aar__dragonglass-poc-20260804/`, with `PROVENANCE.md` recording the
+  source commit, the near-loss, and which two figures in the corpus are known
+  unreliable. `CLAUDE.md`'s layout table covers it as never-packaged.
+- **Verified.** `--check` passes; `dist/taskdagger.skill` unchanged, since nothing
+  under `skill/` was touched.
+
+Remaining, tracked in WO-18 rather than here: Kimi's frontend work is on no
+reachable branch.
+
+## Merge was clean — checked 2026-08-08
 
 Trial-merged `origin/claude/chat-session-tbfvxj` into `origin/master` with
 `git merge-tree --write-tree`:

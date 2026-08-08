@@ -1,0 +1,12 @@
+{
+  "cycle_id": "worker-20260803T110135Z-worker-g",
+  "phase": "worker",
+  "about": "glue.sync.vault-to-db",
+  "started": "2026-08-03T11:01:35.690497+00:00",
+  "state": "washing",
+  "skepticism_after": 20,
+  "emphasis_after": 10,
+  "confidence": 1,
+  "escalate_after_stalled": 8,
+  "passes": []
+}

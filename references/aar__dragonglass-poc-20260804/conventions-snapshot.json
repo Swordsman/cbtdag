@@ -1,0 +1,163 @@
+{
+  "source": "dag.json metadata.conventions at the commit pinned in provenance.json",
+  "note": "Referenced by id in failure-reports.json (convention_involved) and defect-shapes.md.",
+  "conventions": [
+    {
+      "id": "conv-paths",
+      "statement": "All note/asset paths are vault-relative POSIX (forward slashes, no leading slash); note paths carry the .md extension in APIs and storage; wikilink targets are extension-less.",
+      "applies_to": [
+        "*"
+      ]
+    },
+    {
+      "id": "conv-wikilink-resolution",
+      "statement": "Wikilink target resolution: (1) exact vault-relative path match (with .md appended), (2) unique basename match case-insensitive, (3) ambiguous basenames resolve to the shortest path; unresolved links are kept as text and indexed as unresolved.",
+      "applies_to": [
+        "backend.index",
+        "backend.parse",
+        "backend.rest",
+        "backend.mcp",
+        "frontend.render",
+        "glue.sync"
+      ]
+    },
+    {
+      "id": "conv-frontmatter-roundtrip",
+      "statement": "YAML frontmatter is recognized only when '---' starts at byte offset 0 with a closing '---' line. Round-trip must be byte-identical: when the frontmatter dict is unmodified, the original raw block is re-emitted verbatim; keys are never re-cased or re-ordered.",
+      "applies_to": [
+        "backend.parse",
+        "backend.rest",
+        "backend.mcp",
+        "glue.sync",
+        "frontend.editor"
+      ]
+    },
+    {
+      "id": "conv-timestamps",
+      "statement": "All timestamps everywhere (API, MCP, DB) are ISO 8601 UTC with 'Z' suffix, second precision, e.g. 2026-08-01T12:00:00Z.",
+      "applies_to": [
+        "*"
+      ]
+    },
+    {
+      "id": "conv-pagination",
+      "statement": "List pagination is offset-based: ?limit= (default 50, max 500) and ?offset= (default 0); responses include total (unpaginated count).",
+      "applies_to": [
+        "backend.rest",
+        "frontend"
+      ]
+    },
+    {
+      "id": "conv-rest-errors",
+      "statement": "REST errors are JSON envelopes {\"error\": {\"code\": snake_case_string, \"message\": human_string}} with mapped HTTP status: 400 invalid_request/invalid_path/invalid_query, 404 note_not_found/directory_not_found, 413 payload_too_large, 409 conflict, 500 internal_error.",
+      "applies_to": [
+        "backend.rest",
+        "glue.transport",
+        "frontend"
+      ]
+    },
+    {
+      "id": "conv-mcp-errors",
+      "statement": "MCP tool errors are returned as tool errors (isError=true) with text 'code: message' using the same code vocabulary as REST; protocol-level crashes are never used for domain errors.",
+      "applies_to": [
+        "backend.mcp",
+        "glue.transport"
+      ]
+    },
+    {
+      "id": "conv-tags",
+      "statement": "Tags are normalized to lowercase without leading '#'; nesting uses '/'. Sources: frontmatter tags: (string or list) plus inline #tags outside code spans; numeric-only tokens are not tags.",
+      "applies_to": [
+        "backend.parse",
+        "backend.store",
+        "backend.rest",
+        "backend.mcp",
+        "frontend"
+      ]
+    },
+    {
+      "id": "conv-markdown-flavor",
+      "statement": "Markdown flavor is CommonMark + GFM (tables, strikethrough, task lists, autolinks) + Obsidian extensions (wikilinks, embeds, callouts). No other dialect features unless added by contract.",
+      "applies_to": [
+        "backend.parse",
+        "frontend.render",
+        "frontend.editor"
+      ]
+    },
+    {
+      "id": "conv-encoding",
+      "statement": "Vault files are UTF-8 with LF newlines preserved as authored; no newline or unicode normalization on round-trip.",
+      "applies_to": [
+        "backend.parse",
+        "glue.sync"
+      ]
+    },
+    {
+      "id": "conv-note-identity",
+      "statement": "A note's identity is its vault-relative path; renames are delete+create in PoC/MVP (no rename tracking).",
+      "applies_to": [
+        "*"
+      ]
+    },
+    {
+      "id": "conv-json-casing",
+      "statement": "REST/MCP JSON field names and error codes are snake_case; MCP tool names and arguments are snake_case.",
+      "applies_to": [
+        "backend.rest",
+        "backend.mcp",
+        "glue.transport",
+        "frontend"
+      ]
+    },
+    {
+      "id": "conv-index-base",
+      "statement": "All offsets, spans, and list indices are 0-based; spans are half-open byte ranges [start, end).",
+      "applies_to": [
+        "*"
+      ]
+    },
+    {
+      "id": "conv-layering",
+      "statement": "EBC L0-L5 layering governs module imports: a runtime module may import only categories at a lower registry layer (same-layer composition allowed only within a category refinement, e.g. extended parser over basic parser). Cross-pool REST/MCP calls are transport seams, not imports, and are exempt. Task metadata.layer is the DAG build layer (strictly monotonic); metadata.registry_layer is the EBC category layer.",
+      "applies_to": [
+        "*"
+      ]
+    },
+    {
+      "id": "conv-speaks-protocol",
+      "statement": "Every capability implementation subclasses its category ABC from dragonglass.categories (SpeaksProtocol pattern): implement validate() (structural, fatal at startup) and health_check() (operational, periodic, non-fatal). reject() is deferred until the first real false-positive collision. isinstance is the attestation mechanism.",
+      "applies_to": [
+        "backend",
+        "glue.sync",
+        "glue.transport",
+        "glue.cli"
+      ]
+    },
+    {
+      "id": "conv-ports",
+      "statement": "Default serve address is 127.0.0.1:8000; Vite dev server is 5173 proxying /api and /assets to 8000. The vault DB lives at <vault>/.dragonglass/index.db.",
+      "applies_to": [
+        "glue",
+        "backend.rest",
+        "frontend"
+      ]
+    },
+    {
+      "id": "conv-sync-conflict",
+      "statement": "Sync strategy is BidirectionalSync with LastWriteWins by modified timestamp; between sync passes the DB is authoritative for API reads. Sync never touches .obsidian/ or non-note files; only *.md files are notes; .dragonglass/ and dotfiles are excluded.",
+      "applies_to": [
+        "glue.sync",
+        "backend.store"
+      ]
+    },
+    {
+      "id": "conv-vault-compat",
+      "statement": "Hard constraint: the vault directory must remain openable in Obsidian Desktop at all times; every file write is atomic (temp + rename) and lossless per conv-frontmatter-roundtrip.",
+      "applies_to": [
+        "glue.sync",
+        "backend.parse",
+        "backend.platform"
+      ]
+    }
+  ]
+}

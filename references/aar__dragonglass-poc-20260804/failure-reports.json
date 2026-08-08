@@ -1,0 +1,289 @@
+[
+  {
+    "report_type": "failure",
+    "project_id": "dragonglass",
+    "generated_at": "2026-08-04T03:31:56.606400+00:00",
+    "failure_id": "dg-001",
+    "failure_type": "contract_defect",
+    "subject_id": "contract-store-notes",
+    "convention_involved": "conv-frontmatter-roundtrip / conv-vault-compat",
+    "detectability": "documentary \u2014 three contracts, one data flow, visible by inspection of dag.json alone",
+    "what_happened": "NoteRecord had no raw_frontmatter field, while contract-parse-frontmatter produces it and contract-sync-db-to-vault's invariant requires it ('File bytes == serialize_note(frontmatter, body, raw_frontmatter) exactly'). The value was destroyed at the storage boundary.",
+    "root_cause_hypothesis": "Assembly-time validation checked only graph properties. Nothing traced a value produced by one contract through the contract that must persist it to the contract that consumes it.",
+    "blast_radius": {
+      "affected_tasks": [
+        "backend.store.notes-schema",
+        "glue.sync.db-to-vault",
+        "glue.sync.vault-to-db"
+      ],
+      "user_visible_effect": "every human-authored note reformatted on write-out: key order, quoting, comments, blank lines lost"
+    },
+    "caught_by": "executor wash, pass 37",
+    "recovery_path": "break-contract, amend NoteRecord additively, recompute hash, regenerate work orders, re-freeze",
+    "prevention_suggestion": "Field-flow validator at assembly: for each contract output field, assert it is consumable or storable by every downstream contract on its path."
+  },
+  {
+    "report_type": "failure",
+    "project_id": "dragonglass",
+    "generated_at": "2026-08-04T03:31:56.606400+00:00",
+    "failure_id": "dg-002",
+    "failure_type": "contract_defect",
+    "subject_id": "contract-store-notes",
+    "convention_involved": "conv-layering / conv-speaks-protocol",
+    "detectability": "documentary \u2014 contract invariant vs vendored registry.json, both in-repo",
+    "what_happened": "The contract's invariant requires isinstance attestation to the DocumentStore ABC, which declares an abstract search method the contract's signature never mentions. SQLiteDocumentStore could not be instantiated. conv-layering forbids the obvious fix (L1 store importing L2 SearchProvider).",
+    "root_cause_hypothesis": "Generic EBC registry and domain contracts were authored against different method vocabularies; nothing cross-referenced them.",
+    "blast_radius": {
+      "affected_tasks": [
+        "backend.store.notes-schema"
+      ],
+      "note": "first backend task of the first backend wave"
+    },
+    "caught_by": "executor wash, pass 31",
+    "recovery_path": "specified search as an explicit layer-1 substring primitive, distinct from FTS5Search",
+    "prevention_suggestion": "For any contract carrying an isinstance invariant, diff its declared surface against the referenced ABC at assembly time."
+  },
+  {
+    "report_type": "failure",
+    "project_id": "dragonglass",
+    "generated_at": "2026-08-04T03:31:56.606400+00:00",
+    "failure_id": "dg-003",
+    "failure_type": "contract_defect",
+    "subject_id": "contract-mcp-read-note",
+    "convention_involved": null,
+    "detectability": "documentary \u2014 self-contradiction inside a single contract",
+    "what_happened": "Signature returned {path, frontmatter, body, tags, modified_at} while its own invariant stated 'semantics identical to REST note-get minus backlinks/created_at' \u2014 which retains title. Signature and invariant disagreed.",
+    "root_cause_hypothesis": "Invariants referencing another contract's field set by description were never resolved and diffed.",
+    "blast_radius": {
+      "affected_tasks": [
+        "backend.mcp.read-note"
+      ]
+    },
+    "caught_by": "executor wash, pass 35",
+    "recovery_path": "added title to signature, fixture and type_signature; swept all six REST/MCP pairs and confirmed this was the only one",
+    "prevention_suggestion": "Resolve set-arithmetic invariants ('identical to X minus Y') mechanically and diff against the signature."
+  },
+  {
+    "report_type": "failure",
+    "project_id": "dragonglass",
+    "generated_at": "2026-08-04T03:31:56.606400+00:00",
+    "failure_id": "dg-004",
+    "failure_type": "contract_defect",
+    "subject_id": "contract-mcp-server-core",
+    "convention_involved": "conv-mcp-errors",
+    "detectability": "EMPIRICAL \u2014 requires installing the mcp package and introspecting it",
+    "what_happened": "Contract assumed mcp.Server, a sync run_stdio, and a raisable ToolError. Reality (mcp 2.0.0): no bare mcp.Server; the decorator server is MCPServer; run_stdio_async is async; and Tool.run() rewrites the message of anything raised in a tool body, so tool errors must be RETURNED or the exact 'code: message' text conv-mcp-errors requires is corrupted.",
+    "root_cause_hypothesis": "A frozen contract asserted facts about a third-party library that nobody executed before freezing.",
+    "blast_radius": {
+      "affected_tasks": [
+        "backend.mcp.search-notes",
+        "backend.mcp.read-note",
+        "backend.mcp.write-note",
+        "backend.mcp.list-directory"
+      ],
+      "latent": "3 further MCP tools at MVP tier"
+    },
+    "caught_by": "worker, at build time \u2014 the executor had instructed it to verify the SDK surface first and report stuck on divergence",
+    "recovery_path": "recorded as an interpretation; the contract's own surface (build_server, sync run_stdio, tool_error producing isError with 'code: message') holds unchanged",
+    "prevention_suggestion": "Flag any contract whose fixtures or signature reference external tool behaviour; run a freeze-time smoke probe. This one was caught cheaply BECAUSE the worker was told to verify first \u2014 the mechanism works."
+  },
+  {
+    "report_type": "failure",
+    "project_id": "dragonglass",
+    "generated_at": "2026-08-04T03:31:56.606400+00:00",
+    "failure_id": "dg-005",
+    "failure_type": "contract_defect",
+    "subject_id": "contract-ui-wikilink-render",
+    "convention_involved": null,
+    "detectability": "EMPIRICAL \u2014 the sanitizer allowlist did not exist at assembly time; it was an implementation choice made later by another task",
+    "what_happened": "Contract sketched <a class='internal-link' data-href>, but contract-ui-md-render's sanitizer allows no data-* attributes and runs after every extension, so data-href was stripped before reaching the DOM.",
+    "root_cause_hypothesis": "A contract specified an attribute whose survival depends on a sibling contract's implementation detail that did not yet exist.",
+    "blast_radius": {
+      "affected_tasks": [
+        "frontend.render.wikilink",
+        "frontend.editor.live-preview"
+      ]
+    },
+    "caught_by": "worker, empirically, while testing that emitted markup survives the sanitizer",
+    "recovery_path": "amended to href (provisional/internal scope, no re-freeze ceremony needed)",
+    "prevention_suggestion": "When one contract's output must survive another's filter, make the filter's allowlist part of the frozen surface rather than an implementation choice."
+  },
+  {
+    "report_type": "failure",
+    "project_id": "dragonglass",
+    "generated_at": "2026-08-04T03:31:56.606400+00:00",
+    "failure_id": "dg-006",
+    "failure_type": "contract_defect",
+    "subject_id": "contract-scaffold-frontend-build",
+    "convention_involved": null,
+    "detectability": "EMPIRICAL \u2014 requires running tsc",
+    "what_happened": "Fixture error-type-error asserts stderr_contains ['TS2322'], but tsc writes diagnostics to stdout. The fixture is unsatisfiable as literally written.",
+    "root_cause_hypothesis": "Fixture asserted a fact about a tool's output stream that nobody executed.",
+    "blast_radius": {
+      "affected_tasks": [
+        "glue.scaffold.frontend-build"
+      ],
+      "note": "7 consumers would have been affected by a renegotiation"
+    },
+    "caught_by": "worker, at build time, reported honestly rather than silently working around",
+    "recovery_path": "recorded as authoritative interpretation; NOT renegotiated, since the interface is unaffected and amending would invalidate the freeze for 7 consumers",
+    "prevention_suggestion": "Freeze-time smoke probe: run each fixture's stated command once and assert the assertion is at least reachable."
+  },
+  {
+    "report_type": "failure",
+    "project_id": "dragonglass",
+    "generated_at": "2026-08-04T03:31:56.606400+00:00",
+    "failure_id": "dg-007",
+    "failure_type": "integration_defect",
+    "subject_id": "glue.cli.serve",
+    "convention_involved": "conv-sync-conflict",
+    "detectability": "EMPIRICAL \u2014 only visible when both sync directions compose at boot",
+    "what_happened": "ingest_vault unconditionally removes DB rows not seen on disk. On boot, running it before write_vault(only_dirty=True) silently deletes any note an agent wrote through MCP that had not yet been flushed to the vault.",
+    "root_cause_hypothesis": "Each sync direction was contracted and built independently; no contract governed their composition order at startup.",
+    "blast_radius": {
+      "user_visible_effect": "silent data loss in exactly the agent-writes/human-reads scenario the PoC exists to demonstrate"
+    },
+    "caught_by": "worker, while composing the full stack for the first time",
+    "recovery_path": "boot order fixed to flush before ingest",
+    "prevention_suggestion": "Any pair of inverse operations needs a contracted composition order, not just individually correct halves. Add a gate question at bidirectional sync boundaries."
+  },
+  {
+    "report_type": "failure",
+    "project_id": "dragonglass",
+    "generated_at": "2026-08-04T03:31:56.606400+00:00",
+    "failure_id": "dg-008",
+    "failure_type": "process_defect",
+    "subject_id": "work_orders",
+    "convention_involved": null,
+    "detectability": "documentary",
+    "what_happened": "Two work orders mandate tests but allocate no test file path; the only scaffold test path belonged to a different task. A compliant worker could not both write tests and stay inside its artifact list.",
+    "root_cause_hypothesis": "Artifact lists were derived per-task without checking that every task requiring tests owns a path to put them in.",
+    "blast_radius": {
+      "affected_tasks": [
+        "glue.scaffold.project-structure",
+        "glue.scaffold.frontend-build"
+      ]
+    },
+    "caught_by": "executor, after the first worker had already written into another task's declared artifact",
+    "recovery_path": "relocated the suite to an unclaimed path; pre-allocated one for the second task at dispatch",
+    "prevention_suggestion": "Assert at assembly: every task whose acceptance criteria mention tests owns at least one test artifact path, and no artifact path is claimed by two tasks."
+  },
+  {
+    "report_type": "failure",
+    "project_id": "dragonglass",
+    "generated_at": "2026-08-07T00:55:43.707855+00:00",
+    "failure_id": "dg-009",
+    "failure_type": "orchestration_defect",
+    "subject_id": "executor:dispatch_brief",
+    "what_happened": "A reviewer subagent was told 'read every file in <dir>' and made 19 sequential Read calls over a 17-file folder.",
+    "root_cause_hypothesis": "The brief enumerated WHAT to read and never HOW. A brief naming files without specifying batched reads invites one call per file.",
+    "blast_radius": {
+      "scope": "every worker dispatch, not just reviewers",
+      "cost": "~19 round trips where 2-3 would do"
+    },
+    "caught_by": "Type 0, observing the agent's tool-call pattern",
+    "prevention_suggestion": "Dispatch briefs that enumerate files must specify the read strategy: 'start with cat <dir>/*.md and cat <dir>/*.json, then re-read individually only what needs close attention'. Cost is entirely in the brief.",
+    "note": "The executor had already flagged the tool-batching skill as never-loaded in its own wash (slot C) and dismissed the practical gap as 'probably nil'. It was not nil. A dismissed slot C item recurred as a real defect within the same session \u2014 evidence that slot C deserves re-examination rather than filing."
+  },
+  {
+    "report_type": "failure",
+    "project_id": "dragonglass",
+    "generated_at": "2026-08-07T00:55:43.707855+00:00",
+    "failure_id": "dg-010",
+    "failure_type": "orchestration_defect",
+    "subject_id": "executor:state_management",
+    "what_happened": "Tasks were marked started in the CLI and no agent was dispatched. Happened twice: once for four tasks, once for cli.serve, which sat falsely in_progress until noticed.",
+    "root_cause_hypothesis": "Marking state and dispatching are two separate actions with nothing binding them; an interleaved notification between them loses the second.",
+    "blast_radius": {
+      "affected_tasks": [
+        "frontend.editor.live-preview",
+        "frontend.editor.properties-ui",
+        "frontend.search.full-text",
+        "glue.sync.db-to-vault",
+        "glue.cli.serve"
+      ],
+      "effect": "stalled progress, misleading state"
+    },
+    "caught_by": "executor, on a later progress check",
+    "prevention_suggestion": "Make start+dispatch atomic, or reconcile in_progress tasks against live agents before each wave."
+  },
+  {
+    "report_type": "failure",
+    "project_id": "dragonglass",
+    "generated_at": "2026-08-07T00:55:43.707855+00:00",
+    "failure_id": "dg-011",
+    "failure_type": "orchestration_defect",
+    "subject_id": "executor:readiness_filter",
+    "what_happened": "The executor's own dispatchability filter exempted SAME-pool dependencies as if they were cross-pool contract seams, marking ~8 backend tasks ready whose upstream modules did not exist yet.",
+    "root_cause_hypothesis": "The cross-pool exemption tested set-membership ({a,b} <= {backend,frontend}) rather than inequality, so same-pool pairs passed.",
+    "blast_radius": {
+      "averted": "~8 workers would have been dispatched against imports that did not exist"
+    },
+    "caught_by": "executor, noticing the ready list was implausibly large",
+    "prevention_suggestion": "Executor-authored scheduling logic needs the same scrutiny as worker code. A dispatch list that looks surprisingly permissive is a signal, not good news."
+  },
+  {
+    "report_type": "failure",
+    "project_id": "dragonglass",
+    "generated_at": "2026-08-07T00:55:43.707855+00:00",
+    "failure_id": "dg-012",
+    "failure_type": "orchestration_defect",
+    "subject_id": "drone_pattern:pilot",
+    "what_happened": "A pilot backgrounded its curl call to the external model and then yielded, waiting for a completion notification that a backgrounded shell job never sends. It stalled indefinitely with no artifacts.",
+    "root_cause_hypothesis": "Pilots have no way to be woken by their own background jobs; the pattern only works with synchronous calls.",
+    "blast_radius": {
+      "affected_tasks": [
+        "frontend.search.full-text"
+      ],
+      "effect": "one lost worker run"
+    },
+    "caught_by": "executor, on the agent's empty completion report",
+    "prevention_suggestion": "Drone briefs must mandate foreground calls with an explicit timeout, and heredoc request bodies \u2014 shell inlining mangles the verbatim contract text the pattern depends on."
+  },
+  {
+    "report_type": "failure",
+    "project_id": "dragonglass",
+    "generated_at": "2026-08-07T00:55:43.707855+00:00",
+    "failure_id": "dg-013",
+    "failure_type": "orchestration_defect",
+    "subject_id": "build_gate",
+    "what_happened": "A worker killed mid-task left a partial TypeScript file with unused imports. That failed the strict typecheck, which failed the production build, which failed another task's build fixture \u2014 so one incomplete task turned the whole frontend build red.",
+    "root_cause_hypothesis": "Partial output from a killed worker is indistinguishable from finished output on disk, and the build gate is repo-wide.",
+    "blast_radius": {
+      "effect": "repo-wide build failure attributable to an unrelated in-flight task"
+    },
+    "caught_by": "executor, isolating the failure by setting the partial aside",
+    "prevention_suggestion": "On worker kill, quarantine partial artifacts out of the tree before running any repo-wide gate. Preserve them (they were 30/32 salvageable here) but do not let them gate other work.",
+    "note": "The build gate behaved correctly \u2014 it caught a genuinely broken file. The defect is that a dead worker's leavings participate in it at all."
+  },
+  {
+    "report_type": "failure",
+    "project_id": "dragonglass",
+    "generated_at": "2026-08-07T00:55:43.707855+00:00",
+    "failure_id": "dg-014",
+    "failure_type": "orchestration_defect",
+    "subject_id": "executor:failure_interpretation",
+    "what_happened": "Of 7 workers killed by quota, the reported status 'failed' was a poor predictor of whether work survived. One (backend.mcp.write-note) had 38 passing tests and was effectively complete; another (frontend.search.full-text) was 30/32; a third (glue.sync.vault-to-db) had produced nothing at all.",
+    "root_cause_hypothesis": "A harness-level kill reports process outcome, not task outcome. The two are uncorrelated.",
+    "blast_radius": {
+      "averted": "re-dispatching complete work; conversely, marking absent work complete"
+    },
+    "caught_by": "executor, by testing each killed worker's artifacts before deciding",
+    "prevention_suggestion": "Never re-dispatch or discard on a 'failed' status alone. Run the task's own tests against whatever is on disk first. Resume a worker from its transcript where work survived \u2014 its context is worth more than a cold restart."
+  },
+  {
+    "report_type": "failure",
+    "project_id": "dragonglass",
+    "generated_at": "2026-08-07T00:55:43.707855+00:00",
+    "failure_id": "dg-015",
+    "failure_type": "verification_defect",
+    "subject_id": "executor:probes",
+    "what_happened": "The executor twice wrote independent verification probes with the wrong call signature (a stub Note object missing required fields; a keyword-only function called positionally) and briefly read the resulting failure as a defect in the worker's code.",
+    "root_cause_hypothesis": "Verification code was written from assumption rather than from the actual signature, and a failing probe looks identical to a real finding.",
+    "blast_radius": {
+      "effect": "two near-miss false accusations against correct implementations"
+    },
+    "caught_by": "executor, on inspecting the actual signature",
+    "prevention_suggestion": "Read the signature before writing the probe. Treat a probe failure as suspect until the probe itself is validated \u2014 independent verification carries the same error risk as the thing it verifies."
+  }
+]

@@ -1,0 +1,73 @@
+{
+  "cycle_id": "worker-20260802T213249Z-worker-b",
+  "phase": "worker",
+  "about": "backend.parse.frontmatter",
+  "started": "2026-08-02T21:32:49.007952+00:00",
+  "state": "washing",
+  "skepticism_after": 20,
+  "emphasis_after": 10,
+  "confidence": 1,
+  "escalate_after_stalled": 8,
+  "passes": [
+    {
+      "pass": 1,
+      "at": "2026-08-02T21:34:15.849008+00:00",
+      "slot_a": [
+        {
+          "finding": "Custom loader subclasses yaml.SafeLoader and only reassigns yaml_implicit_resolvers to a NEW dict on the subclass (not mutating the parent class in place), which could have been a global-state leak into every other yaml.safe_load call in the process if done wrong.",
+          "why_it_matters": "Side Effects: none / pure functions is a stated invariant; a global SafeLoader mutation would silently break every other consumer of PyYAML in the process, a very hard bug to trace.",
+          "where": "src/dragonglass/core/parse/frontmatter.py _FrontmatterLoader; verified by tests/core/test_frontmatter_roundtrip.py::TestConvTimestampsAlignment::test_default_pyyaml_loader_would_have_upgraded_it, which would fail if the parent class had been mutated"
+        },
+        {
+          "finding": "Added and verified a test that unsafe YAML tags (e.g. !!python/object/apply) are rejected as FrontmatterError rather than executed, confirming the loader is genuinely safe (SafeLoader-derived constructors untouched), not just timestamp-patched.",
+          "why_it_matters": "malformed YAML yields FrontmatterError ... never a crash is an acceptance criterion; a loader that silently became unsafe would be a security regression disguised as a passing test suite.",
+          "where": "tests/core/test_frontmatter_roundtrip.py::TestMalformedYamlErrorHandling::test_unsafe_yaml_tags_are_rejected_not_executed"
+        },
+        {
+          "finding": "Added a test proving serialize_note does not crash when raw_frontmatter is a string that is not a recognized frontmatter block at all (garbage/unrelated text) -- it falls back to a fresh dump instead.",
+          "why_it_matters": "raw_frontmatter is documented as always coming from a prior parse_note call, but the function is a pure function taking three independent parameters with no runtime enforcement of that contract; a caller passing a stale or unrelated raw_frontmatter must not crash the whole write path.",
+          "where": "tests/core/test_frontmatter_roundtrip.py::TestMalformedYamlErrorHandling::test_garbage_raw_frontmatter_falls_back_to_a_fresh_dump_not_a_crash"
+        }
+      ],
+      "slot_b": [],
+      "slot_c": [
+        {
+          "note": "PyYAML duplicate-key behavior (last key wins, no error) is not specially detected or rejected; not required by the contract or fixtures and is standard YAML behavior, left as-is."
+        },
+        {
+          "note": "No defense against YAML billion-laughs / anchor-expansion resource exhaustion attacks; out of scope for a PoC-tier local-vault parser per the work order, not mentioned in acceptance criteria."
+        }
+      ]
+    },
+    {
+      "pass": 2,
+      "at": "2026-08-02T21:37:03.575463+00:00",
+      "slot_a": [
+        {
+          "finding": "Original implementation raised FrontmatterError for a recognized fenced block whose content was syntactically VALID YAML but not a mapping (e.g. a plain paragraph or list between two horizontal-rule-looking dash lines). A real-world Obsidian-openable note that simply opens with two horizontal rules around a paragraph would have become unreadable through this backend, violating conv-vault-compat (vault must remain openable/readable at all times) and over-extending the malformed-YAML-raises invariant to a case that is not actually malformed YAML. Fixed: non-mapping-but-valid YAML now gracefully falls back to no-frontmatter/whole-text-as-body (matching how the no-closing-fence case already behaves), while genuinely unparseable YAML (the contracts actual fixture) still raises FrontmatterError.",
+          "why_it_matters": "conv-vault-compat is a hard constraint in the work orders own Semantic Conventions section, and this was a real gap between the literal contract wording (malformed YAML raises) and an over-broad implementation choice (also raising for well-formed-but-wrong-shape YAML) that would have broken ordinary vault files.",
+          "where": "src/dragonglass/core/parse/frontmatter.py: _load_yaml_mapping/_NOT_A_MAPPING sentinel, parse_note, _frontmatter_from_raw; tests/core/test_frontmatter_roundtrip.py::TestNonMappingFrontmatterFallsBackGracefully and the flipped TestMalformedYamlErrorHandling non-mapping tests"
+        }
+      ],
+      "slot_b": [],
+      "slot_c": []
+    },
+    {
+      "pass": 3,
+      "at": "2026-08-02T21:38:02.127977+00:00",
+      "slot_a": [
+        {
+          "finding": "The _NOT_A_MAPPING sentinel refactor introduced two new interaction paths inside _frontmatter_from_raw: raw_frontmatter with a well-formed fence but non-mapping content, and raw_frontmatter with trailing content after its own closing fence. These were exercised by manual scratch testing but were not yet pinned as real tests.",
+          "why_it_matters": "These are exactly the kind of silent-regression-prone branches a future edit to the sentinel logic could break without any test catching it; both are part of the never-crash guarantee for serialize_note.",
+          "where": "tests/core/test_frontmatter_roundtrip.py::TestModifiedFrontmatterSerialization::test_raw_frontmatter_with_non_mapping_content_falls_back_to_fresh_dump and test_raw_frontmatter_with_trailing_junk_after_its_fence_falls_back"
+        }
+      ],
+      "slot_b": [],
+      "slot_c": [
+        {
+          "note": "_load_yaml_mapping's return type annotation dict[str, Any] | object is loosely typed since object is the sentinel's type; a dedicated sentinel type would be more precise but has no functional effect and is a minor style nit, not a correctness issue."
+        }
+      ]
+    }
+  ]
+}
