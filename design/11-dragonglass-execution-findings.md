@@ -265,6 +265,27 @@ because the question never named the gate. Compounding it: the phrasing pools
 are verbatim identical, and the catch-all layers saturate at pass 11. From pass
 11 the machine has no new targeting left; from pass 19 it repeats itself.
 
+**The machine drops the importance qualifier, and its own doctrine says that
+returns noise.** `compose_question` omits `important/useful/etc` whenever
+`dwindling` is true. `wash.md`: *"It selects on a conjunction: important AND
+not-yet-given-consideration… Both halves do work. **Without the first you return
+noise.**"* The in-code comment asserts the reverse — that the qualifier "goes in
+only once passes stop dwindling," treating it as a narrowing device — and the
+code implements the comment, not the doctrine.
+
+Measured on the real cycle: **dropped on 12 of 36 passes**, and `cmd_start`
+passes `dwindling=True` unconditionally, so **every cycle's opening question has
+no importance qualifier.** On pass 1 the catch-all is absent too
+(`catch_all_depth` is 0 below pass 3), leaving *"Is there anything we're
+forgetting/overlooking/etc, or anything like that?"* — two of the three
+load-bearing fragments gone.
+
+This closes a loop that cannot break from inside: yields look dwindling → filter
+removed → noise → slot A stays at ~1 → never two consecutive empties → no closure
+→ yields stay flat and low → still reads as dwindling. **The condition that
+removes the filter is caused by removing it.** That is the `a=1`-for-thirty-passes
+signature, explained.
+
 **The phrasing does not merely lack scope — it pushes outward past one.**
 `CATCH_ALL_LAYERS[2]`, appended from pass 5, asks for anything *"**anywhere else
 in scope** — earlier in the conversation, in the system prompt, in

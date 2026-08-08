@@ -231,6 +231,74 @@ Required changes:
 
 ---
 
+**Defect 0a — the machine drops the importance qualifier, which its own doctrine
+says produces noise. This is the most severe of the phrasing defects and the
+likeliest direct cause of non-convergence.**
+
+`compose_question` omits `important/useful/etc` entirely whenever `dwindling` is
+true:
+
+```python
+if dwindling:
+    question = f"Is there anything we're {action}, {tail}?"          # no importance
+else:
+    importance = IMPORTANCE_POOLS[(pass_number - 1) % len(IMPORTANCE_POOLS)]
+    question = f"Is there anything {importance} we're {action}, {tail}?"
+```
+
+`wash.md` states the opposite in the plainest terms available:
+
+> It is a targeting instruction, and it selects on a **conjunction**:
+>
+>     important  AND  not-yet-given-consideration-in-this-context
+>
+> **Both halves do work. Without the first you return noise.**
+
+The in-code comment holds a directly contradictory theory:
+
+> The importance qualifier […] is what drives convergence. It goes in **only once
+> passes stop dwindling** — early on it narrows the sweep before the sweep has
+> done its job.
+
+One says the qualifier is half of a load-bearing conjunction and its absence
+yields noise. The other says it is a narrowing device to be withheld early. **The
+code implements the second.** Doctrine and implementation disagree about the
+single most important phrase in the system.
+
+**Measured against the real cycle** (yields `4 3 1 2 2 1 1 1 …`): the importance
+qualifier was **dropped on 12 of 36 passes.** And `cmd_start` calls
+`compose_question(1, dwindling=True)` unconditionally, so **the opening question
+of every cycle ever run has no importance qualifier.**
+
+Worse on pass 1 specifically — `catch_all_depth` returns 0 for `p < 3`, so the
+catch-all is absent too. The first question of every wash is:
+
+```
+Is there anything we're forgetting/overlooking/etc, or anything like that?
+```
+
+Two of the three load-bearing fragments missing: no importance filter, no
+catch-all. Only the attention verb survives.
+
+**The self-sustaining loop.** This is the mechanism behind the flat `a=1`
+signature:
+
+```
+yields look dwindling → importance qualifier dropped → question has no
+importance filter → agent returns noise (per doctrine) → slot A stays
+non-empty at ~1 → never two consecutive empties → no closure → yields stay
+flat-and-low → still reads as dwindling → qualifier stays off → …
+```
+
+The condition that removes the filter is *caused by* the filter being removed.
+Nothing breaks the cycle from inside.
+
+**Fix:** the importance qualifier is not conditional. Restore the conjunction on
+every pass, and reconcile the in-code comment with `wash.md` — one of them is
+wrong and the doctrine is the one with the reasoning behind it. If there is a
+real argument for withholding it early, that argument belongs in `wash.md` where
+it can be contested, not in a comment that silently overrides it.
+
 **Defect 0b — the catch-all layers actively instruct the agent to search outside
 its scope.** This is distinct from the scope never being stated (defect 3 below),
 and the two compound.
