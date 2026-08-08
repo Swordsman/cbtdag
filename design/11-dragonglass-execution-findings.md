@@ -79,11 +79,31 @@ conclusion: **budget in tokens, not passes.** Pass ceilings under-constrain
 exactly where cost is worst.
 
 **The executor washed in the wrong context.** Its 37-pass cycle audited contract
-text while carrying worker reports of 60k–135k tokens each — none of it relevant
-to "is the contract set coherent," all of it re-billed 37 times. Two instruments
-are conflated under one word: *artifact review* (wants a minimal context, and is
+text while carrying a large accumulated session, none of it relevant to "is the
+contract set coherent," all of it re-billed 37 times. Two instruments are
+conflated under one word: *artifact review* (wants a minimal context, and is
 arguably better done by a fresh agent) and *session sweep* (needs the accumulated
 context — that is the mechanism).
+
+> **Correction to the AAR on this point.** `wash-analysis.md` F2 attributes the
+> executor's context size to "carrying worker reports of 60k–135k tokens each."
+> That is wrong, and it is a misreading of its own source. A drone worker runs in
+> its own context window and returns a **final report** — its context does not
+> transfer to the executor. The underlying record says something different: wash
+> pass 28 refers to workers having "consumed 60k-125k of *subagent work* each,"
+> i.e. the worker's internal spend, which `telemetry.json` confirms by recording
+> per-worker `tokens` (G1: 102,883). The summary converted internal worker spend
+> into executor-resident context.
+>
+> The conclusion survives; the mechanism does not. What actually made the
+> executor's context large was its own session accumulation — dispatch briefs,
+> file reads, test output, CLI query results, build state — plus a driver
+> internal to the wash itself: the machine **echoes the accumulated finding set
+> back every pass**, by design ("that list is what you aim away from"). By pass
+> 37 that is 97 items re-sent each time, and it grows monotonically. So a long
+> cycle is not `passes × context`; it is superlinear, because context grows with
+> pass count. That is a sharper argument for a token budget than the one the AAR
+> makes, and it is the AAR's own numbers that support it.
 
 **Yields did not decay.** The two most consequential findings of the build
 arrived at passes 31 and 37. A naive pass ceiling loses both. Combined with the

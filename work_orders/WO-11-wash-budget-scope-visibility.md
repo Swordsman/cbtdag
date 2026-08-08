@@ -25,14 +25,29 @@ Four defects, one subsystem. Measured, not inferred.
 **Budget (AAR F1).** Worker cycles ran 3–5 passes and still cost **+50,535
 tokens per worker, +46%** — 109,027 → 159,562 — because every pass re-bills the
 washer's whole context window. Context varied by more than an order of magnitude
-between a worker (one work order, one module) and the executor (accumulated
-worker reports, test output, build state). A pass ceiling under-constrains
-exactly where cost is worst. **Budget in tokens, not passes.**
+between a worker (one work order, one module) and the executor (its own
+accumulated session: dispatch briefs, file reads, test output, build state). A
+pass ceiling under-constrains exactly where cost is worst. **Budget in tokens,
+not passes.**
+
+**The wash's own accumulator is a second cost driver, and it compounds.** The
+machine echoes the accumulated finding set back every pass — deliberately, since
+that list is what the sweep aims away from. By pass 37 it was re-sending 97 items
+(43 A + 21 B + 33 C) on every pass, and it only grows. Cost is therefore not
+`passes × context` but superlinear in passes, because context itself grows with
+pass count. This strengthens the case for a token budget over a pass ceiling.
+
+> **Correction to AAR F2.** It attributes the executor's context size to
+> "carrying worker reports of 60k–135k tokens each." That is false: a drone
+> worker runs in its own context window and returns a final report — its context
+> does not transfer to the executor. The source says something else (wash pass
+> 28: workers "consumed 60k-125k of *subagent work* each"; `telemetry.json`
+> records per-worker `tokens`, G1: 102,883 — both are worker-internal spend). The
+> conclusion holds, the mechanism does not; use the two drivers above instead.
 
 **Context (AAR F2).** The 37-pass executor cycle audited contract text while
-carrying worker reports of 60k–135k tokens each — none of it relevant to "is the
-contract set coherent," all of it re-billed 37 times. Two instruments are
-conflated:
+carrying a large accumulated session, none of it relevant to "is the contract set
+coherent," all of it re-billed 37 times. Two instruments are conflated:
 
 - **Artifact review** — *is this thing coherent?* Wants a minimal context: the
   artifact and nothing else. Arguably better done by a fresh agent than by
@@ -146,3 +161,12 @@ closure and must not be phrased so the agent can infer the closure rule from it.
 The `dwindling` flag already feeds composition. Check that scope injection does
 not interact with it to make the importance qualifier's presence legible as a
 state signal.
+
+**Do not shrink the accumulator to save tokens.** It is the obvious optimisation
+once you notice it growing, and it breaks the mechanism: `wash.md` is explicit
+that the echoed finding set is what the sweep aims *away* from, so truncating,
+summarising or windowing it silently re-narrows attention onto ground already
+covered — the exact failure the design exists to prevent. If accumulator growth
+must be bounded, that is a reason to end the cycle on budget and start a fresh
+one, not to degrade the list. Any change here needs to be reasoned about as
+targeting, not as context management.
