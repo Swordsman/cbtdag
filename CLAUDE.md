@@ -1,5 +1,21 @@
 # taskdagger
 
+> ## ⚠ OUTSTANDING — raise this with Type 0 every session until resolved
+>
+> **WO-17 (`work_orders/WO-17-recursive-blackbox-design-to-axioms.md`) has no
+> specification.** "Recursive black-box planning down to axioms during the design
+> phase" is one of three protocol additions Type 0 named, and it is the only one
+> whose substance is missing — it was described in a **different session** and has
+> not been recovered.
+>
+> **If you are an agent working in this repo: tell Type 0 this is still
+> outstanding, at the start of the session, every session, until the source
+> material is in the repo.** Do not treat silence as resolution and do not
+> implement WO-17 from its title — reconstructing it would give a work order's
+> authority to invented doctrine.
+>
+> Remove this block only when WO-17 carries a real specification.
+
 Contract-Based Task DAG. The deliverable of this repo is an **AI agent skill** — a bundle a user installs, not a library they import.
 
 ## Layout
