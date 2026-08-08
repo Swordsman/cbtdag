@@ -1,0 +1,148 @@
+# WO-11 — Wash: token budget, scoped questions, and worker visibility
+
+**Priority:** P1 — highest of this set
+**Source:** Dragonglass AAR `wash-analysis.md` F1/F2/F5;
+`design/11-dragonglass-execution-findings.md` §3.1–§3.2
+
+Supersedes an earlier draft of this work order that framed the problem as cycle
+length alone. Cycle length is not the defect.
+
+## Problem
+
+Four defects, one subsystem. Measured, not inferred.
+
+1. **The budget unit is wrong.** Cost is `passes × context_size`, and only passes
+   are controlled.
+2. **The executor washes in the wrong context**, conflating two different
+   instruments under one word.
+3. **The scope specification is discarded** before the question is composed, so
+   the sweep is unbounded.
+4. **Worker cycles are invisible** to the executor while running, so a runaway is
+   detectable only by its effect on the quota.
+
+## Evidence
+
+**Budget (AAR F1).** Worker cycles ran 3–5 passes and still cost **+50,535
+tokens per worker, +46%** — 109,027 → 159,562 — because every pass re-bills the
+washer's whole context window. Context varied by more than an order of magnitude
+between a worker (one work order, one module) and the executor (accumulated
+worker reports, test output, build state). A pass ceiling under-constrains
+exactly where cost is worst. **Budget in tokens, not passes.**
+
+**Context (AAR F2).** The 37-pass executor cycle audited contract text while
+carrying worker reports of 60k–135k tokens each — none of it relevant to "is the
+contract set coherent," all of it re-billed 37 times. Two instruments are
+conflated:
+
+- **Artifact review** — *is this thing coherent?* Wants a minimal context: the
+  artifact and nothing else. Arguably better done by a fresh agent than by
+  whoever built it.
+- **Session sweep** — *what did I miss while doing this?* Requires the
+  accumulated context; that is the entire mechanism.
+
+The executor cycle was artifact review carrying session context — the worst of
+both, and the mechanical argument for washing at **gate boundaries**, where the
+artifact is complete and the construction context has been shed.
+
+**Scope discarded.** `compose_question(pass_number, dwindling)` never receives
+`--phase` or `--about`. The scope is required at `start`, stored in the record,
+printed once as a header, then dropped. Declared scope was `"glue-scaffold-poc
+chunk verification"` — three completed tasks at one gate; the sweep covered
+OneDrive/WAL corruption, Windows CRLF, model-comparison methodology, PR hygiene,
+and the executor's own advice to the user. Pass 20, twenty passes into washing
+the gate: *"I am standing at a chunk verification gate without having read what
+chunk verification formally requires […] and I have never loaded it."* The
+question never named the gate.
+
+Compounding: phrasing pools are 9 actions × 2 tails × 3 importances, period
+**18** — passes 1, 19 and 37 are verbatim identical — and `catch_all_depth`
+saturates at pass 11. From pass 11 there is no new targeting; from pass 19 the
+machine repeats itself. Restatement detection then flags the agent for answering
+a repeated question similarly, which is a false positive aimed at the one party
+that cannot fix it.
+
+**Visibility and the safety model (AAR F5).** The manifest is explicit that no
+threshold terminates a cycle and that `TASKDAGGER_WASH_OVERRIDE` exists "so a
+human can override the machine." Removing termination from the washing agent is
+sound — an agent that wants to move on is not a neutral judge of whether it may.
+But the only escape hatch is a human, and **an unattended build has no human at
+wash time.** Three quota-exhaustion events killed seven workers in this build.
+Four worker washes were configured and **not one pass count was observable while
+running**; a runaway would have shown up only as quota burn. Operator
+recollection is of workers running far longer than the 3–5 passes the records
+show — and that discrepancy cannot be resolved precisely because nothing watched.
+
+**What must not change.** Yields did not decay (AAR F3): the two most
+consequential findings of the build arrived at passes 31 and 37. A naive pass
+ceiling loses both. The fix is a token budget plus a different context — **not an
+earlier stop.**
+
+## Change
+
+**Token budget per cycle, enforced by the machine.** On exhaustion: stop and
+report findings as-is — which is the doctrine's existing non-convergence
+escalation, made automatic rather than dependent on a human being present.
+Workers already have objective gates (fixtures, unit tests) so their wash is
+supplementary and a budget costs little there; the executor's budget should be
+larger and phase-scoped.
+
+**Phase-scoped defaults.** An executor cycle at a gate boundary in a minimal
+context can afford many passes; a worker mid-task cannot. Encode that in the
+manifest defaults rather than leaving one setting to cover both.
+
+**Feed scope into the question.** `compose_question` should receive the phase and
+the `about` string and reflect them, so the question targets *this* sweep. Also
+specify what a usable `--about` contains — it currently defaults to `""` — and
+warn or reject when it is empty.
+
+**Widen the pools and keep widening past pass 11.** Period 18 is far too short
+for the cycle lengths this system expects; the module's own commentary calls
+15–20 unremarkable and notes a 50-pass cycle. Enlarge pools so the period exceeds
+any plausible cycle, or index them non-cyclically. Add layers, or another axis
+that keeps reaching new ground late — which is exactly where this cycle's most
+valuable findings were.
+
+**Do not penalise the agent for the machine's repetition.** Restatement flagging
+should account for whether the question that produced the entry was itself a
+repeat.
+
+**Executor-visible worker cycles.** Pass and token counts for running worker
+cycles must be observable by the executor — enough to see a runaway before the
+quota does.
+
+**Separate the two instruments.** Document artifact review and session sweep as
+distinct, with different context requirements and different placement. Consider
+whether artifact review should default to a fresh agent.
+
+## Acceptance
+
+- A token budget exists per cycle, is enforced by the machine, and on exhaustion
+  stops with findings reported as-is.
+- Defaults differ by phase.
+- Two cycles with different `--about` do not receive identical questions.
+- Base-question period exceeds 50 passes, or repetition is demonstrably
+  non-cyclic; widening continues past pass 11.
+- Restatement flagging does not fire on a repeated machine question.
+- Worker cycle pass/token counts are observable by the executor while running.
+- `wash.md` distinguishes artifact review from session sweep and says where each
+  belongs.
+- `_assert_well_formed` passes for every generated question across ≥100 passes in
+  every phase — extend it for new shapes, do not relax it.
+- `python3 -m pytest tests/` and `python3 scripts/package_skill.py --check` pass.
+
+## Notes — read before touching this file
+
+`CLAUDE.md`: the phrasing rules in `compose_question` are load-bearing, not
+stylistic; `_assert_well_formed` guards them; if it fails, fix the caller. Every
+new shape must satisfy it — interrogative, opens `Is there anything`, slash groups
+closed with `etc` and at least two real members, slashes touching.
+
+**Nothing here may reveal the termination criterion.** The question must not vary
+in a way that signals proximity to closure, and a non-closing empty pass must stay
+worded exactly like any other continuing pass. Injecting scope is safe; injecting
+progress is not. A budget-exhaustion stop is a *different* terminal state from
+closure and must not be phrased so the agent can infer the closure rule from it.
+
+The `dwindling` flag already feeds composition. Check that scope injection does
+not interact with it to make the importance qualifier's presence legible as a
+state signal.

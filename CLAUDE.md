@@ -14,6 +14,7 @@ Contract-Based Task DAG. The deliverable of this repo is an **AI agent skill** â
 | `dist/*.aimpack*` | Build output, gitignored. Regenerate on demand; it is a transfer format, not the thing people install. |
 | `*_spec.md`, `taskdagger_orchestrator_v1_0.md`, root `README.md` | Long-form source material. `skill/references/*.md` are the condensed shipping versions â€” these are where they came from, not what ships. |
 | `design/`, `references/seed__evolution-by-contract/` | Dragonglass design notes and the EBC seed. Working material. **Never packaged.** |
+| `work_orders/` | Briefs for pending protocol changes, derived from the Dragonglass build. Routed by `design/11-dragonglass-execution-findings.md`. Working material. **Never packaged.** |
 | `taskdagger_scheduler.py`, `tests/`, `build_*.sh` | Repo tooling. Never packaged. |
 
 ## Packaging
