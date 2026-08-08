@@ -9,7 +9,52 @@ length alone. Cycle length is not the defect.
 
 ## Problem
 
-Four defects, one subsystem. Measured, not inferred.
+**Defect 0 — closure is unreachable when washers share a cycle. Fix this first;
+it is the direct cause of the runaway.**
+
+`pointer_scope()` uses `TASKDAGGER_WASH_ID` when set, else falls back to
+`sha256(cwd)`, justified in its docstring as separating "workers that build in
+their own directories." Drone workers do not: they are subagents sharing one
+container, repo and cwd, so the fallback **merges** them onto one
+`CURRENT.<slug>` pointer and one cycle record. Setting the env var per worker is
+a manual executor step with nothing enforcing it, and in this build it was not
+done — the executor flagged the hazard in its own wash pass 1 and it fired anyway.
+
+Closure then cannot be satisfied:
+
+```python
+trailing_empty = 0
+for entry in reversed(cycle["passes"]):
+    if entry["slot_a"]:
+        break
+    trailing_empty += 1
+if a == 0 and trailing_empty >= required:
+```
+
+A pass record is `{"pass", "at", "slot_a", "slot_b", "slot_c"}` — **no washer
+identity**. Across a merged stream, one washer's empty pass is broken up by
+another's non-empty pass, so no washer accumulates `closure_confidence`
+consecutive empties. While any washer is still finding things, **none of them can
+close.** All are told to continue, at full context, indefinitely. That is the
+300-pass runaway, and it is a termination condition that cannot be met rather
+than a threshold set badly.
+
+Required changes:
+
+- Write washer identity into every pass record, and measure `trailing_empty` per
+  washer rather than over the raw list.
+- Make the default safe for the topology taskdagger actually uses. A cwd hash is
+  the wrong discriminator for subagents; derive from the task id, or refuse to
+  start a second concurrent cycle in one scope rather than silently merging.
+- Detect and report contamination: a cycle carrying passes from more than one
+  washer should say so loudly. Existing records cannot be demerged — the identity
+  was never written — so this is forward-only.
+- A token budget (below) is the backstop that would have bounded this even with
+  the bug present. Ship both.
+
+---
+
+Four further defects, one subsystem. Measured, not inferred.
 
 1. **The budget unit is wrong.** Cost is `passes × context_size`, and only passes
    are controlled.

@@ -73,10 +73,93 @@ wash aims away from what is already surfaced.
 | glue.sync.db-to-vault | worker | 4 | 8 | 1 | 2 |
 | backend.parse.frontmatter | worker | 3 | 5 | 0 | 3 |
 
-Worker wash cost **+50,535 tokens per worker (+46%)** — 109,027 → 159,562 —
-at only 3–5 passes, because every pass re-bills the whole context. The AAR's
-conclusion: **budget in tokens, not passes.** Pass ceilings under-constrain
-exactly where cost is worst.
+The AAR reports worker wash cost as **+50,535 tokens per worker (+46%)** —
+109,027 → 159,562 — at 3–5 passes, and concludes: **budget in tokens, not
+passes.** The conclusion is right. **The number is a severe undercount** — see
+§2.1, which is the most important correction in this document.
+
+### 2.1 What the wash actually cost
+
+Every wash pass re-bills the washer's **entire context window**. A worker sitting
+at roughly 150k context that runs 300 passes bills on the order of
+
+```
+150,000 × 300  ≈  45,000,000 tokens   — for one worker
+```
+
+Operator account is that workers repeated ~150k-token calls **up to 300 times
+each**. That is the mechanism behind three quota-exhaustion events and seven
+killed workers, and it is three orders of magnitude away from the +50,535 the
+telemetry records.
+
+The measurement apparatus failed in both directions at once, which is why this
+was invisible:
+
+- **`wash-cycle-index.json` shows 3–5 worker passes** because only cycles that
+  recorded properly are in it. Four worker washes were configured, three left
+  records; a runaway that died with its container left nothing.
+- **`telemetry.json` undercounts by orders of magnitude.** A `tokens` figure of
+  159,562 cannot describe a run that re-billed ~150k per pass across hundreds of
+  passes; it is measuring final or reported spend, not cumulative billing.
+
+So the cost model is not subtle and does not need the refinement I gave it in an
+earlier revision. It is **linear in `passes × full_context`**, and full context
+for a worker mid-task is most of a window. The accumulated finding set the
+machine echoes back each pass does grow monotonically (97 items by pass 37 in the
+executor cycle) and does add a superlinear term — but it is a rounding error
+beside re-billing 150k every pass, and leading with it obscures the actual
+disaster.
+
+**This is the strongest possible argument for a machine-enforced token budget**,
+and it makes WO-11 the highest-priority item in this set by a wide margin. A pass
+ceiling of even 10 on a 150k worker is a 1.5M-token cycle.
+
+### 2.2 Why the cycles never stopped — a bug, not just bad tuning
+
+Three defects compound into an unbounded loop. The third is a genuine code bug.
+
+**1. Unscoped questions keep slot A non-empty.** §3.1: the question never names
+what is being washed, so the sweep is unbounded and rarely runs dry. Fewer empty
+passes to begin with.
+
+**2. Concurrent washers are merged by default.** `pointer_scope()` uses
+`TASKDAGGER_WASH_ID` when set and otherwise falls back to `sha256(cwd)`. Its own
+docstring justifies the fallback as one "which separates workers that build in
+their own directories" — but taskdagger drone workers are subagents in one
+container, one repo, one working directory. The fallback therefore does not
+separate them; it **merges** them onto a single `CURRENT.<slug>` pointer and a
+single cycle record. The executor identified this hazard in its own wash pass 1
+("concurrent cycles would share a current-cycle pointer") and it fired regardless,
+because rendering `TASKDAGGER_WASH_ID` per worker is a manual executor step with
+nothing enforcing it.
+
+**3. Closure is measured across the merged stream, so it becomes unreachable.**
+
+```python
+trailing_empty = 0
+for entry in reversed(cycle["passes"]):
+    if entry["slot_a"]:
+        break
+    trailing_empty += 1
+if a == 0 and trailing_empty >= required:
+```
+
+Correct for one washer. But a pass record is `{"pass", "at", "slot_a", "slot_b",
+"slot_c"}` — **there is no washer identity in it.** When N washers share a cycle,
+worker A's empty pass is separated from its next empty pass by worker B's
+non-empty one, so no washer ever accumulates `closure_confidence` consecutive
+empties. With any other washer still finding things, **no washer can close.**
+Every one of them is told to continue, at full context, indefinitely.
+
+That is the runaway: not a threshold set too high, but a termination condition
+that cannot be satisfied. It also means a contaminated record cannot be
+retroactively demerged, because the identity needed to do it was never written.
+
+Fixes belong together in WO-11: pass the washer identity into the record and
+measure closure per washer; make the concurrent-safe default actually safe for
+the subagent topology taskdagger uses rather than the separate-directory topology
+the docstring assumes; and keep a token budget as the backstop, since a budget
+would have bounded this even with the bug present.
 
 **The executor washed in the wrong context.** Its 37-pass cycle audited contract
 text while carrying a large accumulated session, none of it relevant to "is the
