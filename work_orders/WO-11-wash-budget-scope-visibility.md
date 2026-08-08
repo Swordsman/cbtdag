@@ -299,6 +299,28 @@ wrong and the doctrine is the one with the reasoning behind it. If there is a
 real argument for withholding it early, that argument belongs in `wash.md` where
 it can be contested, not in a comment that silently overrides it.
 
+**And extend `_assert_well_formed`, because it should have caught this.** The
+guard exists specifically to stop phrasing erosion — `CLAUDE.md`: "the phrasing
+rules in `compose_question` are load-bearing, not stylistic. `_assert_well_formed`
+guards them." But it validates only *grammatical form*: that the string is a
+question, opens `Is there anything`, has slash groups closed with `etc` and at
+least two real words each. **None of that notices a missing conjunct**, so a
+question with the importance half deleted passes cleanly — and did, on every
+`dwindling` pass and on pass 1 of every cycle ever run.
+
+The shape of this defect is **a load-bearing element treated as optional**, and
+the guard cannot see that class at all. Extend it to assert semantic completeness:
+the importance conjunct is present, the attention conjunct is present, and the
+tail is present. Then this cannot regress, and the next person who thinks a
+fragment is discretionary gets an error rather than a silently weaker sweep.
+
+Audit the other conditional omissions against the same question while you are in
+here. Two exist and both are currently defensible on the doctrine — the
+already-surfaced clarifier is skipped on pass 1 because nothing has been surfaced
+yet, and the catch-all layers accrue from pass 3 because `wash.md` describes the
+question as growing over a cycle. Confirm that reading rather than assuming it;
+the importance qualifier also had a comment explaining why it was fine.
+
 **Defect 0b — the catch-all layers actively instruct the agent to search outside
 its scope.** This is distinct from the scope never being stated (defect 3 below),
 and the two compound.
