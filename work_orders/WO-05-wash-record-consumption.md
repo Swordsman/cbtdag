@@ -3,6 +3,50 @@
 **Priority:** P2
 **Source:** `design/11-dragonglass-execution-findings.md` F1, F13
 
+## Type 0's stated intent — the cross-session knowledgebase
+
+From the executor session transcript, lines 1681 and 1692. This is a planned
+taskdagger feature, not just a gap:
+
+> one thing I'm planning on adding to taskdagger is for the **machinewash results
+> and after action reports to get collected from every wash and every session and
+> fed into a central knowledgebase** so that we can learn from all of the stuff we
+> encountered and **preemptively solve problems before they exist** by
+> anticipating them in advance, but I haven't decided on a proper mechanism for
+> that yet — [1681]
+
+> a decent fallback would be that if whatever mechanism we would use isn't
+> available, we should just send the after action reports along with the rest of
+> the deliverables in a folder like `.after-action-reports/` […] every session
+> include its timestamp and uuid or unique name […] as well as the
+> harness/environment type as the subfolder name or maybe like
+> `.after-action-reports/claude-cloud/2026-08-03-UTC-HH-MM/` […] I'm not picky
+> about schema at the moment as long as it's complete and all the info is in
+> there — [1692]
+
+The fallback is already implemented — that is exactly what the Dragonglass AAR
+folder is, and its layout is the worked example. The central mechanism is
+undecided and explicitly left open.
+
+**The constraint that makes this hard.** The AAR's own closing guidance
+contradicts the naive implementation:
+
+> Do not inject past findings into a wash context. A wash aims *away* from what is
+> already surfaced, so a retrieved corpus would suppress the sweep precisely where
+> it was meant to sharpen it. Run accumulated knowledge as **checks** before the
+> wash.
+>
+> Harvest **shapes and detectors**, not findings.
+
+So the knowledgebase cannot be a similarity-retrieved corpus fed into a washing
+agent — that reproduces the exact attention-steering failure that let the
+documentary defects through (`wash-analysis.md` F4). It has to compile into
+assembly-time validators (WO-01) and freeze-time probes (WO-02) that run *before*
+the wash, clearing ground rather than describing it.
+
+Design implication: the unit of storage is a **shape with a detector**, not a
+finding. `defect-shapes.md` S1–S9 is the prototype.
+
 ## Problem
 
 Two halves of the same gap. Wash records are written and never read; AARs are

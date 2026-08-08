@@ -24,6 +24,24 @@ reach for it.
 
 ## What the pattern is
 
+Type 0's own framing, from the executor session transcript line 932 — the
+canonical statement of intent, and the origin of the term:
+
+> I've got some new successors to the ds deepseek tool, I decided to make a skill
+> that just outlines the deepseek api docs using progressive disclosure and has
+> helper mechanisms built in to make direct curl and py calls straightforward and
+> transparent […] so I figured you could probably orchestrate some deepseek
+> workers that way since they're **smart and cheap and you can preserve your quota
+> so you have a hope of finishing this**, and I guess you could run deepseek
+> yourself that way or maybe it'd be better to have **each subagent essentially
+> pilot their own deepseek api instance like a little remote control drone** or
+> whatever, so that **the token burn is inside deepseek but each deepseek is
+> directly piloted by a sonnet or opus**
+
+Note "preserve your quota so you have a hope of finishing this" — the cost motive
+was primary at the point of adoption, not secondary. The `deepseek-api` skill
+referenced there is the helper surface this pattern drives.
+
 From `context.md`, and the vocabulary matters — an earlier revision of
 `design/11` got this wrong:
 

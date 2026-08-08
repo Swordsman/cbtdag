@@ -282,6 +282,30 @@ executor record still reads `state: "washing"` with an orphaned
 one, or lets a fresh session abandon one. `wash.md` documents concurrency
 (`TASKDAGGER_WASH_ID`) and is silent on interruption. → WO-04
 
+## 3.4 Type 0's directives in the executor session
+
+The executor transcript (`transcripts/session.jsonl`) carries instructions that
+exist in no report and are the actual specification for several work orders.
+Cited by line number; full text in the transcript.
+
+| Line | Substance | Routes to |
+|---|---|---|
+| 1348, 1429 | "the wash process definitely nuked our quota, **no more mid build washing**" | WO-11 |
+| **1652** | The full wash directive: proper stop boundaries; **what must be surfaced beforehand vs intercepted at build time**; wash at gate boundaries (phase start or end) not mid-phase; mid-phase "combines unimplemented architecture with implemented architecture, increasing uncertainty"; a worker wash with no budget and no oversight "can end up cycling forever, increasing its context window growth **quadratically**… which is something we saw **twice in this session**" | WO-11 |
+| 1681, 1692 | Central knowledgebase collecting wash results and AARs from every session, to "preemptively solve problems before they exist"; mechanism undecided; `.after-action-reports/<harness>/<UTC-timestamp>/` as the fallback — which is what the Dragonglass folder is | WO-05 |
+| 932 | Drone origin: subagents each "pilot their own deepseek api instance like a little remote control drone… the token burn is inside deepseek but each deepseek is directly piloted by a sonnet or opus", to "preserve your quota so you have a hope of finishing this" | WO-16 |
+| 1783 | The 19-file read: "could have concatenated all of those via bash into a single call, or at least a small handful, like maybe 3" | WO-13 |
+
+**Line 1652 also poses a question this document can answer.** Type 0 asks: the
+blueprint phase *did* run a wash, so "what was wrong with the wash such that it
+didn't catch those failures in advance?" `wash-analysis.md` F4 has it —
+assembly-time validation was entirely structural and returned 0 problems across
+8 checks, and a wash aims *away* from what is already surfaced. In a context
+whose most salient fact is "98/98 validated, all gates green," the documentary
+defect class is exactly what attention is deflected from. The wash ran; the green
+report steered it off the target. That is why the semantic validators in WO-01
+are a precondition for the wash fix and not a parallel track.
+
 ## 4. Routing
 
 Every item below is the AAR's finding unless marked *new*. The work order is

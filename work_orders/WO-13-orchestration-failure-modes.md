@@ -49,8 +49,11 @@ All in `skill/references/executor.md` unless noted; each is a short rule, not a
 subsystem.
 
 - **Brief construction.** A dispatch brief that names files must say how to read
-  them — batch, read-once, or a single directory read. Cross-reference from
-  `work_order_template.md`.
+  them. Type 0's own target, from the session transcript line 1783 — the agent
+  "read 19 files in a row separately, **it could have concatenated all of those
+  via bash into a single call, or at least a small handful, like maybe 3**." So
+  the rule is concrete: concatenate via a shell call, then re-read individually
+  only what needs close attention. Cross-reference from `work_order_template.md`.
 - **Bind start to dispatch.** Marking a task started and dispatching its worker
   should be one action, or the executor should reconcile in-progress tasks
   against live workers before each wave. A task in-progress with no worker is a

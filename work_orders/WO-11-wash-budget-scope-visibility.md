@@ -7,6 +7,76 @@
 Supersedes an earlier draft of this work order that framed the problem as cycle
 length alone. Cycle length is not the defect.
 
+## Type 0's directive — the governing requirement
+
+From the executor session transcript (`transcripts/session.jsonl`, lines 1429 and
+1652). This is the specification; everything below is mechanism serving it.
+
+> **okay yeah the wash process definitely nuked our quota, no more mid build
+> washing** — [1429]
+
+> Right, the wash is important, we just need better clarification on **proper stop
+> boundaries** and **awareness of what must be surfaced beforehand vs what can be
+> intercepted and handled at build time**. I think also this could be handled by
+> being more rigorous via better washing during design and dag construction,
+> because if the blueprint phase had done a proper wash, it shouldn't have been
+> necessary to catch the mistake afterwards. **It did run a wash though, which
+> makes me wonder what was wrong with the wash such that it didn't catch those
+> failures in advance.**
+>
+> The issue with running washes mid[-phase] is that context has already
+> accumulated which doesn't need to be part of the wash process, **artificially
+> bloating the context window and slamming token burn, even with cache hit**. It
+> makes more sense to **wash at the gate boundaries**, where token burden is light
+> at the beginning of a phase and the previous phase's construction token burden
+> has been shed […] or at the end of a phase when we've already decided upon what
+> needs to be decided […] giving us a full picture of system, making the wash run
+> more accurately because all the undecideds have been ironed out, and the wash
+> has a full mental architectural structure which it can validate instead of a
+> partial one, **leading to better wash convergence**. Washing mid[-phase]
+> combines unimplemented architecture with implemented architecture within a
+> phase, increasing uncertainty and complicating the wash.
+>
+> Also, with **no capability for direct human oversight of a wash and no pass
+> budget or oversight from an executor, a misconfigured wash in a worker can end
+> up cycling forever, increasing its context window growth quadratically** and
+> without any safety mechanisms in place to prevent it from toppling the quota
+> (and rapidly) — **which is something we saw twice in this session**. — [1652]
+
+Five requirements follow directly:
+
+1. **No mid-phase washing.** Wash at gate boundaries only — phase start (burden
+   shed, prior phase solidified) or phase end (everything decided, full
+   architecture available to validate). Not during a build.
+2. **Proper stop boundaries**, specified rather than emergent.
+3. **Categorise findings by when they must be caught**: what must be surfaced
+   *before* a freeze versus what can safely be intercepted at build time. A wash
+   that cannot tell these apart cannot be scoped.
+4. **Better washing during design and DAG construction**, which is where the
+   defects should have been caught.
+5. **A pass/token budget and executor oversight**, because a worker wash with
+   neither can cycle forever and topple the quota — observed twice.
+
+### Answering Type 0's open question
+
+*"what was wrong with the wash such that it didn't catch those failures in
+advance"* — the AAR answers this in `wash-analysis.md` Finding 4, and the answer
+should be carried into the fix:
+
+Assembly-time validation was **entirely structural** (acyclicity, layer
+monotonicity, chunk counts, fixture *existence*) and reported **0 problems across
+8 checks**. A wash targets `important AND not-yet-considered`, aiming *away* from
+what is already surfaced. In a context whose most salient fact is "98/98
+validated, all gates green," the documentary defect class is **precisely what
+attention is being deflected from**. The blueprint wash did run; the green report
+steered it away from the very region the defects were in.
+
+That is why WO-01's semantic validators matter to this work order: they change
+what the wash is aiming away *from*. Run checks before the wash, never inject
+their findings into it.
+
+---
+
 ## Problem
 
 **Defect 0 — closure is unreachable when washers share a cycle. Fix this first;
