@@ -30,6 +30,7 @@ table below is defect repair; these three are protocol additions.
 | WO-14 | [Rescue and preserve the AAR corpus](WO-14-preserve-aar-corpus.md) | **P1 — first** | stranded commits |
 | WO-16 | [Promote the drone/pilot pattern into taskdagger](WO-16-promote-drone-pilot-pattern.md) | **P1** | operator direction; `context.md` |
 | WO-15 | [CLI state machine bugs](WO-15-cli-state-machine-bugs.md) | **P1** | `session-report.json` |
+| WO-18 | [Integration must gate completion](WO-18-integration-must-gate-completion.md) | **P1** | frontend shipped broken |
 | WO-11 | [Wash: closure bug, token budget, visibility](WO-11-wash-budget-scope-visibility.md) | **P1** | `wash-analysis.md` F1/F2/F5 |
 | WO-01 | [Freeze gate checks contract consistency](WO-01-freeze-gate-consistency.md) | P1 | S1–S5, `dg-001`–`dg-003`, `dg-008` |
 | WO-02 | [External-library contracts verified before freezing](WO-02-external-library-contracts.md) | P1 | S6, `dg-004`, `dg-006` |
