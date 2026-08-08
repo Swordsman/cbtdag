@@ -115,6 +115,55 @@ scopeable: it stops being the safety net for defect classes that have better
 instruments, and becomes what `wash.md` says it is — a sweep for what attention
 missed.
 
+### The measurement that exonerated the wash used the instrument that cannot see the cost
+
+This matters for implementation, because it is why the wash kept running.
+
+At transcript 1359, responding to Type 0's first suspicion, the executor
+measured and cleared it:
+
+> **Worker wash: 5% of spend.** Only two workers ever had it enabled. It adds
+> ~50k each (+46%), so ~101k out of **1.93M** total worker spend. **That's
+> noise** […] The expensive one was mine. My executor cycle ran **37 passes**,
+> and each pass re-bills my entire context.
+
+That figure is computed from the same per-worker token totals recorded in
+`telemetry.json` — the ones §2.1 of `design/11` establishes as measuring final or
+reported spend rather than cumulative billing. **A metric that cannot see
+re-billing cannot be used to price re-billing.** The "5%" therefore does not
+settle the question either way; it inherits the undercount.
+
+Seventy lines later, after four consecutive workers died "terminated early"
+(transcript 1413, 1418, 1422, 1427), Type 0 settled it by decision instead:
+*"okay yeah the wash process definitely nuked our quota, no more mid build
+washing."* The executor complied without contesting the measurement (1438).
+
+**Implication for this work order:** whatever accounting is added must measure
+cumulative billed tokens per cycle, not per-run totals. Otherwise the next
+runaway is exonerated by the same arithmetic. This is the same defect as the
+missing executor visibility — the subsystem could not be seen, so it could not
+be priced.
+
+### The escape hatch exists and is not automatic
+
+`executor.md:193–197` already provides one:
+
+> a wash that will not converge is itself grounds for escalation, and escalating
+> it does not require first getting it clean. Carry the outstanding findings up
+> as they stand. The rule is "do not escalate an unexamined list", not "do not
+> escalate until clean" — otherwise the two rules deadlock each other.
+
+The executor knew this and quoted it (transcript 691) — but only invoked it after
+Type 0 prodded at 681 (*"Are you getting carried away"*), 37 passes in. Its own
+reply: *"you asked for a handoff after Wave 2 and I've been running an internal
+loop instead of delivering it, and you couldn't see any of this accruing. That's
+on me."*
+
+So the doctrine's valve depends on the agent choosing to pull it or a human
+noticing. In an unattended build neither happens. Note also that this provision
+lives in `executor.md` — **workers have no equivalent**, which is the population
+that can actually run away unobserved.
+
 ### On the budget unit
 
 > Passes are a bad proxy: **37 passes in a 20k context is cheap, in a 500k context

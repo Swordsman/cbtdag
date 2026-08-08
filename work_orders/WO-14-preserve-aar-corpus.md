@@ -34,6 +34,30 @@ executor and worker transcripts.
 
 Every work order in this directory cites it.
 
+## Merge is clean — checked 2026-08-08
+
+Trial-merged `origin/claude/chat-session-tbfvxj` into `origin/master` with
+`git merge-tree --write-tree`:
+
+```
+RESULT: CLEAN — no conflicts
+54 files changed, 8247 insertions(+), 0 deletions(-)
+```
+
+**Zero deletions, zero modifications — every path is new.** `.after-action-reports/`
+does not exist on `master` (0 matching paths), so the merge only adds a directory
+tree. There is nothing to reconcile and no reason to defer.
+
+The other branches were checked at the same time and are all fully merged:
+`claude/cbtdag-dragonglass-scout-73rv4f`, `claude/repo-file-status-3dug1v` and
+`claude/scout-for-opus-6guowk` each have **0 commits** not in `master`. The
+stranded AAR commits are the only unmerged work in the repository.
+
+Note that the Kimi frontend work referenced in the session transcript (line 1783,
+and the two-PR merge plan at 1791) is **not** on any remote branch here. Either it
+landed already or it never reached the remote — worth confirming before assuming
+it is safe.
+
 ## Change
 
 **Rescue it in the consuming project first.** The four commits need to reach a
