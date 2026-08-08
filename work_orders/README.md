@@ -10,8 +10,23 @@ These are briefs for work on **this** repo, not taskdagger work orders in the
 protocol sense — there is no `dag.json` here and they carry no contracts. Each is
 self-contained: problem, evidence, files to change, acceptance.
 
+## The three additions named this round
+
+Operator direction, and the reason this round exists. Everything else in the
+table below is defect repair; these three are protocol additions.
+
+1. **Drones** — WO-16. Promote the pilot/drone pattern from experiment to
+   protocol. It is what made the Dragonglass build completable.
+2. **The wash machine** — WO-11 (closure bug, token budget, visibility) and
+   WO-04 (interruption and resume).
+3. **Recursive black-box planning down to axioms, in the design phase** —
+   WO-17. **Specification missing**; described in another session and not
+   recovered. The work order reserves the slot and must not be implemented from
+   its title.
+
 | # | Work order | Priority | Source |
 |---|---|---|---|
+| WO-17 | [Recursive black-box design to axioms](WO-17-recursive-blackbox-design-to-axioms.md) | **P1 — blocked** | operator; source session not recovered |
 | WO-14 | [Rescue and preserve the AAR corpus](WO-14-preserve-aar-corpus.md) | **P1 — first** | stranded commits |
 | WO-16 | [Promote the drone/pilot pattern into taskdagger](WO-16-promote-drone-pilot-pattern.md) | **P1** | operator direction; `context.md` |
 | WO-15 | [CLI state machine bugs](WO-15-cli-state-machine-bugs.md) | **P1** | `session-report.json` |
