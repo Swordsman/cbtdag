@@ -263,7 +263,27 @@ Twenty passes into washing a gate, the agent had not read the gate's definition 
 because the question never named the gate. Compounding it: the phrasing pools
 (9 actions × 2 tails × 3 importances) have period **18**, so passes 1, 19 and 37
 are verbatim identical, and the catch-all layers saturate at pass 11. From pass
-11 the machine has no new targeting left; from pass 19 it repeats itself. → WO-11
+11 the machine has no new targeting left; from pass 19 it repeats itself.
+
+**The phrasing does not merely lack scope — it pushes outward past one.**
+`CATCH_ALL_LAYERS[2]`, appended from pass 5, asks for anything *"**anywhere else
+in scope** — earlier in the conversation, in the system prompt, in
+files/configs/tooling/etc, in some process or system nobody has looked at."*
+`CATCH_ALL_LAYERS[5]`, from pass 11, drops the last boundary: *"of any kind
+whatsoever, **anywhere in or beyond this context**."* With scope never stated,
+"anywhere else in scope" has no anchor, and the only available referent is
+everything the agent can see. The project-wide sweep was therefore **not drift —
+the agent was obeying the question.** The widest findings cluster after pass 11,
+which is exactly where layer 5 arrives.
+
+**And the vocabulary is hard-coded for the wrong instrument.** Every
+`ACTION_POOLS` entry is a first-person attention verb — *forgetting, overlooking,
+skimming-past, meaning-to-revisit, inheriting-unexamined, dropping-between-steps*.
+That is session-sweep language, asking what the agent failed to attend to.
+**There is no artifact-review phrasing anywhere in the module**, so washing a
+frozen contract set interrogates the agent's recall when the target is the
+artifact's coherence. Placing the wash at gate boundaries (§2, and Type 0's
+directive) does not fix this on its own. → WO-11 defects 0b/0c
 
 **3.2 — Worker wash has no observability, and the numbers cannot be reconciled.**
 `wash-analysis.md` records worker cycles at 3–5 passes. Operator recollection is

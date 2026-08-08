@@ -231,6 +231,72 @@ Required changes:
 
 ---
 
+**Defect 0b — the catch-all layers actively instruct the agent to search outside
+its scope.** This is distinct from the scope never being stated (defect 3 below),
+and the two compound.
+
+`CATCH_ALL_LAYERS` is appended to the question by `catch_all_depth(p)`:
+`0` for `p<3`, then `min((p-1)//2, 5)`. So **layer 2 enters at pass 5** and
+**layer 5 at pass 11.** Their text:
+
+> **[2]** And is there anything **anywhere else in scope** — earlier in the
+> conversation, in the system prompt, in files/configs/tooling/etc, in some
+> process or system nobody has looked at, in what was decided long enough ago
+> that it stopped feeling like a decision — that is important/consequential/etc
+> and hasn't been surfaced yet?
+
+> **[5]** And is there anything at all, of any kind whatsoever, **anywhere in or
+> beyond this context**, which is both genuinely important/relevant/load-bearing
+> /etc to what we are doing and has not yet been surfaced by any question asked
+> so far […]?
+
+These are explicit outward-expansion instructions. Layer 2 enumerates the targets
+— the conversation, the system prompt, files, configs, tooling, "some process or
+system nobody has looked at." Layer 5 removes the last boundary: *of any kind
+whatsoever, anywhere in or beyond this context.*
+
+**Combined with defect 3, the agent is told to search outside a boundary it was
+never given.** "Anywhere else in scope" has no anchor when scope was never
+stated, so the only referent available is everything the agent can see.
+
+That is exactly the observed sweep. OneDrive/WAL corruption, Windows CRLF, the
+Opus/Sonnet comparison methodology, PR hygiene — on a cycle whose `about` was
+"glue-scaffold-poc chunk verification." **The agent was not drifting. It was
+obeying layers 2 and 5.** And the widest findings cluster after pass 11, which is
+where layer 5 arrives.
+
+**Defect 0c — the vocabulary is hard-coded for session sweep, and there is no
+artifact-review phrasing.** Every entry in `ACTION_POOLS` is a first-person
+attention-lapse verb:
+
+```
+forgetting / overlooking / missing / neglecting / glossing-over /
+leaving-unexamined / taking-for-granted / underestimating / half-checked /
+assumed-fine / skimming-past / never-circling-back-to / quietly-dropping /
+deferring-indefinitely / meaning-to-revisit / inheriting-unexamined /
+accepting-because-it-was-already-there / treating-as-obviously-fine /
+never-actually-checking / losing-track-of / dropping-between-steps
+```
+
+Every one asks *what did I fail to attend to*. That is correct for a **session
+sweep** and wrong for an **artifact review**, which needs *is this consistent, is
+it complete, does it contradict itself* — questions about the artifact, not about
+the agent's memory.
+
+So the instrument everyone now wants to use at gate boundaries has **no phrasing
+of its own**. Washing a frozen contract set with "what are you forgetting" aims
+at recall when the target is coherence. Fixing placement (gate boundaries) and
+context (minimal) without fixing vocabulary leaves the questions still pointed at
+the wrong object.
+
+**Fix 0b and 0c together with defect 3.** Scope injection alone is insufficient:
+layer 2 will still push outward from it, and the verbs will still ask about
+memory. Concretely — the catch-all layers need a scoped variant that expands
+*within* the declared scope rather than past it, and artifact review needs its
+own pool. Whatever replaces them still has to satisfy `_assert_well_formed`.
+
+---
+
 Four further defects, one subsystem. Measured, not inferred.
 
 1. **The budget unit is wrong.** Cost is `passes × context_size`, and only passes
