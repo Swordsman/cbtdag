@@ -39,19 +39,18 @@ consecutive empties. While any washer is still finding things, **none of them ca
 close.** All are told to continue, at full context, indefinitely — a termination
 condition that cannot be met, rather than a threshold set badly.
 
-> **Unverified: whether this is what produced the observed runaway.** The
-> operator's account is of ~150k-token calls repeated up to 300 times each. This
-> bug is a sufficient mechanism for an unbounded wash loop and is real from the
-> code alone, but the attribution is **not** established. Competing candidate:
-> the drone pattern, in which a *pilot* round-trips an external model over the
-> API — `telemetry.json` records `mode: drone` with round-trip counts, and
-> `dg-012` has a pilot stalling indefinitely on a backgrounded call. That is not
-> a taskdagger subsystem at all (`context.md`: "not part of taskdagger"), so if
-> the 300 were drone round-trips, the fix is not in this work order.
+> **How much of the observed runaway this explains is unverified.** Operator
+> account is of workers repeating ~300 times; the drone pattern (WO-16) was the
+> mitigation that made the build finishable, not a cause. This bug is a
+> sufficient mechanism for an unbounded wash loop and is real from the code
+> alone — but only four worker washes were ever configured and worker wash
+> defaults off, so it cannot account for all 31 workers. Retry loops driven by
+> the build's glitches are the other candidate and are uncharacterised.
 >
-> **Resolve before implementing**, by reading `telemetry.json` round-trip counts
-> and the pilot transcripts. Fixing the closure bug is worth doing regardless;
-> sizing it as *the* quota cause is not yet supportable.
+> Fix it regardless: it is a real defect, cheap, and a termination condition that
+> cannot be met is indefensible on its own terms. Do not size it as *the* quota
+> cause without checking `telemetry.json` round-trip counts and the worker
+> transcripts first.
 
 Required changes:
 

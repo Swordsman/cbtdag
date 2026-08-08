@@ -60,11 +60,18 @@ and built a false topology claim on it.
 | **pilot** | a *worker* that drives an external model rather than implementing directly |
 | **drone** | the external model itself (DeepSeek here), reached over the API |
 
-**"Drone" is not a taskdagger concept** — it appears nowhere in `skill/` or the
-specs. It names an experiment run during this build, and `context.md` says so
-explicitly: "not part of taskdagger." A drone has no filesystem, container or
-working directory; it is an API call. Claims about process topology apply to
-workers and pilots, never to drones.
+**"Drone" is not currently a taskdagger concept** — it appears nowhere in
+`skill/` or the specs, and `context.md` calls it "an experiment run during this
+build, not part of taskdagger." A drone has no filesystem, container or working
+directory; it is an API call. Claims about process topology apply to workers and
+pilots, never to drones.
+
+**It should become one.** Given the glitches this build hit, driving an external
+model was the only reason the work completed. The counterfactual, on the same 31
+workers without it: `500k × 300 × 31 ≈ 4.65 billion tokens` against the primary
+quota — and three quota-exhaustion events happened even with the mitigation in
+place. A load-bearing pattern that exists nowhere in the protocol is one the next
+executor cannot reach for. → WO-16
 
 ## 2. What the AAR measured
 
@@ -110,21 +117,22 @@ Operator account is of ~150k-token calls repeated **up to 300 times each** —
 three orders of magnitude away from the +50,535 the telemetry records, and the
 scale at which three quota-exhaustion events and seven killed workers make sense.
 
-> **What is doing the repeating is not established, and this document previously
-> asserted it was.** Two candidates, with different owners:
+> **The repetition is worker-side; what caused it is still open.** Operator
+> account is that workers repeated at this scale and that the drone pattern was
+> the *mitigation* — moving generation off the primary quota is what let the
+> build finish. An earlier revision of this document floated drone round-trips as
+> a competing cause, which is backwards.
 >
-> - **Wash passes.** §2.2 identifies a closure bug that permits an unbounded
->   loop. Real from the code, sufficient as a mechanism — but only four worker
->   washes were ever configured and worker wash defaults off.
-> - **Drone round-trips.** A *pilot* driving an external model over the API.
->   `telemetry.json` records `mode: drone` with round-trip counts; `dg-012` has a
->   pilot stalling indefinitely on a backgrounded call. Per `context.md` the
->   drone pattern is **not part of taskdagger** — so on this branch the fix lives
->   outside this repo entirely.
+> The remaining question is what drove ~300 repetitions per worker. §2.2's
+> closure bug is a sufficient mechanism for an unbounded wash loop and is real
+> from the code — but only four worker washes were ever configured and worker
+> wash defaults off, so it cannot account for all 31. Retry loops driven by "the
+> glitches" are the other candidate and are not characterised anywhere in the
+> AAR. Resolvable from `telemetry.json` round-trip counts and the worker
+> transcripts.
 >
-> Resolvable from `telemetry.json` round-trip counts and the pilot transcripts.
-> Until then, treat the re-billing arithmetic as sound and the attribution as
-> open.
+> Treat the re-billing arithmetic as sound, the closure bug as real and worth
+> fixing on its own merits, and the *share* of the 300 it explains as unknown.
 
 The measurement apparatus failed in both directions at once, which is why this
 was invisible:
