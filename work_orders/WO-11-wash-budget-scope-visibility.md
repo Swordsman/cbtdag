@@ -14,11 +14,12 @@ it is the direct cause of the runaway.**
 
 `pointer_scope()` uses `TASKDAGGER_WASH_ID` when set, else falls back to
 `sha256(cwd)`, justified in its docstring as separating "workers that build in
-their own directories." Drone workers do not: they are subagents sharing one
-container, repo and cwd, so the fallback **merges** them onto one
-`CURRENT.<slug>` pointer and one cycle record. Setting the env var per worker is
-a manual executor step with nothing enforcing it, and in this build it was not
-done — the executor flagged the hazard in its own wash pass 1 and it fired anyway.
+their own directories." taskdagger workers are isolated subagents building one
+task each, not separate checkouts, and this build ran them against one repo with
+one `.taskdagger/`. The executor, which dispatched them, stated the consequence
+in its own wash pass 1: without a distinct `TASKDAGGER_WASH_ID` per worker,
+"concurrent cycles would share a current-cycle pointer." Setting it is a manual
+executor step with nothing enforcing it, and it was not done.
 
 Closure then cannot be satisfied:
 
@@ -35,9 +36,22 @@ A pass record is `{"pass", "at", "slot_a", "slot_b", "slot_c"}` — **no washer
 identity**. Across a merged stream, one washer's empty pass is broken up by
 another's non-empty pass, so no washer accumulates `closure_confidence`
 consecutive empties. While any washer is still finding things, **none of them can
-close.** All are told to continue, at full context, indefinitely. That is the
-300-pass runaway, and it is a termination condition that cannot be met rather
-than a threshold set badly.
+close.** All are told to continue, at full context, indefinitely — a termination
+condition that cannot be met, rather than a threshold set badly.
+
+> **Unverified: whether this is what produced the observed runaway.** The
+> operator's account is of ~150k-token calls repeated up to 300 times each. This
+> bug is a sufficient mechanism for an unbounded wash loop and is real from the
+> code alone, but the attribution is **not** established. Competing candidate:
+> the drone pattern, in which a *pilot* round-trips an external model over the
+> API — `telemetry.json` records `mode: drone` with round-trip counts, and
+> `dg-012` has a pilot stalling indefinitely on a backgrounded call. That is not
+> a taskdagger subsystem at all (`context.md`: "not part of taskdagger"), so if
+> the 300 were drone round-trips, the fix is not in this work order.
+>
+> **Resolve before implementing**, by reading `telemetry.json` round-trip counts
+> and the pilot transcripts. Fixing the closure bug is worth doing regardless;
+> sizing it as *the* quota cause is not yet supportable.
 
 Required changes:
 
@@ -83,9 +97,10 @@ that list is what the sweep aims away from. By pass 37 it was re-sending 97 item
 pass count. This strengthens the case for a token budget over a pass ceiling.
 
 > **Correction to AAR F2.** It attributes the executor's context size to
-> "carrying worker reports of 60k–135k tokens each." That is false: a drone
-> worker runs in its own context window and returns a final report — its context
-> does not transfer to the executor. The source says something else (wash pass
+> "carrying worker reports of 60k–135k tokens each." That is false: a worker is
+> an isolated subagent whose context does not transfer — only its final report
+> reaches the executor, and a report is not 60–135k. The source says something
+> else (wash pass
 > 28: workers "consumed 60k-125k of *subagent work* each"; `telemetry.json`
 > records per-worker `tokens`, G1: 102,883 — both are worker-internal spend). The
 > conclusion holds, the mechanism does not; use the two drivers above instead.

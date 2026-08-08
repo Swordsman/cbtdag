@@ -47,6 +47,25 @@ Its own closing guidance is the right frame for all of it:
 > Harvest **shapes and detectors**, not findings. A finding is project-specific;
 > a shape generalises and often compiles to a check.
 
+### 1.1 Vocabulary — get this right before reading further
+
+From the AAR's `context.md`. An earlier revision of this document conflated these
+and built a false topology claim on it.
+
+| Term | Meaning |
+|---|---|
+| Type 0 | the human |
+| executor | the coordinating agent (Claude Opus 5 in this build) |
+| **worker** | an isolated subagent building exactly one task |
+| **pilot** | a *worker* that drives an external model rather than implementing directly |
+| **drone** | the external model itself (DeepSeek here), reached over the API |
+
+**"Drone" is not a taskdagger concept** — it appears nowhere in `skill/` or the
+specs. It names an experiment run during this build, and `context.md` says so
+explicitly: "not part of taskdagger." A drone has no filesystem, container or
+working directory; it is an API call. Claims about process topology apply to
+workers and pilots, never to drones.
+
 ## 2. What the AAR measured
 
 Numbers, not impressions. Cited rather than re-derived.
@@ -87,10 +106,25 @@ at roughly 150k context that runs 300 passes bills on the order of
 150,000 × 300  ≈  45,000,000 tokens   — for one worker
 ```
 
-Operator account is that workers repeated ~150k-token calls **up to 300 times
-each**. That is the mechanism behind three quota-exhaustion events and seven
-killed workers, and it is three orders of magnitude away from the +50,535 the
-telemetry records.
+Operator account is of ~150k-token calls repeated **up to 300 times each** —
+three orders of magnitude away from the +50,535 the telemetry records, and the
+scale at which three quota-exhaustion events and seven killed workers make sense.
+
+> **What is doing the repeating is not established, and this document previously
+> asserted it was.** Two candidates, with different owners:
+>
+> - **Wash passes.** §2.2 identifies a closure bug that permits an unbounded
+>   loop. Real from the code, sufficient as a mechanism — but only four worker
+>   washes were ever configured and worker wash defaults off.
+> - **Drone round-trips.** A *pilot* driving an external model over the API.
+>   `telemetry.json` records `mode: drone` with round-trip counts; `dg-012` has a
+>   pilot stalling indefinitely on a backgrounded call. Per `context.md` the
+>   drone pattern is **not part of taskdagger** — so on this branch the fix lives
+>   outside this repo entirely.
+>
+> Resolvable from `telemetry.json` round-trip counts and the pilot transcripts.
+> Until then, treat the re-billing arithmetic as sound and the attribution as
+> open.
 
 The measurement apparatus failed in both directions at once, which is why this
 was invisible:
@@ -125,13 +159,13 @@ passes to begin with.
 **2. Concurrent washers are merged by default.** `pointer_scope()` uses
 `TASKDAGGER_WASH_ID` when set and otherwise falls back to `sha256(cwd)`. Its own
 docstring justifies the fallback as one "which separates workers that build in
-their own directories" — but taskdagger drone workers are subagents in one
-container, one repo, one working directory. The fallback therefore does not
-separate them; it **merges** them onto a single `CURRENT.<slug>` pointer and a
-single cycle record. The executor identified this hazard in its own wash pass 1
-("concurrent cycles would share a current-cycle pointer") and it fired regardless,
-because rendering `TASKDAGGER_WASH_ID` per worker is a manual executor step with
-nothing enforcing it.
+their own directories." taskdagger workers are isolated subagents building one
+task each, not separate checkouts, and this build ran them against a single repo
+with a single `.taskdagger/`. The executor — which dispatched them — stated the
+consequence directly in its own wash pass 1: without a distinct
+`TASKDAGGER_WASH_ID` per worker, "concurrent cycles would share a current-cycle
+pointer." It fired regardless, because rendering that variable per worker is a
+manual executor step with nothing enforcing it.
 
 **3. Closure is measured across the merged stream, so it becomes unreachable.**
 
@@ -170,9 +204,10 @@ context — that is the mechanism).
 
 > **Correction to the AAR on this point.** `wash-analysis.md` F2 attributes the
 > executor's context size to "carrying worker reports of 60k–135k tokens each."
-> That is wrong, and it is a misreading of its own source. A drone worker runs in
-> its own context window and returns a **final report** — its context does not
-> transfer to the executor. The underlying record says something different: wash
+> That is wrong, and it is a misreading of its own source. A worker is an
+> isolated subagent: it runs in its own context window and returns a **final
+> report**. The report does land in the executor's context; the worker's context
+> does not. The underlying record says something different: wash
 > pass 28 refers to workers having "consumed 60k-125k of *subagent work* each,"
 > i.e. the worker's internal spend, which `telemetry.json` confirms by recording
 > per-worker `tokens` (G1: 102,883). The summary converted internal worker spend
