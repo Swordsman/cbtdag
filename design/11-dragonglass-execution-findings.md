@@ -12,7 +12,7 @@
 > so it is the first to leave measured evidence about the protocol rather than
 > recollection of it. **The primary source is the Dragonglass AAR, not this
 > file** (§1). This document routes its findings into taskdagger work orders and
-> records what is missing from it. Actionable items are in `work_orders/`;
+> records what is missing from it. Actionable items are in `agenda/`;
 > nothing has been implemented.
 
 ---
@@ -24,9 +24,13 @@ The Dragonglass PoC build completed 2026-08-04 — 31/31 tasks, 1299 Python test
 vault. The executor emitted a full after-action report:
 
 ```
-dragonglass @ origin/claude/chat-session-tbfvxj  (commit bc4ee36, UNMERGED)
-  .after-action-reports/claude-cloud/2026-08-04-UTC-03-29/
+vendored here:  references/aar__dragonglass-poc-20260804/   (read PROVENANCE.md first)
+full corpus:    dragonglass @ master, commit bc4ee36
+                .after-action-reports/claude-cloud/2026-08-04-UTC-03-29/
 ```
+
+*(Rescued and vendored 2026-08-08 — WO-14, done. The paragraph below describes
+the state it was found in, which is why the near-loss is worth recording.)*
 
 | File | Why it matters here |
 |---|---|
@@ -37,10 +41,13 @@ dragonglass @ origin/claude/chat-session-tbfvxj  (commit bc4ee36, UNMERGED)
 | `telemetry.json` | Per-worker model, mode, token spend, test counts |
 | `transcripts/` | Executor session (4.2M) + 35 worker transcripts (14M), mapped by `MANIFEST.json` |
 
-**This is protocol evidence sitting in a consuming project, on an unmerged
-branch, with 18M of transcripts attached.** Nobody maintaining taskdagger will
-find it, and a branch deletion destroys it. Preserving the analytical layer into
-this repo is WO-14 and should be done before anything else here.
+**As found, this was protocol evidence sitting in a consuming project, on a
+branch whose PR had already merged**, absent from `master` and from fresh clones,
+with 18M of transcripts attached. It was located only by searching `git log --all`
+for a path not present in the working tree. Both halves are now resolved: the
+branch was fast-forwarded into `dragonglass` master, and the analytical layer is
+vendored here. The transcripts stay at the source commit, and several citations
+below resolve only there.
 
 Its own closing guidance is the right frame for all of it:
 

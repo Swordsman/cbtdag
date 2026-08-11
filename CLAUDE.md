@@ -2,7 +2,7 @@
 
 > ## ⚠ OUTSTANDING — raise this with Type 0 every session until resolved
 >
-> **WO-17 (`work_orders/WO-17-recursive-blackbox-design-to-axioms.md`) has no
+> **WO-17 (`agenda/blocked/WO-17-recursive-blackbox-design-to-axioms.md`) has no
 > specification.** "Recursive black-box planning down to axioms during the design
 > phase" is one of three protocol additions Type 0 named, and it is the only one
 > whose substance is missing — it was described in a **different session** and has
@@ -24,15 +24,20 @@ Contract-Based Task DAG. The deliverable of this repo is an **AI agent skill** �
 how to build. It does not hold status, and status claims elsewhere do not
 override it.**
 
-Live state is in exactly one place: **`work_orders/README.md`**. It lists what is
-outstanding, in priority order, with a source for each. Read it before starting
-work. `design/11-dragonglass-execution-findings.md` is the reasoning behind that
-list; `references/aar__dragonglass-poc-20260804/` is the evidence.
+Live state is exactly one place: **`agenda/`**. Start at `agenda/README.md`.
+
+**An item's directory is its state** — `todo/`, `doing/`, `done/`, `blocked/`,
+`to-consider/`. Changing state means moving the file, so there is no status field
+that can disagree with its own contents and no index to fall out of date.
+Priority lives inside each file; state and urgency are different axes.
+
+`design/11-dragonglass-execution-findings.md` is the reasoning behind the items;
+`references/aar__dragonglass-poc-20260804/` is the evidence.
 
 Rules that keep this from rotting:
 
-1. **One live-state document per repo.** Here it is `work_orders/README.md`.
-   Anything else describing "what to do next" is either stale or belongs there.
+1. **One live-state location per repo.** Here it is `agenda/`. Anything else
+   describing "what to do next" is either stale or belongs there.
 2. **Status never goes in `README.md`.** A project README describes what the
    thing *is*, for a reader who has never seen it. The moment it says "Status:"
    or "Next step:" it acquires an expiry date nobody will notice — this is
@@ -65,7 +70,7 @@ session, not left to catch the next reader.
 | `*_spec.md`, `taskdagger_orchestrator_v1_0.md`, root `README.md` | Long-form source material. `skill/references/*.md` are the condensed shipping versions — these are where they came from, not what ships. |
 | `design/`, `references/seed__evolution-by-contract/` | Dragonglass design notes and the EBC seed. Working material. **Never packaged.** |
 | `references/aar__dragonglass-poc-20260804/` | The Dragonglass PoC after-action report — the only measured evidence taskdagger has about itself. Analytical layer only; transcripts stay at the source commit. See its `PROVENANCE.md`. **Never packaged.** |
-| `work_orders/` | Briefs for pending protocol changes, derived from the Dragonglass build. Routed by `design/11-dragonglass-execution-findings.md`. Working material. **Never packaged.** |
+| `agenda/` | **Live state.** Work items bucketed by status — `todo/`, `doing/`, `done/`, `blocked/`, `to-consider/`. Start at `agenda/README.md`. Working material. **Never packaged.** |
 | `taskdagger_scheduler.py`, `tests/`, `build_*.sh` | Repo tooling. Never packaged. |
 
 ## Packaging

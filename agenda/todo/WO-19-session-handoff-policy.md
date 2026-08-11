@@ -77,9 +77,18 @@ the session id and where its transcript is persisted — which is what the
 `.after-action-reports/<harness>/<UTC-timestamp>/` convention (WO-05) exists to
 provide.
 
-**Apply it here.** `CLAUDE.md` now carries the policy for this repo, naming
-`work_orders/README.md` as the single live-state document. That is the worked
-example the reference doc should point at.
+**Apply it here.** `CLAUDE.md` carries the policy and names `agenda/` as the
+single live-state location, where **an item's directory is its state** —
+`todo/`, `doing/`, `done/`, `blocked/`, `to-consider/`. That is the worked example
+the reference doc should point at, and it is a stronger form than a status
+document: moving the file *is* the state change, so no status field can disagree
+with its own contents and no index can fall out of date. Consider whether the
+skill should recommend the directory form rather than a single handoff file.
+
+Its one real hazard is worth carrying across too: `doing/` silently accumulates
+corpses when a session dies mid-item, so a claimed item records who claimed it
+and when, and a stale claim is reclaimable. That is the same failure as the wash
+cycle left at `state: "washing"` for six days.
 
 ## Acceptance
 
