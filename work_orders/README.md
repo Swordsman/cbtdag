@@ -4,7 +4,8 @@ Actionable items derived from the Dragonglass PoC build (2026-08-04, 31/31 tasks
 first taskdagger build to run on drone agents and the first to emit a real
 after-action report). Reasoning and routing are in
 `design/11-dragonglass-execution-findings.md`; the **primary source is the
-Dragonglass AAR**, whose location and fragility are described there and in WO-14.
+Dragonglass AAR**, vendored at `references/aar__dragonglass-poc-20260804/` — read
+its `PROVENANCE.md` first, which flags two figures in the corpus that are wrong.
 
 These are briefs for work on **this** repo, not taskdagger work orders in the
 protocol sense — there is no `dag.json` here and they carry no contracts. Each is
@@ -27,7 +28,7 @@ table below is defect repair; these three are protocol additions.
 | # | Work order | Priority | Source |
 |---|---|---|---|
 | WO-17 | [Recursive black-box design to axioms](WO-17-recursive-blackbox-design-to-axioms.md) | **P1 — blocked** | operator; source session not recovered |
-| WO-14 | [Rescue and preserve the AAR corpus](WO-14-preserve-aar-corpus.md) | **P1 — first** | stranded commits |
+| WO-14 | [Rescue and preserve the AAR corpus](WO-14-preserve-aar-corpus.md) | ~~P1~~ **DONE 2026-08-08** | stranded commits |
 | WO-16 | [Promote the drone/pilot pattern into taskdagger](WO-16-promote-drone-pilot-pattern.md) | **P1** | operator direction; `context.md` |
 | WO-15 | [CLI state machine bugs](WO-15-cli-state-machine-bugs.md) | **P1** | `session-report.json` |
 | WO-18 | [Integration must gate completion](WO-18-integration-must-gate-completion.md) | **P1** | verified: no gate can see rendering |
@@ -58,15 +59,22 @@ budgeted (WO-11).
 
 ## Sequencing
 
-1. **WO-14 first.** Everything else cites a source currently sitting on a
-   stranded branch.
-2. **WO-11 next.** It is the largest measured cost (+46% per washing worker) and
-   the subsystem that burned the quota three times.
+~~WO-14 first~~ — **done 2026-08-08**; the corpus is rescued and vendored, so
+everything below now cites a source in this repo.
+
+1. **WO-11 first.** The wash is the subsystem that burned the quota three times,
+   and defect 0a (the importance qualifier dropped whenever `dwindling`) applies
+   to every cycle unconditionally.
+2. **WO-15 alongside it** — three specific, reproducible CLI bugs in code this
+   repo owns, needing no doctrine judgement. Cheapest real wins available.
 3. **WO-01 and WO-02 together** — they overlap at the freeze gate. WO-01 adds
    checks over the contract as written; WO-02 adds the one that requires reaching
    outside it.
 4. WO-05 before the next real build, since it is what makes the *next* corpus
    readable.
+
+**Blocked:** WO-17 needs its specification from Type 0 before anything can be
+planned against it.
 
 ## Before and after
 
