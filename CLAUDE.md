@@ -18,6 +18,40 @@
 
 Contract-Based Task DAG. The deliverable of this repo is an **AI agent skill** — a bundle a user installs, not a library they import.
 
+## Where to start (session orientation)
+
+**This file is the entry point. It holds durable facts only — layout, invariants,
+how to build. It does not hold status, and status claims elsewhere do not
+override it.**
+
+Live state is in exactly one place: **`work_orders/README.md`**. It lists what is
+outstanding, in priority order, with a source for each. Read it before starting
+work. `design/11-dragonglass-execution-findings.md` is the reasoning behind that
+list; `references/aar__dragonglass-poc-20260804/` is the evidence.
+
+Rules that keep this from rotting:
+
+1. **One live-state document per repo.** Here it is `work_orders/README.md`.
+   Anything else describing "what to do next" is either stale or belongs there.
+2. **Status never goes in `README.md`.** A project README describes what the
+   thing *is*, for a reader who has never seen it. The moment it says "Status:"
+   or "Next step:" it acquires an expiry date nobody will notice — this is
+   exactly how `dragonglass/README.md` ended up advertising "Pre-implementation"
+   four days after the build finished.
+3. **A handoff document states what it assumes.** Date, the commit or state it
+   describes, and what it expects to still be true. A reader who finds any of
+   those false stops reading and treats it as history.
+4. **Retire, don't abandon.** When a handoff's task completes, mark it done in
+   the document itself. A finished handoff still phrased as an instruction is
+   worse than no handoff — the next session follows it.
+5. **Newer wins, and says so.** Documents that supersede others carry an explicit
+   `> **Precedence:**` footer naming what they override. `design/08`–`11` already
+   do this; keep it up.
+
+If you find two documents disagreeing about current state, the one with the later
+date and a precedence footer wins — and the loser should be retired in the same
+session, not left to catch the next reader.
+
 ## Layout
 
 | Path | Role |

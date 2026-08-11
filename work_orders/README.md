@@ -42,6 +42,7 @@ table below is defect repair; these three are protocol additions.
 | WO-07 | [Test-path allocation; scaffold test scope](WO-07-test-path-allocation.md) | P2 | S4, S5, `dg-008` |
 | WO-08 | [Environment provisioning ownership](WO-08-environment-provisioning.md) | P2 | `dg-005` |
 | WO-13 | [Orchestration failure modes](WO-13-orchestration-failure-modes.md) | P2 | `dg-009`–`dg-015` |
+| WO-19 | [Session handoff policy](WO-19-session-handoff-policy.md) | P2 | operator; stale handoffs observed |
 | WO-09 | [Contract hash reproducibility](WO-09-contract-hash-reproducibility.md) | P3 | assembly notes §9.5 |
 | WO-10 | [Sanctioned executor intervention path](WO-10-executor-intervention-escape-hatch.md) | P3 | `dg-011` |
 
