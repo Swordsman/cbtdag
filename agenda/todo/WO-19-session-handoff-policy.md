@@ -82,8 +82,8 @@ single live-state location, where **an item's directory is its state** —
 `todo/`, `doing/`, `done/`, `blocked/`, `to-consider/`. That is the worked example
 the reference doc should point at, and it is a stronger form than a status
 document: moving the file *is* the state change, so no status field can disagree
-with its own contents and no index can fall out of date. Consider whether the
-skill should recommend the directory form rather than a single handoff file.
+with its own contents and no index can fall out of date. **Type 0 has confirmed the skill should recommend the directory form** rather
+than a single handoff file, so specify that rather than leaving it open.
 
 Its one real hazard is worth carrying across too: `doing/` silently accumulates
 corpses when a session dies mid-item, so a claimed item records who claimed it

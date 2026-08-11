@@ -56,10 +56,13 @@ flight.
 
 - `WO-14` rescue and preserve the AAR corpus. Both halves complete 2026-08-08.
 
-**To consider (1)**
+**To consider (2)**
 
 - Cross-session knowledgebase mechanism. Intent settled, mechanism open; the
   obvious implementation is known to be wrong.
+- A general repo-state convention + workspace setup check. Generalises this
+  directory beyond taskdagger. Blocked on two cheap decisions — the bucket set,
+  and where the convention lives — both expensive to change later.
 
 **Todo (17)** — start here. Suggested order:
 
