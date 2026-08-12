@@ -58,6 +58,19 @@ blocking error with the contract id and the specific inconsistency:
 - **Fixture executability.** At minimum, structural: assertions naming a stream,
   exit code, or file path must be well-formed. Full execution is out of scope for
   `spec-only` mode — flag rather than run.
+- **A filter another contract must survive is part of the frozen surface.** From
+  `dg-005`, whose prevention note states the rule directly: *"When one contract's
+  output must survive another's filter, make the filter's allowlist part of the
+  frozen surface rather than an implementation choice."* `contract-ui-wikilink-render`
+  emitted `<a data-href>`; `contract-ui-md-render`'s sanitizer allowlist was
+  `{class, id, title, lang, dir}` with no `data-*` carve-out and ran
+  unconditionally afterwards, so the attribute was stripped before reaching the
+  DOM and the contract was unimplementable as written. Where a contract's output
+  passes through another contract's filter, sanitizer or validator, that
+  filter's accept-set must be declared in the frozen surface — otherwise the
+  producer is contracting against an implementation detail the consumer is free
+  to change. Statically checkable once declared: assert the producer's emitted
+  attributes/fields are a subset of the filter's declared accept-set.
 
 Add a `--explain` path so a failure prints what to fix, not just that it failed.
 

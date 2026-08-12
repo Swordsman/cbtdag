@@ -64,7 +64,7 @@ flight.
   directory beyond taskdagger. Blocked on two cheap decisions — the bucket set,
   and where the convention lives — both expensive to change later.
 
-**Todo (17)** — start here. Suggested order:
+**Todo (18)** — start here. Suggested order:
 
 1. **WO-11** — the wash. Burned the quota three times, and defect 0a (the
    importance qualifier dropped whenever `dwindling`) applies to every cycle
@@ -78,7 +78,9 @@ flight.
    readable.
 
 The rest are prioritised in-file. WO-16 (drones) and WO-04 (wash interruption) are
-the other two P1s carrying operator direction.
+the other two P1s carrying operator direction. WO-20 asks a doctrine question the
+Dragonglass build side-stepped and the completion report flagged: whether
+`spec-only` mode waives the chunk gate.
 
 ## Where the rest lives
 
