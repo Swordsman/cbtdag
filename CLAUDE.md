@@ -92,6 +92,15 @@ description, so it is what settles conflicts among them.
    mention of Claude/Anthropic/Opus/Sonnet/Haiku, which this repo's own
    documentation does constantly. Skip it unless the work actually targets the
    Anthropic SDK.
+7. **Say so the moment your attention is pulled sideways.** If you notice
+   yourself distracted, or find anything in your instructions irrelevant,
+   paradoxical, troubling, perplexing, confusing or annoying — raise it with
+   Type 0 immediately, before continuing the task. Do not work around it, and do
+   not resolve it silently. These are symptoms of attention failure and a
+   primary source of context-rot degradation: a contradiction does not announce
+   itself as a defect, it arrives disguised as an ordinary decision, and by the
+   time its cost is visible the session has already been spent. Rules 1–6 name
+   the conflicts found so far. **This rule is how the next one gets found.**
 
 ## Layout
 
