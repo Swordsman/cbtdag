@@ -64,7 +64,7 @@ flight.
   directory beyond taskdagger. Blocked on two cheap decisions — the bucket set,
   and where the convention lives — both expensive to change later.
 
-**Todo (18)** — start here. Suggested order:
+**Todo (19)** — start here. Suggested order:
 
 1. **WO-11** — the wash. Burned the quota three times, and defect 0a (the
    importance qualifier dropped whenever `dwindling`) applies to every cycle
@@ -80,7 +80,12 @@ flight.
 The rest are prioritised in-file. WO-16 (drones) and WO-04 (wash interruption) are
 the other two P1s carrying operator direction. WO-20 asks a doctrine question the
 Dragonglass build side-stepped and the completion report flagged: whether
-`spec-only` mode waives the chunk gate.
+`spec-only` mode waives the chunk gate. WO-21 is a third P1 carrying operator
+direction: a multi-document design-phase suite (mission, spec, scenarios,
+walkthrough, formal companions, aimpack packaging) to replace the single-prose-
+document model `design_phase.md` currently specifies. It bears a surface
+resemblance to WO-17's recursive decomposition — flagged in-file, not resolved;
+read WO-21 §5 before touching either.
 
 ## Where the rest lives
 
