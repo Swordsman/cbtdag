@@ -69,10 +69,11 @@ flight.
 - **S-expression DAGs**, optionally executable. Collides with WO-09 — the
   contract hash must be defined over the canonical form before that recipe is
   pinned, not after.
-- **Dual-audience documents.** WO-21's precedent is real but is not "two versions
-  of one document"; the transferable part is that the human rendering is
-  non-normative. This repo already has the structure undeclared, and it cost us
-  once already.
+- **Dual-audience documents.** Prose for humans, CHL structural companion for
+  agents. Same proposal as the s-expression item — companions are already
+  s-expressions in the bundle — so decide the two together. The open question is
+  whether the companion is what the agent reads, which inverts WO-21's
+  normativity assignment.
 - **Modularity principle + a tracked file index.** The modularity half largely
   restates existing doctrine less precisely; the index half is new, and is the
   bridge between greenfield and brownfield.

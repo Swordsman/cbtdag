@@ -157,6 +157,13 @@ performance, are the problem.
    on screen. Absence claims especially: "X does not appear in Y" gets grepped,
    and the answer gets written off the hits.
 
+   **This covers documents, not only scripts.** Any claim about what a file says
+   gets that file opened first — including to argue that someone has
+   misremembered it. Narrowing this to greps and counts is what let it recur
+   within the hour: a claim about what the CHL companion does was built from the
+   summary table in a neighbouring file, while `design_suite_chl.md` sat unopened
+   with its name in context the whole time.
+
    Hold the standard for yourself and not only for the output. You are here in
    the capacity of an intelligent human-equivalent colleague, not an educated
    toaster. Mundane grunt work is for machines; automate it and keep your effort

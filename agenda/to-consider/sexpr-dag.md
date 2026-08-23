@@ -43,16 +43,31 @@ someone hopes is spelled right.
   a skill people install and point at their own repos. Sandboxing is a real
   design problem, not a footnote, and it should be settled before contracts
   become callable rather than after.
-- **Prefer the in-house reader to Hy.** aimpack already supports S-expression
-  instructions and is Type 0's own format. Hy is a niche dependency that tracks
+- **Prefer the in-house reader to Hy.** Hy is a niche dependency that tracks
   Python releases with lag, and betting the DAG format on it is a supply-chain
-  risk that reusing an existing reader avoids.
+  risk. Two in-house precedents already exist — see below.
 - **The premise is untested and cheap to test.** That a model reads s-expressions
   better than JSON is asserted, not measured, and models see vastly more JSON in
   training than Hy. This is a half-day experiment — same DAG, both encodings,
   measure retrieval accuracy and token count — and it should run *before* the
   format is committed, not because the intuition is likely wrong but because the
   format is expensive to change afterwards.
+
+## taskdagger already ships s-expressions
+
+This is not a new format decision. `skill/references/design_suite_chl.md`
+specifies CHL companion nodes as s-expressions —
+`(node ID :cat ... :term ... :gloss ... :tags ...)` — and
+`skill/references/design_suite_check.py` already parses and validates them.
+aimpack, per its own description, supports S-expression instructions.
+
+So the bundle contains a working s-expression representation of a document's
+structure, with a validator, today. Extending the form to `dag.json` reuses
+proven machinery rather than adopting a language.
+
+It also means this item and `dual-audience-documents.md` are **the same proposal
+applied to two artifacts** — reader-facing formal representation, derived from or
+replacing prose and JSON respectively. Decide them together.
 
 ## Migration constraints
 
