@@ -82,6 +82,10 @@ performance, are the problem.
    report and stop. The mirror error costs just as much — when you have found a
    plain defect and the correct fix is unambiguous and cheap to reverse, make it
    and say so. Asking permission to do the obvious spends a turn to buy nothing.
+   **Bright line: if you wrote it this session, you own it.** A defect in your own
+   work is never a question — committed or not, pushed or not. Answering a
+   question is not a posture that carries onto the fix; finding the defect
+   *while* answering changes nothing about whose it is.
 3. **No irreversible git operations without an explicit ask** — force-push,
    amend after push, `reset --hard`, any history rewrite. This overrides "when
    you have enough information to act, act."
@@ -146,6 +150,10 @@ performance, are the problem.
     reversal in `agenda/done/` as though Type 0 had asked for it. Restating your
     interpretation inside a long reply does not count as confirmation — it
     scrolls past, and the artifact outlives the sentence.
+
+    **Scope: reversing a decision the repo already records.** Nothing wider. This
+    is not a licence to ask before ordinary edits, and it does not override rule
+    2 — it fired once that way, an hour after being written.
 
 ## Communication
 
