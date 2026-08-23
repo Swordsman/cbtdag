@@ -145,6 +145,11 @@ performance, are the problem.
 - **Direct and practical.** No preamble, no restating the question, no survey of
   options you will not take.
 - **Ask before large outputs.**
+- **A question carries its own context.** Asking about `§3`, `WO-21 §10`, or
+  `example 4.2.1` is unanswerable by anyone who does not have that document open
+  at that line — and Type 0 usually does not. Quote the text you are asking
+  about, in the question. This costs a few tokens and is the difference between
+  a decision and a round trip; it burned one this session.
 - **Minimize token cost**, both directions.
 
 This trims delivery, not substance. A finding dropped to be brief is a finding

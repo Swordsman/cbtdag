@@ -93,13 +93,18 @@ Configured per phase in the manifest under `wash.<phase>`.
 
 | Phase | Default | What you sweep |
 |---|---|---|
-| 0 — Design | on | The whole spec against the decision checklist. The spec is irreplaceable and nothing mechanical checks it. |
+| 0 — Design | on | The whole suite against the decision checklist, once the mechanical checks are already clean. The suite is irreplaceable, and what survives those checks is exactly what nothing mechanical can reach. |
 | 1 — DAG assembly | on | The graph, contracts, chunk cuts — **especially before freezing**. Frozen contracts are immutable; a convention missed at freeze becomes stealth anti-symmetry, where components are individually valid, every interface check passes, and they are mutually incompatible. |
 | 2/3 — Executor | on | Before each chunk verification passes, before whole-DAG integration, and before escalating anything to Type 0. |
 | 2 — Worker | off | Your own implementation against your own work order — nothing wider. |
 
 Findings get addressed before the gate opens. A wash over findings you did not
 act on has not accomplished anything.
+
+Phase 0 has a mechanical stage in front of it: `design_suite_check.py` over the
+design suite, clean, before the wash starts. Documentary defects are countable
+and a wash is not the tool for them — worse, surfacing them inside the cycle aims
+the sweep at exactly what a script already found.
 
 The worker sweep is **narrow by construction**: what you built against what you
 were asked to build. You cannot see the project, the DAG, or other workers'

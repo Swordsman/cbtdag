@@ -10,9 +10,9 @@ You describe a project. The AI talks through every architectural and functional 
 
 ## How it works
 
-1. **Design phase**: You and an AI talk through your project exhaustively. Every decision gets captured in a design spec — a prose document that serves as the irreplaceable source of truth.
+1. **Design phase**: You and an AI talk through your project exhaustively. Every decision gets captured in a design suite — a mission statement, a full design spec, worked scenarios, a plain-language walkthrough, a formal companion to each of those, and the whole set packaged as one handoff artifact. It is the irreplaceable source of truth.
 
-2. **DAG assembly**: The design spec gets decomposed into a formal task graph with typed contracts on every edge. Tasks are grouped into chunks (parallel build units) whose boundary contracts are frozen before building begins.
+2. **DAG assembly**: The design suite gets decomposed into a formal task graph with typed contracts on every edge. Tasks are grouped into chunks (parallel build units) whose boundary contracts are frozen before building begins.
 
 3. **Execution**: Each task gets a self-contained work order — a single markdown file with everything a worker needs to implement that one piece. Workers can be anywhere, on any machine, at any time. They just need the work order.
 

@@ -52,19 +52,26 @@ flight.
 
 **Doing (0)** — nothing claimed.
 
-**Done (1)**
+**Done (2)**
 
 - `WO-14` rescue and preserve the AAR corpus. Both halves complete 2026-08-08.
+- `WO-21` multi-document design suite. Shipped 2026-08-23. Phase 0 now produces
+  six documents; `design_suite_chl.md` and `design_suite_check.py` are new in the
+  bundle. Type 0 corrected the specification in session — read the done file's
+  header before assuming the work order below it is current.
 
-**To consider (2)**
+**To consider (3)**
 
 - Cross-session knowledgebase mechanism. Intent settled, mechanism open; the
   obvious implementation is known to be wrong.
 - A general repo-state convention + workspace setup check. Generalises this
   directory beyond taskdagger. Blocked on two cheap decisions — the bucket set,
   and where the convention lives — both expensive to change later.
+- Work orders that cite the spec by section. Now possible because WO-21 gave the
+  spec addressable section numbers; whether it is worth doing turns on a
+  worker-autonomy question, not a formatting one.
 
-**Todo (19)** — start here. Suggested order:
+**Todo (18)** — start here. Suggested order:
 
 1. **WO-11** — the wash. Burned the quota three times, and defect 0a (the
    importance qualifier dropped whenever `dwindling`) applies to every cycle
@@ -80,12 +87,7 @@ flight.
 The rest are prioritised in-file. WO-16 (drones) and WO-04 (wash interruption) are
 the other two P1s carrying operator direction. WO-20 asks a doctrine question the
 Dragonglass build side-stepped and the completion report flagged: whether
-`spec-only` mode waives the chunk gate. WO-21 is a third P1 carrying operator
-direction: a multi-document design-phase suite (mission, spec, scenarios,
-walkthrough, formal companions, aimpack packaging) to replace the single-prose-
-document model `design_phase.md` currently specifies. It bears a surface
-resemblance to WO-17's recursive decomposition — flagged in-file, not resolved;
-read WO-21 §5 before touching either.
+`spec-only` mode waives the chunk gate.
 
 ## Where the rest lives
 

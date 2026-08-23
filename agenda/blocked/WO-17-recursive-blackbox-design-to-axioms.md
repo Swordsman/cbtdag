@@ -83,6 +83,29 @@ Cannot be finalised until §1 is resolved. At minimum the finished work will nee
 - `python3 scripts/package_skill.py --check` passing, and the bundle rebuilt via
   the `skill-packaging` skill if a shipped doc is added or changed.
 
+## Update — 2026-08-23
+
+WO-21 (multi-document design suite) is implemented and shipped, including the CHL
+structural companion. **This does not resolve WO-17 and must not be read as
+resolving it.**
+
+The adjacency WO-21 §5 flagged is now concrete rather than hypothetical, so state
+it precisely for whoever recovers the source material. The CHL companion
+decomposes a *finished prose document* into addressable nodes and validates the
+reference and dependency structure between them — it runs after writing, and its
+stopping point is simply "every significant statement has a node." WO-17, from
+its one sentence, is a *method for decomposing a system* during design, and its
+stopping point is the thing nobody has specified: what makes a decomposition
+terminal.
+
+Those are different questions, and the shipped companion answers neither of
+WO-17's. `skill/references/design_suite_chl.md` and
+`skill/references/design_suite_check.py` are where the CHL work lives if the
+recovered material turns out to touch it.
+
+`axiom` still appears nowhere in this repository outside `agenda/` and
+`CLAUDE.md`.
+
 ## Notes
 
 Do not merge this into WO-16 or WO-11. The operator named three separate

@@ -2,13 +2,30 @@
 
 ## Purpose
 
-Produce a design spec: a complete, standalone prose document capturing every architectural and functional decision for the project. The design spec is the irreplaceable source of truth from which everything else (dag.json, contracts, work orders) derives.
+Produce a **design suite**: six documents that together capture every architectural and functional decision for the project. The suite is the irreplaceable source of truth from which everything else (dag.json, contracts, work orders) derives.
+
+One document cannot do this job. A single prose spec carries four different loads at once — stating what the project is and why, stating every decision in buildable detail, being checkable for internal consistency, and being readable by someone who did not write it. Optimising it for zero semantic loss and standalone reconstructability drives it toward dense precision, which serves mechanism and validation well and serves sanity-checking and onboarding badly. Nothing catches a spec that is internally consistent but wrong, because the same document is the only thing available to check it against.
 
 This phase is mandatory. Skipping it or rushing it virtually guarantees failure downstream. An hour of thorough design saves weeks or months of debugging, rework, and abandoned projects.
 
 ## Role
 
 This phase requires a Type 1 (user-facing) AI. The AI talks through the entire project with the user. The harness doesn't matter — this conversation can happen in any AI system, and the output (text files on disk) is portable to any other system for subsequent phases.
+
+## The suite
+
+Every project that completes Phase 0 produces all six. There is no lightweight path and no manifest key that shrinks the suite — this is deliberate, and it is a **different axis** from the orchestrator's `spec-only` / `validated` / `enforced` operating modes, which govern DAG-assembly enforcement and have nothing to do with document count.
+
+| # | Document | Job | Normative? |
+|---|---|---|---|
+| 1 | Mission statement | What the project is, and the invariants it always obeys | Yes — source of truth for intent |
+| 2 | Design spec | Every architectural and functional decision, in buildable detail | Yes — source of truth for mechanism |
+| 3 | Scenarios | Concrete proof cases traced through the architecture | No — validates, introduces nothing |
+| 4 | Walkthrough | The same mechanisms in plain language, same depth | No — validates, introduces nothing |
+| 5 | CHL companions | Formal structural companion to each of documents 1–4 | No — validates its own source |
+| 6 | Packaging | The suite bundled as one aimpack handoff artifact | n/a |
+
+Phase 1 reads documents 1 and 2. Documents 3–5 exist to catch what 1 and 2 got wrong; they never introduce mechanism, so nothing downstream is entitled to depend on them.
 
 ## Protocol
 
@@ -38,90 +55,234 @@ Categories to cover (adapt to the specific project):
 - Scope boundaries: what's explicitly out of scope for this project
 - **Semantic conventions**: explicit declarations of every domain interpretation that could plausibly be read two ways. Units and their bases. Sign conventions, polarity, orientation (which way is north/up/positive/clockwise). Coordinate systems and origins. Index bases (0 vs 1). Timezone and encoding assumptions. Null/empty/missing distinctions. Ordering guarantees. Any term of art whose meaning varies by field or context. These are the most dangerous decisions to leave implicit: two workers can each build something internally valid and mutually incompatible, with every interface check passing, because both interpretations are self-consistent. Ambiguity that survives the design phase becomes stealth anti-symmetry at integration. When in doubt whether a convention needs declaring: declare it.
 
-### 3. Confirm completeness
+Work token-efficiently while you do it. Propose changes in summary, get confirmation, then execute. Ask before large outputs. Prefer targeted edits over full regeneration — but regenerate when the edits cascade widely enough that a diff would be harder to verify than a rewrite.
 
-When you believe all important decisions have been made, don't take your own word
-for it and don't hand the job to the user either.
+### 3. Write the suite
 
-Run a wash cycle first — inward, against the decision checklist above, until the
-machine says the window ran clean. See `wash.md`. Address what it surfaces.
-(Governed by `wash.design`, default on; there is rarely a good reason to turn it
-off, since nothing mechanical checks a spec.)
+In order. Each document is constrained by the ones before it.
 
-Only then turn to the user, and bring them the specific decisions that genuinely
-need a human — not an open-ended sweep. Being asked "anything else?" over and over
-is the machine's job offloaded onto a person, and a person will answer "no, looks
-good" long before the question stops being productive. Where nothing specific
-remains, ask once:
+---
+
+#### Document 1 — Mission statement
+
+Written first. Everything downstream is constrained by it.
+
+**Contains:**
+- What the project is (one paragraph)
+- The problem it solves (concrete, specific — what fails today and why)
+- What the system does (capabilities as facts, not aspirations — aspirational items labeled as such)
+- Why this architecture (reasoning behind the major structural choices: language, component split, substrate)
+- Competitive position (what it replaces or outperforms)
+- Cooperative position (how it works alongside existing tools)
+- The invariants (non-negotiable rules, stated as a flat list)
+
+**Does NOT contain:** implementation details, mechanism descriptions, examples, scenarios, section numbers, data schemas, CLI commands.
+
+**Rules:**
+- Every capability claim scoped honestly (v1 vs eventual, guaranteed vs aspirational)
+- The invariants list is complete — if it's non-negotiable, it's here
+- If mission and spec conflict, question the mission first (it may be overclaiming), then fix the spec to match the corrected mission
+- Direct, confident prose — what the project **is**, not what it might be
+
+---
+
+#### Document 2 — Design spec
+
+Every architectural and functional decision. The document that gets used to build.
+
+**Structure:**
+- Key terms section first (every repeated term defined before first use — no undefined terms unless marked as a forward reference)
+- Normative dependencies (what external documents govern, what happens on conflict)
+- Prior art / lineage (what this builds on, what it replaces)
+- Architecture section with component roles, communication model, diagram
+- One section per major component with full mechanism descriptions
+- Every operation / primitive / form listed with exact semantics
+- Every protocol described step-by-step (dispatch flows, recovery, verification, etc.)
+- Every record/schema with field-level detail
+- Configuration options with defaults
+- Dependencies with versions
+- Semantic conventions (encoding, timestamps, indexing, equality) — one authoritative section every downstream phase references
+- Scope boundaries (IS / IS NOT)
+- Implementation phases ordered by dependency, each referencing the sections it implements
+- Open questions. This is the acceptable form: "All decisions required to begin implementation have been resolved. Open questions will emerge from the first test run. They always do." "No open questions" is not.
+
+**Rules:**
+- **Self-contained**: a cold reader with no context from any conversation can build the system from this document alone
+- Cross-references use section numbers (§3.2, §4.4)
+- Forward references permitted but marked
+- Every decision stated, not implied — if two options existed and one was chosen, the spec says which and why
+- No stale text — after any architectural change, grep for text assuming the old model and fix it in the same pass
+- Mechanism descriptions precise enough that two independent implementers would build compatible systems
+- Subsection numbering correct and consistent throughout
+- Terms used consistently with their definitions — no drift
+
+---
+
+#### Document 3 — Scenarios
+
+Concrete proof cases where the architecture earns its keep. Separate from the spec.
+
+**Contains:**
+- One section per scenario
+- Each scenario: real-world situation → step-by-step trace through the architecture → which spec mechanisms it exercises
+- Coverage: the common case, the failure case, the novel/unknown case, the performance case, the self-modification case, and the "thing nobody anticipated" case
+
+**Rules:**
+- Every mechanism referenced must exist in the spec — scenarios don't introduce new mechanisms
+- Must use the current architectural model (no stale references to superseded designs)
+- Concrete narrative form: "you type this, this happens, then this"
+- Each scenario demonstrates something alternatives can't handle
+
+---
+
+#### Document 4 — Walkthrough (human-readable blueprint)
+
+A complete parallel blueprint in plain language. Same depth as the spec, different vocabulary.
+
+**Contains:**
+- High-level overview (what the system does, the main components, how they communicate, with analogies)
+- Section-by-section coverage of every mechanism in the spec, in plain language
+- Every operation explained with what it does and why it exists
+- Every protocol explained step-by-step
+- Every architectural choice explained with its reasoning
+- Decision provenance for significant decisions (who raised it, who reviewed it, what prompted it)
+
+**Rules:**
+- If a mechanism exists in the spec, it exists in the walkthrough — no gaps
+- If the walkthrough can't explain something clearly, the spec may be wrong — flag it rather than smoothing it over
+- No jargon without an immediate inline definition
+- Analogies encouraged where they aid understanding
+- Written for a programmer who codes but hasn't studied the spec's domain specialties
+- Does **not** use spec section numbers in its prose (it must read standalone) — but its section ordering mirrors the spec's, so the two can be read side by side
+- This is a blueprint, not a summary — full mechanism depth, not "X exists and does Y"
+
+---
+
+#### Document 5 — CHL structural companions
+
+One formal companion per prose document, so four in total. Full specification: `design_suite_chl.md`.
+
+In short: every significant statement in the source document becomes an addressable node carrying a category, a canonical term, a constrained gloss and searchable tags; dependencies live in adjacency matrices rather than per-node lists; an integrity report at the bottom counts unsafe references, orphaned definitions, circular dependencies and grammar violations, all of which must be zero.
+
+The companion's job is to **validate its source**. If it cannot represent a claim from the prose document, the prose document has an ambiguity or a contradiction — fix the source, do not formalise around it.
+
+---
+
+#### Document 6 — Packaging
+
+Bundle the whole suite into a single aimpack container. This is the canonical handoff artifact: what gets loaded into a new session, shared with another model, or archived.
+
+```
+aimpack pack --timestamps --checksum sha256 --author "<names>" \
+  -o design/<project>_v0.4.2.aimpack.txt \
+  design/*_v0.4.2.md
+```
+
+- Extension `.aimpack.txt`, not bare `.aimpack` — cross-platform compatibility
+- Every document in the package carries the same version number in its filename (`_v0.4.2.md`)
+- Both the prose documents and their CHL companions are included
+- Version bump on every significant change: minor for fixes and additions (v0.4.0 → v0.4.1), major for architectural changes
+
+**This versioning convention is scoped to the project's own design suite and nothing else.** It is unrelated to how taskdagger itself is packaged and released — that uses content identity, where an unchanged tree rebuilds byte-identical and no version number is involved. Do not conflate the two, and do not route this step through taskdagger's own packager.
+
+### 4. Cross-document consistency
+
+After any change to any document, check every other document for staleness.
+
+- The spec is the source of truth for mechanisms — walkthrough, scenarios and mission must agree with it
+- The mission is the source of truth for intent — the spec must implement what the mission describes
+- CHL companions are re-validated (regenerated if need be) after any change to their source document
+- Scenarios reference only mechanisms present in the current spec version
+- The walkthrough covers every mechanism in the current spec version
+- Stale-text grep after every architectural change: old terminology, old section numbers, old component names, old mechanism descriptions
+
+Two things about that grep, both learned the hard way. **It needs multiple passes** — stale text hides in cross-references, examples and section openers, which is exactly where a first pass aimed at the changed mechanism does not look. And **every fix round includes a stale-text sweep, not just the targeted edit** — a fix that is correct in its own paragraph and contradicted three sections later has made the document worse, not better.
+
+### 5. Validate mechanically — before the wash, not during it
+
+Everything in step 4 is deterministic: a grep is a grep, a coverage check is a set difference, and the CHL integrity report is four counts that must be zero. Run those checks as checks. They are not what a wash is for.
+
+This matters more than it looks. A wash aims attention away from what is already surfaced, so feeding it mechanically detectable defects both wastes the sweep and suppresses it exactly where it was meant to sharpen. Documentary defects die before the gate, by machine. What the wash is for is what no check can enumerate — the decision nobody made, the assumption nobody stated, the case nobody thought of.
+
+`design_suite_check.py` runs all of it against a suite directory:
+
+```
+python3 design_suite_check.py design/ --version v0.4.2
+```
+
+It reports unsafe references, orphaned definitions, circular dependencies, unmarked forward references, duplicated edges, gloss-grammar violations, sections with no node, nodes with no section, spec mechanisms the walkthrough never covers, and scenarios that introduce mechanism the spec does not define. Add `--stale "<old term>"` after an architectural change to fail on terminology the change was supposed to retire.
+
+So: fix everything the checks find, get them clean, and only then run the wash.
+
+### 6. Multi-model QA
+
+Before finalising Phase 0, put the suite in front of at least two reviewer models with different strengths.
+
+- **Internal-consistency reviewer** — checks the spec against its own rules. Contradictions, stale text, broken cross-references, term drift.
+- **Physical-feasibility reviewer** — checks the spec against reality. Does this actually work as described? Can you build it? Do the mechanisms collide?
+
+Review → fix → re-review, until findings converge toward zero.
+
+External review is more token-efficient than self-review in a long context window, which is the practical argument as much as the correctness one: a fresh reader with the suite and nothing else costs less and sees more than the same context re-reading itself. taskdagger has no built-in multi-model dispatch — the `deepseek-api` skill and the drone/pilot pattern are the usual plumbing.
+
+### 7. Exit gate
+
+When you believe the suite is complete, don't take your own word for it and don't hand the job to the user either.
+
+Run a wash cycle — inward, over the whole suite against the decision checklist in step 2, until the machine says the window ran clean. See `wash.md`. Address what it surfaces. (Governed by `wash.design`, default on; there is rarely a good reason to turn it off, since nothing mechanical checks a design decision that was never made.)
+
+Only then turn to the user, and bring them the specific decisions that genuinely need a human — not an open-ended sweep. Being asked "anything else?" over and over is the machine's job offloaded onto a person, and a person will answer "no, looks good" long before the question stops being productive. Where nothing specific remains, ask once:
 
 "I think we've covered everything important. Is there anything else about this project that we haven't discussed, that you're unsure about, or that you think needs more thought?"
 
 Continue until the user confirms nothing remains.
 
-**Where `wash.design` is on, the wash must run clean before Phase 1 begins.** The
-spec is irreplaceable and everything downstream derives from it. Turning it off
-means entering DAG assembly on a spec nothing swept — occasionally the right call
-for a tiny or throwaway project, never the right call by accident.
+**Where `wash.design` is on, the wash must run clean before Phase 1 begins.** The suite is irreplaceable and everything downstream derives from it. Turning it off means entering DAG assembly on a suite nothing swept — occasionally the right call for a tiny or throwaway project, never the right call by accident.
 
-### 4. Write the design spec
+## On disk
 
-Produce the spec as markdown. The spec must satisfy two rules:
+The suite must be on disk, not just in a conversation. Conversations are ephemeral; the suite must survive context loss.
 
-**Rule 1: Zero semantic loss.** Every decision made during the conversation must be present in the spec. No detail discussed and agreed upon may be omitted or summarized away.
+```
+design/
+  mission_v0.4.2.md          mission_chl_v0.4.2.md
+  spec_v0.4.2.md             spec_chl_v0.4.2.md
+  scenarios_v0.4.2.md        scenarios_chl_v0.4.2.md
+  walkthrough_v0.4.2.md      walkthrough_chl_v0.4.2.md
 
-**Rule 2: Standalone reconstructability.** Anyone reading only the design spec — with no access to the conversation, the user, or any other context — must be able to build exactly what the user intended. The spec must be precise and complete enough that a different AI, a different developer, or the same user returning months later could pick up from the spec alone and produce the correct result.
+  <project>_v0.4.2.aimpack.txt
+  archive/
+```
 
-### Structure
+Split the spec across several files under `design/` when the project is large or modular — updating one file without touching the others, and reducing the blast radius of a corrupted or lost file, are both worth the extra structure. A single `spec.md` is fine for a small, git-versioned project. Drag superseded versions into `design/archive/` before overwriting.
 
-The spec is primarily prose via markdown. It can include code snippets, diagrams (mermaid preferred), data schemas, API sketches — whatever communicates the design most clearly. There's no rigid template; structure should emerge from the project's actual shape.
+## Validating an existing suite
 
-Recommended sections (adapt freely):
-- Project overview and goals
-- Architecture decisions (with rationale)
-- Semantic conventions (units, signs, orientations, coordinate systems, index bases — one authoritative section all downstream phases reference)
-- Component descriptions
-- Interface definitions
-- Data model
-- External dependencies and integration points
-- Error handling and edge cases
-- Out-of-scope items
-- Open questions (if any remain — ideally none)
+If the user arrives with design documents already written:
 
-### File vs. folder
+1. Read them fully
+2. Identify which of the six documents exist and which are missing. A pre-existing "design spec" is usually document 2 alone
+3. Check what exists against its Contains / Does-NOT / Rules above, and against Rule 1 and Rule 2 below
+4. Look for: ambiguities, missing decisions, contradictions, implicit assumptions, incomplete interface definitions, unaddressed error cases
+5. Write the missing documents. The mission is written first even when the spec already exists — if the spec turns out not to implement what the mission describes, that mismatch is the most valuable thing this phase will find
+6. Run steps 4 through 7 in full
 
-- **Single file**: acceptable if the project is git-versioned AND the project isn't large or complex
-- **Spec folder**: preferred for complex or modular projects. Benefits:
-  - Update one spec file without touching others
-  - Split surface area reduces risk from file corruption/loss
-  - Use `design/archive/` subfolder for iteration history (drag old versions in before overwriting)
+Do not proceed to DAG assembly on a flawed, incomplete, or absent design suite. This is not optional.
 
-### 5. Write to disk
+## The two rules
 
-Save the spec to the project directory. Conventional locations:
-- `design/spec.md` (single file)
-- `design/` folder with component-specific files
-- `design/archive/` for previous iterations
+**Rule 1: Zero semantic loss.** Every decision made during the conversation must be present in the suite — primarily in the spec. No detail discussed and agreed upon may be omitted or summarised away. This applies suite-wide.
 
-The spec must be on disk, not just in a conversation. Conversations are ephemeral; the spec must survive context loss.
-
-## Validating an existing spec
-
-If the user arrives with a pre-existing design spec:
-
-1. Read it fully
-2. Check against Rule 1 and Rule 2
-3. Look for: ambiguities, missing decisions, contradictions, implicit assumptions, incomplete interface definitions, unaddressed error cases
-4. If issues found: discuss with user, resolve, update spec
-5. If spec is solid: confirm and proceed to Phase 1
-
-Do not proceed to DAG assembly on a flawed, incomplete, or absent design spec. This is not optional.
+**Rule 2: Standalone reconstructability.** Anyone reading only the mission and the spec — with no access to the conversation, the user, or any other context — must be able to build exactly what the user intended. Precise and complete enough that a different AI, a different developer, or the same user returning months later could pick up from those two documents alone and produce the correct result. Scenarios, the walkthrough and the companions are aids: deliberately redundant, never additive. If reconstruction needs them, the spec is incomplete.
 
 ## Completion
 
 The design phase is complete when:
-- The design spec exists on disk
-- It satisfies Rule 1 (zero semantic loss) and Rule 2 (standalone reconstructability)
+- All six documents exist on disk, versioned and packaged
+- The suite satisfies Rule 1 (zero semantic loss) and Rule 2 (standalone reconstructability)
+- Cross-document consistency checks and every CHL integrity report are clean
+- Multi-model QA has converged
+- The wash has run clean
 - The user has confirmed it's complete
-- You've reviewed it and found no significant gaps
 
-Transition signal: "The design spec is complete. Ready to move to DAG assembly?"
+Transition signal: "The design suite is complete. Ready to move to DAG assembly?"
