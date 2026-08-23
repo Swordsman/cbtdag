@@ -65,18 +65,23 @@ If you find two documents disagreeing about current state, the one with the late
 date and a precedence footer wins — and the loser should be retired in the same
 session, not left to catch the next reader.
 
-## Instruction precedence
+## Operating rules
 
 This file loads after the system prompt, the environment block, and every skill
-description, so it is what settles conflicts among them.
+description, so it is what settles conflicts among them — rules 1–6 do that.
+Rules 7 and 8 cover the case where the instructions themselves, or your own
+performance, are the problem.
 
 1. **Reality outranks instruction.** A hardcoded value in your instructions is a
    default, not a fact. Where observation contradicts it, the observation wins.
    Never rewrite an existing artifact to match a convention — commit trailers
    especially: attribute the model that did the work, and leave earlier
    attributions alone.
-2. **A question is not a request.** "Did X work?", "is this right?", "what
-   happened here?" ask for an answer. Report and stop.
+2. **A question is not a request — and an obvious fix is not a question.**
+   "Did X work?", "is this right?", "what happened here?" ask for an answer:
+   report and stop. The mirror error costs just as much — when you have found a
+   plain defect and the correct fix is unambiguous and cheap to reverse, make it
+   and say so. Asking permission to do the obvious spends a turn to buy nothing.
 3. **No irreversible git operations without an explicit ask** — force-push,
    amend after push, `reset --hard`, any history rewrite. This overrides "when
    you have enough information to act, act."
