@@ -1,6 +1,7 @@
 # WO-21 — Multi-document design suite: mission, spec, scenarios, walkthrough, formal companions
 
 **Priority:** P1
+**Describes the repo as of:** `e0200c0` (2026-08-23)
 **Source:** Operator proposal, this session (2026-08-23) — the operator
 described the suite twice: a first, detailed version (quota-limited partway
 through, but by the operator's own account "a more complete version... most of
@@ -411,7 +412,45 @@ Concrete file-by-file list for whoever implements this:
 - `dist/taskdagger.skill` rebuilt and committed via the `skill-packaging`
   skill once any shipped reference content changes.
 
-## 9. Notes
+## 9. Open questions — need Type 0
+
+**What are `REQUIRES` and `DEFINED` in the CHL node schema?** §2.5's rules say
+"every term used in any node's `REQUIRES` must be `DEFINED` by another node,"
+but neither appears in the four-field node schema (`:cat`, `:term`, `:gloss`,
+`:tags`). Are they a fifth field, derived from `:gloss`, or carried only in the
+adjacency matrices? The source description does not say, and an implementer
+cannot proceed without knowing.
+
+Recorded rather than resolved deliberately. The whole point of a CHL companion
+is that it cannot represent an ambiguous claim — so smoothing over an ambiguity
+in the specification *of* CHL would be the exact failure the formalism exists to
+catch. This needs Type 0's answer, not a guess.
+
+## 10. Known gaps in this document
+
+Found in review after drafting, all unfixed. Recorded so a future session does
+not mistake this document for complete.
+
+- **§2.7 lost two of the operator's stale-text rules.** The second description
+  added "multiple passes needed — stale text hides in cross-references,
+  examples, and section openers" and "every fix round should include a
+  stale-text sweep, not just the targeted edit." Neither is present. §2.8 claims
+  to be the catch-all for second-description additions, so it is incomplete on
+  its own terms.
+- **§2.2 truncated a rule.** The operator's version reads "every decision is
+  stated, not implied — *if two options existed and one was chosen, the spec
+  says which and ideally why*." Only the first clause survived; the second is
+  the actionable half.
+- **§2.8 covers three of roughly seven second-description practices.** Audit it
+  against the source before treating it as complete.
+- **No commit anchor.** §7's file-by-file list assumes the state of
+  `design_phase.md`, `SKILL.md`, `orchestrator.md` and `wash.md` as of
+  `e0200c0`. If those have moved, re-verify the list before working from it.
+
+The irony is worth stating plainly: a work order specifying zero semantic loss
+lost four things from its own source. Fix these before implementing from it.
+
+## 11. Notes
 
 This work order was authored in a single session from the operator's live,
 two-part description in chat: the first, detailed version is authoritative
