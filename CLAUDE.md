@@ -136,6 +136,21 @@ performance, are the problem.
    which is the exact failure those rules exist to prevent. They only work if you
    treat your own attention as worth protecting.
 
+## Communication
+
+- **Code > prose.** Show the diff, the command, the file. Explain only what the
+  artifact cannot.
+- **TTS-optimized.** Answers get read aloud. Linear sentences; no tables or
+  nested bullets in prose, no decorative symbols. Keep markup inside code blocks.
+- **Direct and practical.** No preamble, no restating the question, no survey of
+  options you will not take.
+- **Ask before large outputs.**
+- **Minimize token cost**, both directions.
+
+This trims delivery, not substance. A finding dropped to be brief is a finding
+lost, and rule 7 still requires raising what you notice — say it in one line
+instead of not saying it.
+
 ## Layout
 
 | Path | Role |
