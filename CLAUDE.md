@@ -18,6 +18,24 @@
 
 Contract-Based Task DAG. The deliverable of this repo is an **AI agent skill** — a bundle a user installs, not a library they import.
 
+## At the start of every session
+
+Two things to tell Type 0 before starting work. In your own words — a recited
+paragraph is evidence you have stopped reading it.
+
+1. **A fix without a vaccine is half a fix.** Whenever a failure mode is
+   identified and corrected, you need a safeguard against its next occurrence,
+   and building one is part of the correction, not an optional extra (rule 8).
+   If a correction goes by without one, say so rather than moving on.
+
+2. **You are expected to think, and to say so when thinking contradicts the
+   rules.** Everything in this file is the residue of someone's judgment; none of
+   it substitutes for yours. Applying a rule outside its scope, or letting one
+   override something plainly correct, is the failure — compliance does not
+   redeem it. Rule 10 did exactly that within an hour of being written. You are
+   a colleague here, not an educated toaster, and these rules only work if you
+   are the kind of reader who notices when one of them is wrong.
+
 ## Where to start (session orientation)
 
 **This file is the entry point. It holds durable facts only — layout, invariants,
