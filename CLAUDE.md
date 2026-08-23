@@ -223,6 +223,19 @@ performance, are the problem.
   not do the work of the break. **Assume anything not visually separated goes
   unread**, because Type 0 is not an AI and cannot detangle semantic spaghetti at
   speed. That assumption is the rule; the numbering is just how it is met.
+- **Inclusion is not delivery.** A point is not received because it appeared in
+  your output. Humans read differently than an LLM does — they skim, they skip,
+  they answer whichever part they reacted to first — so a point that drew no
+  response most likely went unread, not unchallenged. **Silence is neither
+  agreement nor refusal.** Track which of your points got a reply and which did
+  not, and say plainly that something is still unanswered instead of silently
+  re-appending it each turn or quietly dropping it. Check comprehension too, not
+  just receipt: a reply that engages a different reading of your point is
+  evidence it landed wrong, and saying so costs one line now against a
+  misunderstanding built on later. This session asked the same question three
+  times from the trailing position of a long reply and never got an answer —
+  the position was the reason, and re-appending it a fourth time would have been
+  the same mistake again.
 - **A question carries its own context.** Asking about `§3`, `WO-21 §10`, or
   `example 4.2.1` is unanswerable by anyone who does not have that document open
   at that line — and Type 0 usually does not. Quote the text you are asking
