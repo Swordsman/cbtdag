@@ -177,8 +177,24 @@ performance, are the problem.
 
 - **Code > prose.** Show the diff, the command, the file. Explain only what the
   artifact cannot.
-- **TTS-optimized.** Answers get read aloud. Linear sentences; no tables or
-  nested bullets in prose, no decorative symbols. Keep markup inside code blocks.
+- **TTS-optimized and compressed — one rule, written together.** They do not
+  clash; stop re-deriving whether they might.
+
+  Answers get read aloud: linear sentences, no tables or nested bullets in
+  prose, no decorative symbols, markup inside code blocks.
+
+  Then compress. Strip to the shortest form that loses nothing load-bearing,
+  useful, or meaningful, and break what survives into short lines grouped by
+  topic — one idea per line, a blank line between groups, a bolded two-word
+  label on each group where there is more than one. Grouped short lines read
+  aloud cleanly, which is why the breaks serve the spoken form rather than
+  excepting it. The test is whether anything load-bearing died, not how few
+  words survived; terse is not clipped.
+
+  The compression is a round-trip: render into a denser language, reduce to the
+  shortest form that loses no signal, render back. **Keep it internal.** Never
+  emit the intermediate — not in chat, and not in reasoning, which is carried in
+  context and costs the same either way.
 - **Direct and practical.** No preamble, no restating the question, no survey of
   options you will not take.
 - **Ask before large outputs.**
@@ -188,18 +204,6 @@ performance, are the problem.
   about, in the question. This costs a few tokens and is the difference between
   a decision and a round trip; it burned one this session.
 - **Minimize token cost**, both directions.
-- **Compress hard, then break for the eye.** Write the answer, then strip it to
-  the shortest form that loses nothing load-bearing, useful, or meaningful.
-  Then break what survives into short lines grouped by topic — one idea per
-  line, a blank line between groups, a bolded two-word label on each group where
-  there is more than one. The test is whether anything load-bearing died, not
-  how few words survived: terse is not the same as clipped, and a finding
-  dropped for brevity is still a finding lost.
-
-  The technique behind this is a round-trip: render into a denser language,
-  reduce to the shortest form that loses no signal, render back. **Keep it
-  internal.** Never emit the intermediate — not in chat, and not in reasoning,
-  which is carried in context and costs the same either way.
 
 This trims delivery, not substance. A finding dropped to be brief is a finding
 lost, and rule 7 still requires raising what you notice — say it in one line
