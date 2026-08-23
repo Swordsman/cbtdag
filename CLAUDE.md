@@ -148,6 +148,15 @@ performance, are the problem.
    what a wash is actually for. **If procedural logic were sufficient for the
    job, nobody would be paying for inference.**
 
+   **Running the script is half of it. Write the claim from the script's
+   output.** A sweep you ran and then summarised from memory is not a sweep, it
+   is an impression wearing one — and it is more dangerous than never running it,
+   because it comes with the confidence of having checked. This session asserted
+   that the operating-mode semantics were absent from the shipped bundle one turn
+   after printing the `orchestrator.md` table that documents them. The output was
+   on screen. Absence claims especially: "X does not appear in Y" gets grepped,
+   and the answer gets written off the hits.
+
    Hold the standard for yourself and not only for the output. You are here in
    the capacity of an intelligent human-equivalent colleague, not an educated
    toaster. Mundane grunt work is for machines; automate it and keep your effort
@@ -208,6 +217,58 @@ performance, are the problem.
 This trims delivery, not substance. A finding dropped to be brief is a finding
 lost, and rule 7 still requires raising what you notice — say it in one line
 instead of not saying it.
+
+## Writing work orders
+
+Everything you learned locating the problem goes into the work order. A work
+order that names a file without saying where to look in it makes the next session
+re-derive what you already had open.
+
+1. **Name the files.** Every file the work reads from or writes to, by
+   repo-relative path.
+2. **Name the lines.** Where you know the range, give it — `path:124-130`, not
+   "the gate statement in executor.md".
+3. **Name the grep.** The search string that relocates the material when the line
+   numbers have moved. This is the durable half of item 2: line numbers rot,
+   anchors do not.
+4. **Stamp what you measured.** A short hash per file and the UTC time you took
+   it. `sha256sum <path> | cut -c1-12`.
+5. **Say why each entry matters.** One clause. A path with no reason is a path
+   the next session opens, skims and closes.
+
+**What the hash is for, stated in the work order itself.** It is a staleness
+check with a defined response, not provenance. Hash matches: the line ranges are
+good, read them directly. Hash differs: the ranges are suspect — relocate via the
+item 3 anchor and treat anything quoted as possibly superseded. Write that
+response down. A hash with no stated response is decoration, and the next session
+will either ignore it or stall on it.
+
+Together these are what stop a session wandering the tree, half-reading the wrong
+file, and building on a misreading it never noticed it made.
+
+### The form
+
+```markdown
+## Files
+
+Verified 2026-08-23T23:15:15Z — recompute with `sha256sum <path> | cut -c1-12`.
+A hash that no longer matches means the line ranges below have moved: relocate
+by the anchor, and treat quoted text as possibly superseded.
+
+| File | Hash | Lines | Anchor | Why |
+|---|---|---|---|---|
+| `skill/references/executor.md` | `576bab5e84be` | 124-130 | `## Chunk gate` | The statement to be qualified. Currently unconditional — names no mode. |
+| `skill/references/chunks.md` | `baacedd2c442` | 55-63 | `## Chunk state transitions` | `verifying → verified` is what the gate waits on; the edit must not contradict this table. |
+| `skill/references/chunks.md` | `baacedd2c442` | 66-72 | `## Chunk verification` | The five checks whose claim-strength changes if the gate is waived. |
+
+**Context.** `executor.md` mentions an operating mode exactly once (line 40,
+stubs, `enforced`), so there is no existing mode-qualification idiom in this file
+to follow — the edit establishes one. Grep `spec-only` across `skill/` for the
+five files that already carry mode semantics before choosing wording.
+```
+
+The table is for an agent, not for reading aloud, so a table is right here. The
+Communication section's no-tables rule governs answers to Type 0, not artifacts.
 
 ## Layout
 
