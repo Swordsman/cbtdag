@@ -69,11 +69,11 @@ flight.
 - **S-expression DAGs**, optionally executable. Collides with WO-09 — the
   contract hash must be defined over the canonical form before that recipe is
   pinned, not after.
-- **Dual-audience documents.** Prose for humans, CHL structural companion for
-  agents. Same proposal as the s-expression item — companions are already
-  s-expressions in the bundle — so decide the two together. The open question is
-  whether the companion is what the agent reads, which inverts WO-21's
-  normativity assignment.
+- **AI-native artifacts.** taskdagger ships prose and JSON, both human formats,
+  to an audience that is almost entirely agents. The AI-native form becomes the
+  artifact; the human rendering becomes the optional export. The s-expression item
+  is this same principle in the data layer — one decision, not two. Flipping the
+  polarity re-decides something WO-21 settled the other way this morning.
 - **Modularity principle + a tracked file index.** The modularity half largely
   restates existing doctrine less precisely; the index half is new, and is the
   bridge between greenfield and brownfield.

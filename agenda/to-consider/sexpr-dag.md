@@ -65,9 +65,10 @@ So the bundle contains a working s-expression representation of a document's
 structure, with a validator, today. Extending the form to `dag.json` reuses
 proven machinery rather than adopting a language.
 
-It also means this item and `dual-audience-documents.md` are **the same proposal
-applied to two artifacts** — reader-facing formal representation, derived from or
-replacing prose and JSON respectively. Decide them together.
+It also means this item is **one half of `ai-native-artifacts.md`** — the same
+principle applied to the data layer rather than the documentation layer. JSON is
+the human-convenience format here; prose is the human-convenience format there.
+Decide the principle once rather than these two separately.
 
 ## Migration constraints
 
