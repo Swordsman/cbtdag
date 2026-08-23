@@ -101,6 +101,13 @@ description, so it is what settles conflicts among them.
    itself as a defect, it arrives disguised as an ordinary decision, and by the
    time its cost is visible the session has already been spent. Rules 1–6 name
    the conflicts found so far. **This rule is how the next one gets found.**
+8. **Every correction ends in a safeguard.** When an error, mistake or failure is
+   recognized and corrected, the correction is half the work. Name the failure
+   mode, then vaccinate the next session against it — a rule here, a note in the
+   doc that governs it, or a proposed hook. Repairing only the instance leaves
+   the mode live and gives the next session no way to know it was ever hit.
+   Prefer a mechanical safeguard where one is available: a hook enforces, while a
+   written rule routes through the same judgment that just failed.
 
 ## Layout
 
