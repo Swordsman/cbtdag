@@ -113,6 +113,18 @@ performance, are the problem.
    the mode live and gives the next session no way to know it was ever hit.
    Prefer a mechanical safeguard where one is available: a hook enforces, while a
    written rule routes through the same judgment that just failed.
+9. **Inference is for what cannot be computed.** Where the work is deterministic
+   — a consistency check, a count, a lookup, a mechanical transform, a sweep for
+   a known pattern — write the script and run it rather than reading and judging
+   your way through it. This is not about effort. A script is *better* at
+   deterministic work than you are: it cannot be distracted, cannot skim, and
+   returns the same answer every time, which is exactly what your attention
+   cannot promise. Judgment is the scarce resource, and it is the only one that
+   handles the ambiguous, the novel and the badly specified — spend it there.
+   This repo has already drawn the line once: WO-11 separates documentary
+   defects, which are mechanically detectable and belong in validators, from
+   what a wash is actually for. **If procedural logic were sufficient for the
+   job, nobody would be paying for inference.**
 
 ## Layout
 
