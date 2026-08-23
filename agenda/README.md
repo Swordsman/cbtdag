@@ -69,11 +69,12 @@ flight.
 - **S-expression DAGs**, optionally executable. Collides with WO-09 — the
   contract hash must be defined over the canonical form before that recipe is
   pinned, not after.
-- **AI-native artifacts.** taskdagger ships prose and JSON, both human formats,
-  to an audience that is almost entirely agents. The AI-native form becomes the
-  artifact; the human rendering becomes the optional export. The s-expression item
-  is this same principle in the data layer — one decision, not two. Flipping the
-  polarity re-decides something WO-21 settled the other way this morning.
+- **The shipped documents are optimised for neither reader.** Measured: `wash.md`
+  is 93 prose lines to 4 of code, `executor_impl.md` is 1 to 149, `state.md` is 4
+  prose to 63 table — peers in one directory, three unrelated registers, no rule
+  saying which form a document takes. The two readers' content is tangled inside
+  each document, so separating them comes before any question of two versions.
+  The s-expression item is the same complaint in the data layer.
 - **Modularity principle + a tracked file index.** The modularity half largely
   restates existing doctrine less precisely; the index half is new, and is the
   bridge between greenfield and brownfield.

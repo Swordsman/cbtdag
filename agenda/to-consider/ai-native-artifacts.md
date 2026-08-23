@@ -1,4 +1,4 @@
-# AI-native artifacts, with human renderings as the optional export
+# The shipped documents are optimised for neither reader
 
 **Source:** Type 0, 2026-08-23.
 
@@ -9,61 +9,115 @@
 > for AI reading, and another version that's intended for humans, if they want to
 > read it
 
-## The principle
+And, correcting the first two recordings of this item, which both framed it as
+prose being the human form:
 
-taskdagger ships prose. Prose is a human format. taskdagger is consumed almost
-entirely by agents. So the thing being shipped as the artifact is the human
-rendering, and the AI-native version does not exist.
+> No, it's not optimized for humans *or* AI properly, it's an inconsistent
+> suboptimal mix of both
 
-The proposal inverts that: **the AI-native form is the artifact; the human
-version is a derived export for whoever wants one.** "If they want to read it" is
-the whole of the human version's status.
+## The diagnosis, measured
 
-## It is the same complaint as the JSON one, one layer up
+Not "prose, therefore human." Every shipped document interleaves prose, tables,
+code fences and lists in whatever proportion its author reached for, and the
+proportions are wildly inconsistent across documents that are peers in one
+reference set.
+
+Non-blank line counts by kind, `skill/` at 2026-08-23:
+
+```
+file                                    lines  prose  table  fence   list   hdr
+aar.md                                    159     23      7     92      9     9
+build_briefing.md                          30      4      7      0      7     3
+chunks.md                                 103     14     24      3     20    11
+contracts.md                               96      9     33     10     13     9
+dependency_analysis.md                     39      5      5      0      8     7
+design_phase.md                           290     60      8     18     92    22
+design_suite_chl.md                       183     29      0     78     17    10
+distributed_execution.md                   69     21      7      0     13     7
+executor.md                               204     36      5     60     40    20
+executor_impl.md                          173      1      0    149      0     8
+manifest.md                               194     47     17     93      7     6
+orchestrator.md                           239     43     16     64     33    22
+parallelism.md                             28      5     10      0      0     4
+state.md                                  164      4     63     56      4    12
+wash.md                                   165     93     16      4      2    10
+work_order_template.md                    213     19      0    133     28     9
+worker_autonomy.md                         28      4      0      0     10     4
+SKILL.md                                  141     24     40      3     28    11
+```
+
+Reproduce it: the script is in the session that wrote this file; re-derive by
+classifying each non-blank line as fence / table / header / list / prose.
+
+**Read the extremes.** `wash.md` is 93 prose lines against 4 fence lines —
+essentially an essay. `executor_impl.md` is 1 prose line against 149 fence lines
+— essentially a program. `state.md` is 4 prose against 63 table. These three sit
+in the same directory, are loaded by the same agent in the same session, and are
+in three unrelated registers. Nothing anywhere says which form a reference
+document should take, so each one took the shape of whatever its author was
+thinking in.
+
+That is the actual defect. A human reading the set hits an essay, then a table
+dump, then a wall of JSON. An agent gets the same whiplash with no signal that
+the representational mode changed.
+
+## What this makes the work
+
+Not "add an AI version alongside the human one." The two concerns are currently
+*tangled inside each document*, and the first job is to separate them:
+
+- What is in a document for a human — motivation, rationale, the argument for
+  why a rule exists, onboarding, intuition-building examples.
+- What is in it for an agent — protocol steps, schemas, gates, decision rules,
+  state tables.
+
+Only after that split does "a version for each reader" mean anything, because
+right now there is no version of either; there is one artifact serving both
+badly, eighteen times, in eighteen different proportions.
+
+**Consistency of register is a separate requirement from choice of register**,
+and it may be the cheaper win. Even leaving the form as markdown, a rule saying
+which kinds of content take which form — and applying it across all eighteen —
+removes the whiplash without settling the harder question.
+
+## Same complaint, one layer down
 
 From the same message, on `dag.json`:
 
 > It's designed for human convenience, not AI cognitive ergonomics, which means it
 > totally goes against our design philosophy.
 
-Prose is that problem in the documentation layer; JSON is that problem in the
-data layer. `sexpr-dag.md` is not a neighbouring item — it is this principle
-applied to the other artifact. Decide them together, or better, decide the
-principle once and let both fall out of it.
+`sexpr-dag.md` is this item applied to the data layer. Decide the principle once.
 
-## What this repo already has, and its polarity
+## What already exists, and its polarity
 
-The machinery exists. `skill/references/design_suite_chl.md` specifies CHL
-companions as s-expression nodes — `(node ID :cat ... :term ... :gloss ... :tags ...)`
-— with adjacency matrices for dependency edges and node IDs matching the source
-document's section numbering. `skill/references/design_suite_check.py` validates
-them: dangling references, orphaned definitions, cycles, unresolved forward
-references, node/section correspondence.
+`skill/references/design_suite_chl.md` specifies CHL companions as s-expression
+nodes with adjacency matrices, and `design_suite_check.py` validates them —
+dangling references, orphaned definitions, cycles, node/section correspondence.
+So a formal, machine-navigable representation of a prose document is already
+specified, shipped and checked.
 
-**Its polarity is the opposite of this proposal, deliberately.** The same file:
+Its polarity is the opposite of this proposal, on purpose:
 
 > Companions are non-normative. Phase 1 reads the mission and the spec; a
 > companion never introduces a mechanism, and nothing downstream is entitled to
 > depend on one.
 
-So the design suite treats prose as the source and the formal companion as a
-validator. Under this principle that flips: the formal version is what agents
-read, and prose becomes the export. **That is a consequence to work through, not
-an objection** — but it does mean adopting the principle re-decides something
-WO-21 settled a different way this morning, and WO-21 should be reread before the
-flip rather than after.
+Adopting this principle flips that. WO-21 settled it the other way this morning,
+so reread WO-21 before the flip rather than discovering the conflict after.
 
 ## Open questions
 
-- **What is the AI-native form for a reference document?** CHL companions are the
-  obvious candidate and are already specified and validated. Whether they carry a
-  whole protocol document as well as they carry a design spec is untested.
-- **Which direction is generated?** Formal-from-prose is what exists today.
-  Prose-from-formal is what this principle implies, and nobody has tried it.
-- **Does the human export ship in the bundle**, live in the repo, or sit on
-  `gh-pages` with the operator documentation.
-- **Does this become protocol** — every taskdagger project emits both forms of its
-  own documents — or is it how this repo builds taskdagger.
-- **Is the premise measurable?** That an agent reads the formal form better, or
-  cheaper, than the prose. It is the load-bearing assumption under both this and
-  the s-expression DAG, it is a half-day experiment, and it has not been run.
+- **Does the split happen per document, or per kind of content?** Eighteen pairs
+  is a lot of surface. It may be that three or four documents are genuinely
+  human-facing and the rest are protocol.
+- **Consistency first, or form first?** A register rule applied to the existing
+  markdown is cheap and independently valuable. Changing the form is not.
+- **Which direction is generated**, and is either generated at all.
+- **Does the human artifact ship**, or live on `gh-pages` with the operator
+  documentation — noting the wash constraint already keeps some human
+  documentation deliberately out of agent reach.
+- **Is the premise measurable?** That an agent reads a formal representation
+  better or cheaper than prose is load-bearing under this and under
+  `sexpr-dag.md`, and has not been tested. Same content, both forms, measure
+  retrieval accuracy and token count.
