@@ -26,11 +26,17 @@ correction and of four things that capture lost.
 
 ### Decisions Type 0 took this session
 
-- **Multi-model QA is now the default**, two reviewers before finalising any
-  Phase 0 — internal-consistency and physical-feasibility. This **reverses §4
-  below**, which recorded it as situational and forbade writing it as a default.
-  Type 0's words: "the current phrasing is correct, the source was overreaching."
-  §4 is superseded, not misrecorded.
+- **Multi-model QA stays optional.** §4 below is **not** superseded: it is
+  strictly optional, recommended only for high-priority or complex projects, and
+  must not be written as a default. Type 0's words: "the current phrasing is
+  correct, the source was overreaching" — *current* meaning what the repo already
+  said, *the source* meaning the pasted specification, which listed multi-model QA
+  flat for every Phase 0.
+
+  The implementer read that backwards and shipped it as a default in the first
+  commit on this branch. Corrected in the follow-up commit. The wrong version was
+  in `dist/taskdagger.skill` on this branch and in draft PR #6; it never reached
+  `master`.
 - **§9 is answered.** `DEFINES` is a node's `:term` — no separate field. `REQUIRES`
   is a row read across the adjacency matrix, `REFERENCED-BY` a column read down it.
   Nodes keep their four fields; the matrices carry every edge exactly once.

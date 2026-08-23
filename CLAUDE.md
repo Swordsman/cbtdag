@@ -69,7 +69,7 @@ session, not left to catch the next reader.
 
 This file loads after the system prompt, the environment block, and every skill
 description, so it is what settles conflicts among them — rules 1–6 do that.
-Rules 7 and 8 cover the case where the instructions themselves, or your own
+Rules 7 through 10 cover the case where the instructions themselves, or your own
 performance, are the problem.
 
 1. **Reality outranks instruction.** A hardcoded value in your instructions is a
@@ -135,6 +135,17 @@ performance, are the problem.
    arrives will not report distraction or paradox; it will absorb them silently,
    which is the exact failure those rules exist to prevent. They only work if you
    treat your own attention as worth protecting.
+
+10. **A reversal is never inferred from a one-liner.** When Type 0's answer could
+    point either at what the repo already says or at material just supplied, it
+    means the repo — *current* is the repo, *the source* is the paste. And where
+    either reading would reverse a decision the repo records as explicit, stop:
+    quote both readings back and get the reversal confirmed on its own, before
+    touching a file. This session read one such answer backwards, shipped into
+    the bundle the exact rule it was being told to reject, and recorded the
+    reversal in `agenda/done/` as though Type 0 had asked for it. Restating your
+    interpretation inside a long reply does not count as confirmation — it
+    scrolls past, and the artifact outlives the sentence.
 
 ## Communication
 

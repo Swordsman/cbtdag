@@ -214,9 +214,11 @@ It reports unsafe references, orphaned definitions, circular dependencies, unmar
 
 So: fix everything the checks find, get them clean, and only then run the wash.
 
-### 6. Multi-model QA
+### 6. Multi-model QA — optional
 
-Before finalising Phase 0, put the suite in front of at least two reviewer models with different strengths.
+**Strictly optional, and not for most projects.** Raise it only where the project is high-priority or complex enough to be worth the cost. Do not offer it by default, and do not treat a project's ordinary importance to its owner as meeting the bar — every project matters to whoever asked for it, which is exactly why that cannot be the test.
+
+Where it is warranted, put the suite in front of at least two reviewer models with different strengths:
 
 - **Internal-consistency reviewer** — checks the spec against its own rules. Contradictions, stale text, broken cross-references, term drift.
 - **Physical-feasibility reviewer** — checks the spec against reality. Does this actually work as described? Can you build it? Do the mechanisms collide?
@@ -281,7 +283,7 @@ The design phase is complete when:
 - All six documents exist on disk, versioned and packaged
 - The suite satisfies Rule 1 (zero semantic loss) and Rule 2 (standalone reconstructability)
 - Cross-document consistency checks and every CHL integrity report are clean
-- Multi-model QA has converged
+- Multi-model QA, if it was used at all, has converged
 - The wash has run clean
 - The user has confirmed it's complete
 
