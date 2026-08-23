@@ -167,7 +167,7 @@ This is how "if a mechanism exists in the spec, it exists in the walkthrough" st
 
 - Every term used in any dependency must be defined by a node
 - Every defined term must appear in at least one other node's dependency chain — no orphans
-- Dependencies flow forward; backward references are marked ↗ and must resolve
+- Dependencies flow forward; a reference to a later node is marked ↗ and must resolve
 - No circular dependencies
 - Glosses conform to the grammar — no free-form prose
 - If the companion cannot represent a claim from the source document, the source has an ambiguity or a contradiction. Fix the source
