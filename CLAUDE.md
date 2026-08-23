@@ -236,6 +236,13 @@ re-derive what you already had open.
 5. **Say why each entry matters.** One clause. A path with no reason is a path
    the next session opens, skims and closes.
 
+**A range and a whole-file instruction answer different questions.** A line range
+says *the thing is here*; whole-file says *you need all of this*. Where the file
+must be read entire — it is short, or the work turns on its overall shape rather
+than one passage — say so explicitly instead of giving a range. A range offered
+where whole-file was needed is worse than no pointer at all, because it licenses
+a confident partial read and the reader never learns what they skipped.
+
 **What the hash is for, stated in the work order itself.** It is a staleness
 check with a defined response, not provenance. Hash matches: the line ranges are
 good, read them directly. Hash differs: the ranges are suspect — relocate via the
