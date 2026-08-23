@@ -1,5 +1,111 @@
 # WO-21 — Multi-document design suite: mission, spec, scenarios, walkthrough, formal companions
 
+**Outcome: implemented 2026-08-23.** Shipped in `skill/`; bundle rebuilt.
+
+## What happened
+
+Type 0 supplied a corrected, fuller specification in session on 2026-08-23
+("Document Suite Requirements for Taskdagger Phase 0"). **That text supersedes
+§2 and §4 below.** It resolved the open question in §9, restored the rule §10
+recorded as truncated, and reversed one decision. The original work order is kept
+underneath, unedited, because it is the record of what was captured before the
+correction and of four things that capture lost.
+
+### Shipped
+
+| File | Change |
+|---|---|
+| `skill/references/design_phase.md` | Rewritten. Six-document suite, per-document Contains / Does-NOT / Rules, cross-document consistency, mechanical validation before the wash, multi-model QA, aimpack packaging, versioning, on-disk layout, suite-validation path for a user arriving with a spec already written. |
+| `skill/references/design_suite_chl.md` | **New.** Curry–Howard–Lambek companions: the two constraints, node model, DEFINES/REQUIRES/REFERENCED-BY, adjacency matrices, gloss grammar, integrity report, walkthrough correspondence fields. Wired into `SKILL.md`'s routing table. |
+| `skill/references/design_suite_check.py` | **New, shipped tool.** Deterministic validator for a suite directory. |
+| `skill/SKILL.md` | Pipeline diagram, preservation priority, Phase 0/1 routing rows, the mandatory-suite rule, the Design suite and CHL companion anchors, two new reference rows, the "I have a design spec" reply. |
+| `skill/references/orchestrator.md` | Title, role line, prerequisite, initialization branches. Prerequisite is now the Mission+Spec pair, with the non-normative status of the other documents stated. |
+| `skill/references/wash.md` | Phase-0 row widened to the whole suite; a paragraph placing `design_suite_check.py` in front of the cycle. |
+| `skill/README.md` | Design-phase description. |
+| `tests/test_design_suite_check.py` | **New.** 35 tests over the validator. |
+
+### Decisions Type 0 took this session
+
+- **Multi-model QA stays optional.** §4 below is **not** superseded: it is
+  strictly optional, recommended only for high-priority or complex projects, and
+  must not be written as a default. Type 0's words: "the current phrasing is
+  correct, the source was overreaching" — *current* meaning what the repo already
+  said, *the source* meaning the pasted specification, which listed multi-model QA
+  flat for every Phase 0.
+
+  The implementer read that backwards and shipped it as a default in the first
+  commit on this branch. Corrected in the follow-up commit. The wrong version was
+  in `dist/taskdagger.skill` on this branch and in draft PR #6; it never reached
+  `master`.
+- **§9 is answered.** `DEFINES` is a node's `:term` — no separate field. `REQUIRES`
+  is a row read across the adjacency matrix, `REFERENCED-BY` a column read down it.
+  Nodes keep their four fields; the matrices carry every edge exactly once.
+
+### Judgement calls taken by the implementer, not by Type 0
+
+Each is small, each is visible here rather than only in the diff.
+
+- **`OBJECT` added to the gloss grammar.** The source defines `GLOSS := VERB
+  OBJECT [QUALIFIER]*` and enumerates VERB and QUALIFIER but never says what
+  OBJECT is. Defined as a hyphenated lowercase symbol — the shape both worked
+  examples already use.
+- **Worked example corrected.** The source's node 4.2.1 gloss,
+  `"constrains dispatch — only-after-committed-checkpoint"`, uses an em-dash
+  where the grammar admits only via/for/when/unless/from/to/within/at. Shipped as
+  `"constrains dispatch to after-committed-checkpoint"`. A formalism whose
+  integrity report demands zero grammar violations cannot ship an example that is
+  one; `tests/test_design_suite_check.py` pins both forms.
+- **The `root` tag now means something specific**: the document's apex node, the
+  one legitimately depended on by nothing, and therefore the one exemption from
+  the orphan check. The source lists `root` in the tag vocabulary without saying
+  what it selects. Without an exemption the no-orphans rule is unsatisfiable.
+- **Companion filenames** are `<document>_chl_v<version>.md`, keeping every suite
+  file `.md` as §2.6's `_v0.4.2.md` convention implies.
+- **The two stale-text sentences §10 recorded** ("multiple passes needed…",
+  "every fix round should include a stale-text sweep…") are folded into
+  `design_phase.md` step 4. They are Type 0's words, quoted in §10, and conflict
+  with nothing in the corrected text.
+- **Protocol reordered so the suite is written before the exit gate.** The wash's
+  gate position is unchanged — last thing before Phase 1 — but its target is now
+  a written suite rather than a conversation, which is what "the whole suite"
+  requires. `design_phase.md` steps 3 through 7.
+
+### Deviation from §8
+
+§8 asks that §5 (the WO-17 adjacency) and §6 (the work-order citation gap) be
+"carried into the shipped doctrine as explicit flagged-not-resolved notes."
+**They were not, deliberately.** Both are this repository's internal state, and
+`CLAUDE.md` keeps live state in `agenda/` and out of durable documents — putting
+"WO-17 is unspecified" into a bundle a stranger installs would export our agenda
+and acquire an expiry date nobody downstream can see. Both are recorded here
+instead: the WO-17 adjacency in `agenda/blocked/WO-17-…`, the citation gap as
+`agenda/to-consider/work-order-spec-citations.md`.
+
+### Verification
+
+- `python3 -m pytest tests/` — 61 passed
+- `python3 scripts/package_skill.py --check` — passed, 24 files
+- Stale-text sweep over `skill/` for singular design-spec language — every
+  remaining hit names document 2 specifically, which is correct usage
+- `design_suite_check.py` run against a synthetic clean suite (exit 0) and
+  against sixteen seeded defect classes (each caught)
+
+### Still open
+
+- **§10's third gap stands.** §2.8 captured three of roughly seven practices from
+  the compressed second description. The corrected text Type 0 supplied does not
+  carry the remaining ones either, and they were never recovered. Only the
+  token-efficiency practices and the journaling principle survive, in §2.8.
+- **§5 is still not resolved.** WO-21 shipping does not settle whether the CHL
+  companion and WO-17's recursive decomposition relate. Do not treat it as having
+  done so.
+
+---
+
+*Everything below is the work order as authored on 2026-08-23, before Type 0's
+correction. §2 and §4 are superseded by the shipped documents; §9 is answered
+above. Kept for provenance.*
+
 **Priority:** P1
 **Describes the repo as of:** `e0200c0` (2026-08-23)
 **Source:** Operator proposal, this session (2026-08-23) — the operator
