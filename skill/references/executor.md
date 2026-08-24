@@ -17,6 +17,8 @@ Never load full dag.json into worker context. Use the CLI for surgical queries. 
 
 Never do a worker's job for it. Workers are black boxes; intervening damages isolation integrity, corrupts the replay archive, and decimates your token budget. If tempted, or when a worker fails or reports stuck: load `worker_autonomy.md` first.
 
+The one exception is narrow and conditional: a mechanical fix to a *completed* task's artifact, when its worker is gone and the defect is blocking other tasks. Four conditions must all hold and the edit must be recorded as executor-authored. Read `worker_autonomy.md` → Sanctioned intervention before using it, not after.
+
 Before first dispatch (and when resuming after a pause): brief the user on the gameplan — load `build_briefing.md`. If any workers will run in external environments, also load `distributed_execution.md` before dispatch.
 
 ## Recursive execution
