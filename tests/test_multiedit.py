@@ -12,7 +12,9 @@ from multiedit import (  # noqa: E402
     MultiEdit,
     MultiEditError,
     SENTINEL_CHARSET,
+    begins_no_line,
     longest_run,
+    shortest_absent_line_prefix,
     shortest_absent_token,
 )
 
@@ -58,6 +60,45 @@ def test_token_is_absent_for_a_spread_of_real_inputs():
         assert shortest_absent_token(text) not in text
 
 
+# --------------------------------------------------------- line-prefix form
+
+def test_midline_occurrences_do_not_disqualify_a_character():
+    # 'Z' is all over the text but never starts a line, so it is still legal.
+    text = "aZZZb\ncZd\neZf"
+    token = shortest_absent_line_prefix(text)
+    assert begins_no_line(text, token)
+    assert len(token) == 1
+
+
+def test_line_prefix_form_beats_substring_form_on_the_same_input():
+    text = "\n".join(c + SENTINEL_CHARSET for c in "abc")
+    assert len(shortest_absent_line_prefix(text)) <= len(shortest_absent_token(text))
+
+
+def test_repeat_uses_the_longest_line_initial_run():
+    # '#' starts a line with a run of 3; every other charset member starts one too.
+    text = "\n".join(c for c in SENTINEL_CHARSET) + "\n###heading"
+    token = shortest_absent_line_prefix(text)
+    assert begins_no_line(text, token)
+
+
+def test_line_prefix_adversarial_input_still_resolves():
+    text = "\n".join(c * 12 + " tail" for c in SENTINEL_CHARSET)
+    token = shortest_absent_line_prefix(text)
+    assert begins_no_line(text, token)
+
+
+def test_line_prefix_handles_empty_and_blank_input():
+    for text in ["", "\n\n\n", "\n"]:
+        assert begins_no_line(text, shortest_absent_line_prefix(text))
+
+
+def test_begins_no_line_is_exact():
+    assert begins_no_line("abc\ndef", "x")
+    assert not begins_no_line("abc\ndef", "d")
+    assert begins_no_line("abc\ndef", "b")      # mid-line only
+
+
 # ---------------------------------------------------------------------- read
 
 @pytest.fixture
@@ -79,12 +120,21 @@ def test_read_reports_every_block(tree):
     assert "count:25" in out and "count:3" in out
 
 
-def test_read_sentinel_is_absent_from_the_payload(tree):
+def test_read_sentinel_begins_no_line_of_the_payload(tree):
     a, b = tree
     m = MultiEdit(granularity=10)
     m.read(str(a), str(b))
-    assert m.sentinel not in a.read_text()
-    assert m.sentinel not in b.read_text()
+    assert begins_no_line(a.read_text(), m.sentinel)
+    assert begins_no_line(b.read_text(), m.sentinel)
+
+
+def test_read_sentinel_begins_no_line_of_real_shipped_docs():
+    root = Path(__file__).resolve().parents[1] / "skill" / "references"
+    docs = sorted(str(p) for p in root.glob("*.md"))
+    m = MultiEdit(granularity=20)
+    m.read(*docs)
+    for d in docs:
+        assert begins_no_line(Path(d).read_text(), m.sentinel), d
 
 
 def test_block_line_ranges_are_contiguous_and_cover_the_file(tree):

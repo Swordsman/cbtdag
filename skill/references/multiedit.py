@@ -15,6 +15,11 @@ Why blocks rather than line numbers or whole-file string matches:
 - Marker pairs replace a span without transcribing it. Replacing forty lines
   otherwise means reproducing all forty exactly.
 
+The read's own markers sit at column 0, so the sentinel that delimits them only
+has to begin no line — it may occur mid-line freely. See
+`shortest_absent_line_prefix`; the stricter substring form is
+`shortest_absent_token`.
+
 Nothing is written until every edit in the batch has resolved. A batch that
 cannot locate one marker writes none of them, so a failure leaves the tree
 untouched rather than half-changed.
@@ -98,12 +103,86 @@ def shortest_absent_token(text: str, charset: str = SENTINEL_CHARSET) -> str:
     # force every repeat-token long. It cannot anticipate a random one, and
     # verifying absence is a single substring test.
     if best is None or len(best) > SENTINEL_LENGTH_CEILING:
-        rng = random.SystemRandom()
-        while True:
-            token = "".join(rng.choice(charset) for _ in range(SENTINEL_LENGTH_CEILING))
-            if token not in text:
-                return token
+        return _random_token(lambda tok: tok not in text, charset)
     return best
+
+
+def shortest_absent_line_prefix(text: str, charset: str = SENTINEL_CHARSET) -> str:
+    """Shortest string over `charset` that begins no line of `text`.
+
+    Type 0's refinement, and the one the read format actually needs. Every
+    marker sits at column 0 of its own line, so a sentinel only has to be
+    unique *as a line prefix* — a `G` in the middle of a sentence can never be
+    mistaken for a marker.
+
+    That shrinks the search space enormously. Line starts in real files cluster
+    on letters, `#`, `-`, `|`, `>`, backticks, digits and whitespace, which
+    leaves most of the punctuation range free for a single character.
+
+    It is also cheaper. The substring form has to look at every character in the
+    file; this one looks only at each line's leading run, which on prose with
+    long paragraph lines is a small fraction of the text.
+
+    **The invariant this establishes is narrower, and callers depend on it.**
+    The token returned begins no line. It may occur freely mid-line. Anything
+    that matches the sentinel as a substring rather than a line prefix must use
+    `shortest_absent_token` instead.
+    """
+    lines = text.split("\n")
+
+    # First pass is deliberately just `line[0]`. Measuring an earlier version
+    # that computed leading runs here showed it 14x SLOWER than the substring
+    # form on few-but-very-long lines: the substring form short-circuits on a
+    # C-level set(), while a per-character Python loop over a 200k-char leading
+    # run does not. The run lengths are only needed in the rare case below, so
+    # they are not paid for in the common one.
+    starts = {line[0] for line in lines if line}
+
+    for c in charset:
+        if c not in starts:
+            return c
+
+    # Every candidate character begins some line. Now the runs matter — and
+    # `lstrip` does the scan in C rather than in a Python loop.
+    runs: dict[str, int] = {}
+    for line in lines:
+        if not line:
+            continue
+        c = line[0]
+        n = len(line) - len(line.lstrip(c))
+        if n > runs.get(c, 0):
+            runs[c] = n
+
+    best = None
+    for c in charset:
+        candidate_len = runs.get(c, 0) + 1
+        if best is None or candidate_len < len(best):
+            best = c * candidate_len
+
+    if best is None or len(best) > SENTINEL_LENGTH_CEILING:
+        return _random_token(
+            lambda tok: begins_no_line(text, tok), charset
+        )
+    return best
+
+
+def begins_no_line(text: str, token: str) -> bool:
+    """True when no line of `text` starts with `token`."""
+    return not any(line.startswith(token) for line in text.split("\n"))
+
+
+def _random_token(is_acceptable, charset: str) -> str:
+    """Paranoia guard, per Type 0.
+
+    A file crafted as a dense permutation listing can force every deterministic
+    candidate long. It cannot anticipate a random one, and checking a candidate
+    is a single pass.
+    """
+    rng = random.SystemRandom()
+    while True:
+        token = "".join(rng.choice(charset) for _ in range(SENTINEL_LENGTH_CEILING))
+        if is_acceptable(token):
+            return token
 
 
 @dataclass
@@ -154,7 +233,7 @@ class MultiEdit:
             self.order.append(p)
 
         corpus = "\n".join(self.files.values())
-        self.sentinel = shortest_absent_token(corpus)
+        self.sentinel = shortest_absent_line_prefix(corpus)
 
         s = self.sentinel
         out = [f"{s}|multiread|sentinel-is-the-token-on-this-line|files:{len(paths)}|{s}"]
