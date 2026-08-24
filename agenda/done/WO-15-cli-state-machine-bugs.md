@@ -1,5 +1,27 @@
 # WO-15 — CLI state machine bugs
 
+**Outcome: fixed 2026-08-24.**
+
+## What happened
+
+All three defects fixed in `taskdagger-cli.py`; `verify-state` command added.
+
+| Bug | Fix |
+|---|---|
+| Freeze does not reverse break | `cmd_freeze_contract` now walks consumers blocked by the re-frozen contract, clears `blocked_by`/`blocked_reason`, checks for other broken contracts before unblocking, and calls `update_ready_status`. Unblock events logged. |
+| Chunk rollup never increments | `cmd_init` cross-references chunk membership onto tasks: for each chunk member, sets `chunk_id` on the task state even if the DAG task entry omits it. The existing rollup in `cmd_complete` then fires correctly. |
+| `ready` mixes tiers | `cmd_ready` accepts `--tier` to filter by task tier, and always shows the tier tag in output. Case-insensitive matching. |
+
+`verify-state` detects four contradiction types: tasks blocked on frozen
+contracts, chunk rollup disagreeing with member status, orphan chunk members
+(task listed in chunk but `chunk_id` wrong), and in-progress tasks with no start
+record.
+
+16 regression tests in `tests/test_cli.py`. Full suite (108 tests) and
+`--check` pass. Bundle rebuilt.
+
+---
+
 **Priority:** P1
 **Source:** Dragonglass AAR `session-report.json` → `observations.unexpected_issues`
 
