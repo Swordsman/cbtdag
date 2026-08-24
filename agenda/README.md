@@ -52,7 +52,7 @@ flight.
 
 **Doing (0)** — nothing claimed.
 
-**Done (6)** — four closed 2026-08-24, all doc-only, applied as one batch
+**Done (8)**
 
 - `WO-03` precedence between conventions and contracts. Frozen contract wins;
   conventions govern where no contract speaks; labels constrain nothing.
@@ -60,10 +60,15 @@ flight.
   planning and not optional before a build.
 - `WO-10` sanctioned executor intervention. Four conjunctive conditions plus
   mandatory recording of executor authorship.
+- `WO-11` wash budget, scope injection, washer identity, pool widening. All six
+  defects addressed in `washing_machine.py`. Merged via PR #8, 2026-08-24.
 - `WO-13` six orchestration rules in `executor.md`. See its outcome note before
   starting WO-06 — the harness-status rule expects WO-06's durability protocol
   to sit beside it.
 - `WO-14` rescue and preserve the AAR corpus. Both halves complete 2026-08-08.
+- `WO-15` three CLI state-machine bugs. Freeze/break symmetry, chunk rollup
+  cross-reference, tier filtering on `ready`. `verify-state` command added.
+  16 regression tests.
 - `WO-21` multi-document design suite. Shipped 2026-08-23. Phase 0 now produces
   six documents; `design_suite_chl.md` and `design_suite_check.py` are new in the
   bundle. Type 0 corrected the specification in session — read the done file's
@@ -100,17 +105,12 @@ flight.
   spec addressable section numbers; whether it is worth doing turns on a
   worker-autonomy question, not a formatting one.
 
-**Todo (14)** — start here. Suggested order:
+**Todo (12)** — start here. Suggested order:
 
-1. **WO-11** — the wash. Burned the quota three times, and defect 0a (the
-   importance qualifier dropped whenever `dwindling`) applies to every cycle
-   unconditionally.
-2. **WO-15** — three specific, reproducible CLI bugs in code this repo owns. No
-   doctrine judgement needed; cheapest real wins available.
-3. **WO-01 + WO-02 together** — they overlap at the freeze gate. WO-01 checks the
+1. **WO-01 + WO-02 together** — they overlap at the freeze gate. WO-01 checks the
    contract as written; WO-02 adds the one check that requires reaching outside
    it.
-4. **WO-05** before the next real build — it is what makes the *next* corpus
+2. **WO-05** before the next real build — it is what makes the *next* corpus
    readable.
 
 The rest are prioritised in-file. WO-16 (drones) and WO-04 (wash interruption) are

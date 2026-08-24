@@ -1,5 +1,28 @@
 # WO-11 — Wash: token budget, scoped questions, and worker visibility
 
+**Outcome: implemented 2026-08-24.** Merged via PR #8.
+
+## What happened
+
+All six defects addressed in `washing_machine.py`, `wash.md`, and `manifest.md`.
+
+| Change | Defect |
+|---|---|
+| Importance qualifier restored on every pass regardless of `dwindling` state. `_assert_well_formed` extended to require both conjuncts (≥2 slash-groups). | 0a — conjunction dropped |
+| `compose_question` accepts `phase` and `about`, prepends scope line. Catch-all layers stay within declared scope. | 0b/0c/3 — scope discarded, outward expansion, wrong vocabulary |
+| Pass records carry washer identity. `trailing_empty` counted per-washer. Contamination warning on mixed-washer cycles. | 0 — shared pointer breaks closure |
+| Optional `--token-budget` on `start`. Agent reports `tokens_used`. Machine stops on exhaustion with `budget_exhausted` state distinct from `clean`. Phase-scoped defaults in manifest (0 for design/blueprint/executor, 50k workers). | 1 — budget unit wrong |
+| `wash.md` distinguishes artifact review from session sweep with different context requirements and placement. | 2 — executor context conflation |
+| `ACTION_POOLS` 9→11, `IMPORTANCE_POOLS` 3→7, `TAILS` 2→5. Period LCM(11,7,5)=385. All 385 signatures verified unique. | Pool period too short |
+| `find_restatements` skips prior findings from passes with the same base question. | Restatement false positives |
+
+Also shipped: optional prewash (a pure-trace pass surfacing buried context before
+the cycle proper).
+
+Bundle rebuilt in same PR. Tests and `--check` passed.
+
+---
+
 **Priority:** P1 — highest of this set
 **Source:** Dragonglass AAR `wash-analysis.md` F1/F2/F5;
 `design/11-dragonglass-execution-findings.md` §3.1–§3.2

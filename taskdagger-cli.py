@@ -308,7 +308,8 @@ def cmd_task(dag: dict, state: Optional[dict], task_id: str, verbose: bool) -> N
         print(f"\nEffort: {effort.get('estimated_hours', '?')}h ({effort.get('relative_size', '?')})")
 
 
-def cmd_ready(dag: dict, state: Optional[dict], verbose: bool) -> None:
+def cmd_ready(dag: dict, state: Optional[dict], verbose: bool,
+              tier: Optional[str] = None) -> None:
     """Show tasks ready for execution (deps-based readiness)."""
     if state is None:
         sys.exit("Error: State not initialized. Run 'init' first.")
@@ -333,18 +334,29 @@ def cmd_ready(dag: dict, state: Optional[dict], verbose: bool) -> None:
             if deps_complete:
                 ready.append(tid)
 
+    # Filter by tier if requested
+    if tier:
+        ready = [tid for tid in ready
+                 if task_index[tid].get("tier", "").lower() == tier.lower()]
+
     if not ready:
-        print("No tasks ready (all pending tasks have unmet dependencies)")
+        msg = "No tasks ready"
+        if tier:
+            msg += f" in tier '{tier}'"
+        msg += " (all pending tasks have unmet dependencies)"
+        print(msg)
         return
 
     print(f"Ready tasks ({len(ready)}):")
     for tid in ready:
         task = task_index[tid]
+        task_tier = task.get("tier", "")
+        tier_tag = f" [{task_tier}]" if task_tier else ""
         if verbose:
-            print(f"  {tid}")
+            print(f"  {tid}{tier_tag}")
             print(f"    {task['name']}")
         else:
-            print(f"  {tid}")
+            print(f"  {tid}{tier_tag}")
 
 
 def cmd_blocked(dag: dict, state: Optional[dict], verbose: bool) -> None:
@@ -990,6 +1002,67 @@ def cmd_frozen_boundary(dag: dict, state: Optional[dict], verbose: bool) -> None
             print(f"      unlocks: {', '.join(consumers) if consumers else 'none'}")
 
 
+def cmd_verify_state(dag: dict, state: Optional[dict], verbose: bool) -> None:
+    """Report state contradictions that are trivially detectable."""
+    require_taskdagger_state(state)
+
+    task_index = build_task_index(dag)
+    problems = []
+
+    # 1. Tasks blocked on frozen contracts
+    for tid, ts in state["tasks"].items():
+        if ts.get("status") != "blocked" or ts.get("blocked_reason") != "contract_broken":
+            continue
+        blocker = ts.get("blocked_by")
+        if blocker and state["contracts"].get(blocker, {}).get("maturity") == "frozen":
+            problems.append(
+                f"BLOCKED_ON_FROZEN: {tid} blocked by {blocker} "
+                f"which is frozen (freeze did not clear the block)")
+
+    # 2. Chunks whose rollup disagrees with their members
+    for cid, cs in state["chunks"].items():
+        actual_completed = sum(
+            1 for mid in cs.get("member_task_ids", [])
+            if state["tasks"].get(mid, {}).get("status") == "completed"
+        )
+        recorded = cs.get("members_completed", 0)
+        if actual_completed != recorded:
+            problems.append(
+                f"CHUNK_ROLLUP_MISMATCH: {cid} records {recorded}/{cs.get('members_total', '?')} "
+                f"completed but {actual_completed} members are actually completed")
+
+    # 3. Tasks whose chunk_id is missing despite being a chunk member
+    for cid, cs in state["chunks"].items():
+        for mid in cs.get("member_task_ids", []):
+            ts = state["tasks"].get(mid)
+            if ts and ts.get("chunk_id") != cid:
+                problems.append(
+                    f"ORPHAN_MEMBER: {mid} is a member of chunk {cid} "
+                    f"but chunk_id={ts.get('chunk_id')!r}")
+
+    # 4. Tasks in_progress with no start record in the execution log
+    started_tasks = {
+        entry["task_id"]
+        for entry in state.get("execution_log", [])
+        if entry.get("event_type") == "task_started" and entry.get("task_id")
+    }
+    for tid, ts in state["tasks"].items():
+        if ts.get("status") == "in_progress" and tid not in started_tasks:
+            problems.append(
+                f"NO_START_RECORD: {tid} is in_progress but has no "
+                f"task_started entry in the execution log")
+
+    if not problems:
+        print("State consistent: no contradictions found")
+        return
+
+    print(f"State contradictions ({len(problems)}):")
+    for p in problems:
+        print(f"  {p}")
+
+    sys.exit(1)
+
+
 def cmd_broken(dag: dict, state: Optional[dict], verbose: bool) -> None:
     """List broken contracts and the tasks/chunks they affect."""
     require_taskdagger_state(state)
@@ -1056,23 +1129,57 @@ def cmd_freeze_contract(dag: dict, state: Optional[dict], state_path: Path,
         "details": f"Contract frozen via taskdagger-cli freeze-contract"
     })
 
-    # Re-evaluate parallel_ready for consumer tasks
+    # Un-block consumers that were blocked by this contract breaking,
+    # then re-evaluate parallel_ready for all consumers.
+    unblocked_tasks = []
     for tid in cs.get("consumer_task_ids", []):
         ts = state["tasks"].get(tid)
-        if ts:
-            # Recompute parallel_ready inline
+        if not ts:
+            continue
+
+        # Clear blocked state pinned by this contract
+        if (ts.get("status") == "blocked"
+                and ts.get("blocked_by") == contract_id
+                and ts.get("blocked_reason") == "contract_broken"):
             dag_task = next((t for t in dag["tasks"] if t["id"] == tid), {})
-            contract_ids = dag_task.get("contract_ids", [])
-            if contract_ids:
-                ts["parallel_ready"] = all(
-                    state["contracts"].get(cid2, {}).get("maturity") == "frozen"
-                    for cid2 in contract_ids
-                )
+            other_broken = [
+                cid for cid in dag_task.get("contract_ids", [])
+                if cid != contract_id
+                and state["contracts"].get(cid, {}).get("maturity") == "broken"
+            ]
+            if other_broken:
+                ts["blocked_by"] = other_broken[0]
             else:
-                ts["parallel_ready"] = all(
-                    state["tasks"].get(dep, {}).get("status") in ("completed", "skipped")
-                    for dep in dag_task.get("dependencies", [])
-                )
+                ts["status"] = "pending"
+                ts["blocked_by"] = None
+                ts["blocked_reason"] = None
+                unblocked_tasks.append(tid)
+                state["execution_log"].append({
+                    "timestamp": now,
+                    "event_type": "task_unblocked",
+                    "task_id": tid,
+                    "contract_id": contract_id,
+                    "chunk_id": None,
+                    "details": f"Unblocked by re-frozen contract {contract_id}"
+                })
+
+        # Recompute parallel_ready
+        dag_task = next((t for t in dag["tasks"] if t["id"] == tid), {})
+        contract_ids = dag_task.get("contract_ids", [])
+        if contract_ids:
+            ts["parallel_ready"] = all(
+                state["contracts"].get(cid2, {}).get("maturity") == "frozen"
+                for cid2 in contract_ids
+            )
+        else:
+            ts["parallel_ready"] = all(
+                state["tasks"].get(dep, {}).get("status") in ("completed", "skipped")
+                for dep in dag_task.get("dependencies", [])
+            )
+
+    # Promote newly-unblocked tasks to ready if their deps are met
+    if unblocked_tasks:
+        update_ready_status(state, dag)
 
     state["execution_log"].append({
         "timestamp": now,
@@ -1091,6 +1198,8 @@ def cmd_freeze_contract(dag: dict, state: Optional[dict], state_path: Path,
         if state["tasks"].get(tid, {}).get("parallel_ready")
     ]
     print(f"Frozen: {contract_id}")
+    if unblocked_tasks:
+        print(f"Unblocked: {', '.join(unblocked_tasks)}")
     if newly_parallel:
         print(f"Newly parallel_ready: {', '.join(newly_parallel)}")
 
@@ -1368,6 +1477,12 @@ def cmd_init(dag: dict, state: Optional[dict], state_path: Path, dag_path: Path,
             "boundary_contract_ids": boundary_cids,
             "member_task_ids": member_ids
         }
+
+    # Cross-reference: set chunk_id on tasks listed as chunk members
+    for cid, chunk_state in chunks.items():
+        for member_tid in chunk_state["member_task_ids"]:
+            if member_tid in tasks and tasks[member_tid]["chunk_id"] is None:
+                tasks[member_tid]["chunk_id"] = cid
 
     new_state = {
         "dag_id": dag.get("epic", {}).get("id", "unknown"),
@@ -2350,15 +2465,16 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Commands (tdag inherited):
-  Query:  status, queues, tasks [queue], task <id>, ready, blocked,
-          crit-path, deps <id>, dependents <id>, artifacts <id>,
+  Query:  status, queues, tasks [queue], task <id>, ready [--tier T],
+          blocked, crit-path, deps <id>, dependents <id>, artifacts <id>,
           libs [id], hints, index, structure
   Mutate: init [--mode sequential|parallel|hybrid], start <id>,
           complete <id> [msg], fail <id> <err>, skip <id>, note <id> <text>
 
 Commands (taskdagger new):
   Query:  contracts, contract <id>, parallel-ready, chunks, chunk <id>,
-          chunk-ready, contract-status, frozen-boundary, broken
+          chunk-ready, contract-status, frozen-boundary, broken,
+          verify-state
   Mutate: freeze-contract <id>, break-contract <id> <reason>,
           chunk-start <id>, chunk-verify <id>, chunk-fail <id> <reason>,
           expose-outputs <chunk-id>
@@ -2396,6 +2512,7 @@ Examples:
     parser.add_argument("--mode", default="hybrid",
                         choices=["sequential", "parallel", "hybrid"],
                         help="Execution mode for init (default: hybrid)")
+    parser.add_argument("--tier", help="Filter by task tier (e.g. 'poc')")
     parser.add_argument("--archive", help="Contract archive path (overrides default + $TASKDAGGER_ARCHIVE)")
     parser.add_argument("--json", action="store_true", help="Machine-readable JSON output (archive commands)")
     parser.add_argument("--impl-ref", help="Implementation artifact pointer (archive-save)")
@@ -2427,7 +2544,7 @@ Examples:
             sys.exit("Error: task command requires task_id")
         cmd_task(dag, state, args.args[0], args.verbose)
     elif cmd == "ready":
-        cmd_ready(dag, state, args.verbose)
+        cmd_ready(dag, state, args.verbose, tier=args.tier)
     elif cmd == "blocked":
         cmd_blocked(dag, state, args.verbose)
     elif cmd in ("crit-path", "critpath", "critical-path"):
@@ -2477,6 +2594,8 @@ Examples:
         cmd_frozen_boundary(dag, state, args.verbose)
     elif cmd == "broken":
         cmd_broken(dag, state, args.verbose)
+    elif cmd in ("verify-state", "verify_state"):
+        cmd_verify_state(dag, state, args.verbose)
 
     # ---- tdag inherited mutation commands ----
     elif cmd == "init":
