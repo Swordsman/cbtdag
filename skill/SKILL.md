@@ -121,6 +121,7 @@ All files in `references/` are AI-optimized. Load only what's needed for the cur
 | `wash.md` | Context window washing: the phase exit gate, slot discipline, non-convergence | Ending any phase; before freezing contracts; before reporting done/stuck |
 | `taskdagger-cli.py` | CLI tool for surgical DAG queries and mutations | Executor uses as tool (don't load source into context) |
 | `washing_machine.py` | Runs the wash cycle and composes each question | Running any wash cycle (don't load source into context) |
+| `multiedit.py` | Batch read and batch write across many files: block-addressed reads, marker-located spans, all-or-nothing writes | Any task editing more than one or two files (don't load source into context) |
 
 ## Operating modes
 
