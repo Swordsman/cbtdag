@@ -98,6 +98,17 @@ For each task to be dispatched:
 
 Workers report: "done" (with summary) or "stuck" (with blocker description).
 
+## Orchestration discipline
+
+Six rules, not six subsystems. Each is a failure observed in a real build.
+
+- **A brief that names files says how to read them.** Concatenate them in one shell call, then re-read individually only what needs close attention. A worker handed nineteen paths and no reading instruction will make nineteen calls.
+- **Bind start to dispatch.** Marking a task `in_progress` and dispatching its worker is one action — or you reconcile in-progress tasks against live workers before each wave. A task in progress with a dispatch record is recoverable; one without is invisible.
+- **Your own scheduling logic is build-critical.** Filtering or selection logic the executor writes for itself drives dispatch, so check it against the DAG before it runs: at minimum, verify the task set it selects exists and matches what you expected.
+- **Harness status is not task status.** A worker killed by the environment may have produced working output; a worker that reported done may not have. Test before re-dispatching, and resume from the transcript wherever work survived.
+- **Quarantine a dead worker's output.** Partial artifacts from a killed worker must not sit where repo-wide gates will collect them. Move them aside or scope the gate — otherwise the next verification is measuring debris.
+- **A probe is not privileged.** A verification probe that fails against a task reporting green is a claim to check, not a defect to report. Validate the probe against the contract's own fixtures before believing it.
+
 ## Failure handling
 
 ### Task failure

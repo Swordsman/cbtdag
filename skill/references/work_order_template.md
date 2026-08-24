@@ -156,6 +156,8 @@ The executor generates work orders by:
 11. Including the Wash section only when `wash.worker` is enabled or the task is listed in `wash.per_task_overrides`, rendered with the machine's resolved absolute path, the project's wash record directory, the manifest's `wash.*` threshold values, and `TASKDAGGER_WASH_ID` set to the task id — the worker may be on another machine, cannot resolve skill-relative paths, and never sees the manifest
 12. Writing the .md file to the work orders directory
 
+When a work order names files for the worker to read, say how to read them — see `executor.md` → Orchestration discipline. A bare list of paths produces one tool call per path.
+
 ## Replay caution
 
 A hash match proves interface equivalence, not semantic equivalence. The hash covers signature + invariants + fixtures + side_effects — it does not cover project conventions. An archived implementation may have been built under a different convention regime (opposite sign convention, different index base) and still pass a finite fixture set. Therefore:
