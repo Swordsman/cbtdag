@@ -396,4 +396,7 @@ Change `skill/`. Adding a reference doc means creating it under `skill/reference
 python3 -m pytest tests/
 ```
 
-Covers `taskdagger_scheduler.py`. The packager has no test suite; `--check` is its self-test.
+One `tests/test_<subject>.py` per subject; read the directory rather than a
+list here, which has gone stale twice — once when WO-21 added
+`test_design_suite_check.py`, again when `test_multiedit.py` landed. The
+packager has no test suite; `--check` is its self-test.
