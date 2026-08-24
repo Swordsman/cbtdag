@@ -60,7 +60,7 @@ flight.
   bundle. Type 0 corrected the specification in session — read the done file's
   header before assuming the work order below it is current.
 
-**To consider (7)** — four added 2026-08-23 from Type 0 direction
+**To consider (8)** — five added 2026-08-23/24 from Type 0 direction
 
 - **Brownfield adoption.** Running taskdagger against a codebase that already
   exists. The largest of these and the one that unlocks dogfooding: extracted
@@ -78,6 +78,10 @@ flight.
 - **Modularity principle + a tracked file index.** The modularity half largely
   restates existing doctrine less precisely; the index half is new, and is the
   bridge between greenfield and brownfield.
+- **A batch read/write helper.** Both halves already work as one-call idioms; what
+  is missing is atomicity, dry-run, drift detection and failure reporting. The
+  strong version consumes the work-order Files table directly — hashes, ranges,
+  anchors — which makes a work order executable rather than hand-read.
 - Cross-session knowledgebase mechanism. Intent settled, mechanism open; the
   obvious implementation is known to be wrong.
 - A general repo-state convention + workspace setup check. Generalises this
