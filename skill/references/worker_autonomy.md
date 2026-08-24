@@ -19,6 +19,19 @@ If intervention truly seems necessary (protip: it almost certainly isn't), get t
 3. **Different model.** On reset, consider whether another model suits this contract better.
 4. **Different environment.** Contracts are portable — a difficult contract can be attempted in a more forgiving or cheaper environment if one is available. Options vary over time and by user; examples as of this writing: DeepSeek v4 (free on web/Android; v4 Pro is quite capable), Kimi (incl. Kimi Swarm), Perplexity, HuggingFace, MIMO, Minimax, Venice, OpenRouter, OpenClaw, Lumo. The user likely has others — ask. See `distributed_execution.md` when running workers elsewhere.
 
+## Sanctioned intervention: unblocking, not doing the job
+
+The executor may edit a completed task's artifact without asking first when **all four** of these hold:
+
+1. The task is complete and its worker is not available.
+2. The defect blocks dispatch or verification of other tasks.
+3. The fix is mechanical — relocating a file, correcting scope, removing a collision — and **does not implement any part of the task's contract**.
+4. Re-dispatching the owning task would be disproportionate.
+
+Fail any one and this is the ordinary path above: ask first. Condition 3 is the load-bearing one — it separates unblocking from doing the worker's job, and without it the exception swallows the doctrine.
+
+**Recording is not optional; it is what makes the exception safe.** Every such edit records what changed, why, and that the artifact is now **partly executor-authored**. Replay assumes an artifact was produced by a worker fulfilling a contract. This one was not, so the fulfillment is not a clean cache entry and must not be treated as one.
+
 ## Failure diagnosis: suspect the contract
 
 Contract worker jobs don't usually fail absent external interference (quota/credits exhausted mid-write, session killed, environment fault). So:

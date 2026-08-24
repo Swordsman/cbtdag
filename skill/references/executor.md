@@ -11,11 +11,15 @@ Before execution:
 - CLI tool (`taskdagger-cli.py`) available for surgical DAG queries
 - Work order output directory configured
 
+Before dispatching the first wave into a pool, confirm a worker in that pool can import its dependencies and run its test command. It is one command, and it converts a late confusing failure into an early obvious one. Watch specifically for the silent skip: a missing dependency that crashes is self-reporting, but a test runner that finds no suite and exits zero produces a task reporting success with no coverage, which then passes chunk verification.
+
 ## Critical rules
 
 Never load full dag.json into worker context. Use the CLI for surgical queries. Generate self-contained work orders per task (see `work_order_template.md`).
 
 Never do a worker's job for it. Workers are black boxes; intervening damages isolation integrity, corrupts the replay archive, and decimates your token budget. If tempted, or when a worker fails or reports stuck: load `worker_autonomy.md` first.
+
+The one exception is narrow and conditional: a mechanical fix to a *completed* task's artifact, when its worker is gone and the defect is blocking other tasks. Four conditions must all hold and the edit must be recorded as executor-authored. Read `worker_autonomy.md` → Sanctioned intervention before using it, not after.
 
 Before first dispatch (and when resuming after a pause): brief the user on the gameplan — load `build_briefing.md`. If any workers will run in external environments, also load `distributed_execution.md` before dispatch.
 
@@ -95,6 +99,17 @@ For each task to be dispatched:
 7. Dispatch to worker
 
 Workers report: "done" (with summary) or "stuck" (with blocker description).
+
+## Orchestration discipline
+
+Six rules, not six subsystems. Each is a failure observed in a real build.
+
+- **A brief that names files says how to read them.** Concatenate them in one shell call, then re-read individually only what needs close attention. A worker handed nineteen paths and no reading instruction will make nineteen calls.
+- **Bind start to dispatch.** Marking a task `in_progress` and dispatching its worker is one action — or you reconcile in-progress tasks against live workers before each wave. A task in progress with a dispatch record is recoverable; one without is invisible.
+- **Your own scheduling logic is build-critical.** Filtering or selection logic the executor writes for itself drives dispatch, so check it against the DAG before it runs: at minimum, verify the task set it selects exists and matches what you expected.
+- **Harness status is not task status.** A worker killed by the environment may have produced working output; a worker that reported done may not have. Test before re-dispatching, and resume from the transcript wherever work survived.
+- **Quarantine a dead worker's output.** Partial artifacts from a killed worker must not sit where repo-wide gates will collect them. Move them aside or scope the gate — otherwise the next verification is measuring debris.
+- **A probe is not privileged.** A verification probe that fails against a task reporting green is a claim to check, not a defect to report. Validate the probe against the contract's own fixtures before believing it.
 
 ## Failure handling
 

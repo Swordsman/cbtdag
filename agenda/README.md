@@ -52,16 +52,45 @@ flight.
 
 **Doing (0)** — nothing claimed.
 
-**Done (2)**
+**Done (6)** — four closed 2026-08-24, all doc-only, applied as one batch
 
+- `WO-03` precedence between conventions and contracts. Frozen contract wins;
+  conventions govern where no contract speaks; labels constrain nothing.
+- `WO-08` runtime dependency closure gets an owner. Phase 1.5 is optional for
+  planning and not optional before a build.
+- `WO-10` sanctioned executor intervention. Four conjunctive conditions plus
+  mandatory recording of executor authorship.
+- `WO-13` six orchestration rules in `executor.md`. See its outcome note before
+  starting WO-06 — the harness-status rule expects WO-06's durability protocol
+  to sit beside it.
 - `WO-14` rescue and preserve the AAR corpus. Both halves complete 2026-08-08.
 - `WO-21` multi-document design suite. Shipped 2026-08-23. Phase 0 now produces
   six documents; `design_suite_chl.md` and `design_suite_check.py` are new in the
   bundle. Type 0 corrected the specification in session — read the done file's
   header before assuming the work order below it is current.
 
-**To consider (3)**
+**To consider (8)** — five added 2026-08-23/24 from Type 0 direction
 
+- **Brownfield adoption.** Running taskdagger against a codebase that already
+  exists. The largest of these and the one that unlocks dogfooding: extracted
+  contracts are descriptive where frozen ones are prescriptive, so they need a
+  maturity state that cannot be silently promoted.
+- **S-expression DAGs**, optionally executable. Collides with WO-09 — the
+  contract hash must be defined over the canonical form before that recipe is
+  pinned, not after.
+- **The shipped documents are optimised for neither reader.** Measured: `wash.md`
+  is 93 prose lines to 4 of code, `executor_impl.md` is 1 to 149, `state.md` is 4
+  prose to 63 table — peers in one directory, three unrelated registers, no rule
+  saying which form a document takes. The two readers' content is tangled inside
+  each document, so separating them comes before any question of two versions.
+  The s-expression item is the same complaint in the data layer.
+- **Modularity principle + a tracked file index.** The modularity half largely
+  restates existing doctrine less precisely; the index half is new, and is the
+  bridge between greenfield and brownfield.
+- **A batch read/write helper.** Both halves already work as one-call idioms; what
+  is missing is atomicity, dry-run, drift detection and failure reporting. The
+  strong version consumes the work-order Files table directly — hashes, ranges,
+  anchors — which makes a work order executable rather than hand-read.
 - Cross-session knowledgebase mechanism. Intent settled, mechanism open; the
   obvious implementation is known to be wrong.
 - A general repo-state convention + workspace setup check. Generalises this
@@ -71,7 +100,7 @@ flight.
   spec addressable section numbers; whether it is worth doing turns on a
   worker-autonomy question, not a formatting one.
 
-**Todo (18)** — start here. Suggested order:
+**Todo (14)** — start here. Suggested order:
 
 1. **WO-11** — the wash. Burned the quota three times, and defect 0a (the
    importance qualifier dropped whenever `dwindling`) applies to every cycle

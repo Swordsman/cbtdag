@@ -66,6 +66,7 @@ Workers receive only their work order. They implement it, report done or stuck. 
 ## Semantic Conventions
 {Every convention from metadata.conventions whose applies_to matches this task or "*". These are authoritative interpretations — do not guess or substitute your own. Example: "Magnetic polarity: north = positive throughout this system."}
 {If none apply: "No project-wide conventions apply to this task." — state this explicitly so the worker knows the absence is deliberate, not an omission.}
+{Where a convention above and a contract in this order disagree, the contract governs — and the disagreement is a defect in one of them, so report `stuck` rather than resolving it yourself. See `contracts.md` → Conventions vs contracts.}
 
 ## Testing Requirements
 Tests are part of this task, not a follow-up. The task is not done until its tests pass.
@@ -155,6 +156,8 @@ The executor generates work orders by:
 10. If no match → generate standard work order
 11. Including the Wash section only when `wash.worker` is enabled or the task is listed in `wash.per_task_overrides`, rendered with the machine's resolved absolute path, the project's wash record directory, the manifest's `wash.*` threshold values, and `TASKDAGGER_WASH_ID` set to the task id — the worker may be on another machine, cannot resolve skill-relative paths, and never sees the manifest
 12. Writing the .md file to the work orders directory
+
+When a work order names files for the worker to read, say how to read them — see `executor.md` → Orchestration discipline. A bare list of paths produces one tool call per path.
 
 ## Replay caution
 

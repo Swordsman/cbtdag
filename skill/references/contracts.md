@@ -87,6 +87,18 @@ Hash = deterministic_hash(signature + invariants + fixtures + side_effects). Use
 - Cross-project sharing: fulfilled contracts indexed by hash in contract archive
 - Near-match detection: similar hashes suggest warm-start opportunities
 
+## Conventions vs contracts
+
+Conventions (`metadata.conventions`) and contracts both constrain a task, and they can disagree. The order:
+
+1. **A frozen contract is the strongest constraint.** It is immutable and other parties have already built against it.
+2. **A convention governs where no contract speaks.** Conventions exist to settle what contracts leave implicit — units, orientations, index bases, error envelopes. That is their scope, not a competing authority.
+3. **Organisational metadata is not a constraint at all.** A label that classifies a task does not impose an interface on it. Only a contract does.
+
+Where a convention and a frozen contract genuinely conflict, one of them is defective. That is an escalation, not an interpretation — a worker who resolves it silently produces something internally consistent and wrong, and the disagreement stays invisible until integration.
+
+Worked example, stated generally because the point is about labels rather than any one taxonomy: a task carries a category label, and its frozen contract omits a field that category normally exposes. The label loses. It files the task; it does not specify it.
+
 ## Contracts vs. artifacts vs. edges
 
 - **Artifacts**: files/data objects produced and consumed. Answer "what file?"

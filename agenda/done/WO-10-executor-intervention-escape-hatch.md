@@ -79,3 +79,18 @@ doing-the-worker's-job, and without it the exception swallows the rule.
 
 `worker_autonomy.md` is 2.9 KB and its brevity is a feature. Aim for a short
 subsection, not a doubling.
+
+## Outcome — DONE 2026-08-24
+
+Shipped. `worker_autonomy.md` gains "Sanctioned intervention: unblocking, not
+doing the job" — four conjunctive conditions, with condition 3 (the fix
+implements no part of the task's contract) flagged in the text as the
+load-bearing one, since without it the exception swallows the doctrine.
+
+Recording is stated as part of the exception rather than as advice, including
+the replay consequence: the artifact is partly executor-authored, so the
+fulfillment is not a clean cache entry. `executor.md` cross-references it from
+the Critical rules paragraph that prohibits intervention, so the exception is
+found at the moment of temptation rather than after.
+
+Kept to a short subsection, per the work order. `--check` passes.

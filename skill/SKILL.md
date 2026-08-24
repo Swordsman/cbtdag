@@ -23,7 +23,7 @@ Detect which phase the user is in. Load only the reference file(s) for that phas
 |---|---|---|---|---|
 | 0: Design | No design suite exists, or it needs review/completion | Type 1 (user-facing) | `design_phase.md`; `design_suite_chl.md` when writing companions | Mandatory. Six documents, always all six. Refuse to proceed without a solid suite. |
 | 1: DAG assembly | Design suite ready, no dag.json yet | Type 2 preferred (fresh context); Type 1 in dedicated session if no subagents | `orchestrator.md` | High token I/O, one-shot. Don't carry assembly context forward. |
-| 1.5: Dependency analysis | dag.json exists, pre-execution | Optional | `dependency_analysis.md` | Library/tooling recommendations. Skip if user doesn't need it. |
+| 1.5: Dependency analysis | dag.json exists, pre-execution | Optional for planning; do it before a real build | `dependency_analysis.md` | Library/tooling recommendations, **and the runtime dependency closure someone has to own**. Skippable when the DAG is for planning or review only. Not skippable before dispatch: an unowned closure is what leaves a project unbuildable with every contract satisfied. |
 | 2: Execution | dag.json exists, ready to build | Type 1 as executor; Type 2s as workers | `build_briefing.md` (before dispatch), `executor.md`, `work_order_template.md`; `distributed_execution.md` if workers run externally; `worker_autonomy.md` on failures/temptation to intervene | Brief user on gameplan first. Executor generates self-contained work order .md per task. Workers receive only their work order. |
 | 3: Verification | Chunks completing | Executor | `executor.md` (verification sections) | Per-chunk then whole-DAG. |
 | 4: Retrospective | Post-execution or mid-execution at milestones | Executor emits; human/AI reviews | `aar.md` | Captures learning before context is lost. |
@@ -116,11 +116,12 @@ All files in `references/` are AI-optimized. Load only what's needed for the cur
 | `chunks.md` | Chunk schema, verification protocol, blast radius, quality metric | Reference, on demand |
 | `state.md` | Progress tracking schema, task/contract/chunk state transitions | Reference, on demand |
 | `manifest.md` | Runtime config: enforcement mode, concurrency, stubs, drift policy | Reference, on demand |
-| `dependency_analysis.md` | Optional library/tooling analysis procedure | Phase 1.5 (optional) |
+| `dependency_analysis.md` | Library/tooling analysis, and assigning ownership of the runtime dependency closure | Phase 1.5 (optional for planning, not before a build) |
 | `aar.md` | After-action report schemas, metric categories | Phase 4 / during execution |
 | `wash.md` | Context window washing: the phase exit gate, slot discipline, non-convergence | Ending any phase; before freezing contracts; before reporting done/stuck |
 | `taskdagger-cli.py` | CLI tool for surgical DAG queries and mutations | Executor uses as tool (don't load source into context) |
 | `washing_machine.py` | Runs the wash cycle and composes each question | Running any wash cycle (don't load source into context) |
+| `multiedit.py` | Batch read and batch write across many files: block-addressed reads, marker-located spans, all-or-nothing writes | Any task editing more than one or two files (don't load source into context) |
 
 ## Operating modes
 

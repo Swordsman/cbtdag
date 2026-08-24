@@ -80,3 +80,19 @@ Keep this short. The failure was an absent rule, not an under-explained one, and
 three paragraphs in `contracts.md` fixes it. Resist expanding it into a
 conflict-resolution procedure — the rule's value is that it makes most collisions
 not require one.
+
+## Outcome — DONE 2026-08-24
+
+Shipped. `contracts.md` gains a "Conventions vs contracts" section stating the
+three-level order: frozen contract, then convention where no contract speaks,
+then organisational metadata which constrains nothing. A genuine conflict means
+one of the two is defective and escalates rather than being interpreted.
+
+Stated once and cross-referenced from the two places it is met — `orchestrator.md`
+Phase 2 where conventions are declared (which also now requires `applies_to` to be
+explicit and checked against contracts before freezing), and the Semantic
+Conventions block of `work_order_template.md`, which tells a worker to report
+`stuck` rather than resolve it.
+
+The ebc_category case is generalised to labels-versus-contracts, per the work
+order's acceptance criteria. `--check` passes.
