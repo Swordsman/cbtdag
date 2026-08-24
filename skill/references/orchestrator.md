@@ -97,6 +97,8 @@ During decomposition, do NOT create separate "write tests" tasks. Tests are part
 
 **4.7** Contract scope classification (after Phase 5): internal (both endpoints same chunk) or boundary (different chunks).
 
+**4.8** A scaffold contract owns the **runtime dependency closure**, not merely the file that would hold it. `package.json` existing and empty satisfies a contract that names the path and leaves the project unbuildable. Enumerate the dependencies as a deliverable of the contract, so the gate can see the difference.
+
 ### Phase 5: Chunking
 
 **5.1** Default: queue = chunk. Split if queue has >5 subsystems (ask user first).

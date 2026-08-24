@@ -11,6 +11,8 @@ Before execution:
 - CLI tool (`taskdagger-cli.py`) available for surgical DAG queries
 - Work order output directory configured
 
+Before dispatching the first wave into a pool, confirm a worker in that pool can import its dependencies and run its test command. It is one command, and it converts a late confusing failure into an early obvious one. Watch specifically for the silent skip: a missing dependency that crashes is self-reporting, but a test runner that finds no suite and exits zero produces a task reporting success with no coverage, which then passes chunk verification.
+
 ## Critical rules
 
 Never load full dag.json into worker context. Use the CLI for surgical queries. Generate self-contained work orders per task (see `work_order_template.md`).
