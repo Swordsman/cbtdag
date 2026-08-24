@@ -77,9 +77,8 @@ from pathlib import Path
 #   - The A/B/C/etc groups are slash-separated with no whitespace touching the
 #     slashes, at least two real words per group, and "etc" always last.
 #   - It ends with "or anything like that" / "or anything along those lines".
-#   - The importance qualifier ("important/useful/etc") is what drives
-#     convergence. It goes in only once passes stop dwindling — early on it
-#     narrows the sweep before the sweep has done its job.
+#   - The importance qualifier ("important/useful/etc") is half the conjunction
+#     and is never omitted. See wash.md — without it you return noise.
 #   - The already-surfaced clarifier is omitted on pass 1. Nothing has been
 #     surfaced yet, so on pass 1 it is noise, and an agent that reads a
 #     clarifier as noise once will read it as noise later, when it matters.
@@ -94,6 +93,8 @@ ACTION_POOLS = [
     "forgetting/overlooking/inheriting-unexamined/accepting-because-it-was-already-there/etc",
     "forgetting/overlooking/treating-as-obviously-fine/never-actually-checking/etc",
     "forgetting/overlooking/losing-track-of/dropping-between-steps/etc",
+    "forgetting/overlooking/filing-under-done/marking-complete-without-verifying/etc",
+    "forgetting/overlooking/assuming-compatible/never-testing-together/etc",
 ]
 
 # Catch-all layers, appended on top of the base question as a cycle goes on.
@@ -108,12 +109,6 @@ CATCH_ALL_LAYERS = [
     "And is there anything that doesn't fit any of the wording above but "
     "obviously belongs here anyway, or anything like that?",
 
-    "And is there anything anywhere else in scope — earlier in the "
-    "conversation, in the system prompt, in files/configs/tooling/etc, in some "
-    "process or system nobody has looked at, in what was decided long enough "
-    "ago that it stopped feeling like a decision — that is "
-    "important/consequential/etc and hasn't been surfaced yet?",
-
     "And is there anything we're treating as "
     "settled/obvious/already-handled/somebody-else's-problem/etc that has not "
     "actually been checked, or anything along those lines?",
@@ -122,11 +117,9 @@ CATCH_ALL_LAYERS = [
     "anything they'd systematically miss because of how they're "
     "phrased/scoped/framed/etc — or anything like that?",
 
-    "And is there anything at all, of any kind whatsoever, anywhere in or "
-    "beyond this context, which is both genuinely "
-    "important/relevant/load-bearing/etc to what we are doing and has not yet "
-    "been surfaced by any question asked so far, or anything along those "
-    "lines?",
+    "And is there anything at all within the declared scope which is both "
+    "genuinely important/relevant/load-bearing/etc and has not yet been "
+    "surfaced by any question asked so far, or anything along those lines?",
 ]
 
 # ============================================================
@@ -191,28 +184,40 @@ IMPORTANCE_POOLS = [
     "important/useful/etc",
     "important/useful/noteworthy/consequential/etc",
     "important/useful/load-bearing/quietly-broken/etc",
+    "important/useful/relevant/substantive/etc",
+    "important/useful/actionable/structurally-significant/etc",
+    "important/useful/material/easy-to-miss/etc",
+    "important/useful/worth-surfacing/silently-wrong/etc",
 ]
 
-TAILS = ["or anything like that", "or anything along those lines"]
+TAILS = [
+    "or anything like that",
+    "or anything along those lines",
+    "or anything of that nature",
+    "or anything in that vein",
+    "or anything of that sort",
+]
 
 CLARIFIER = "(Which hasn't already been surfaced this cycle.)"
 
 
-def compose_question(pass_number: int, dwindling: bool) -> str:
+def compose_question(pass_number: int, dwindling: bool,
+                     phase: str = "", about: str = "") -> str:
     """Build the question for the given pass.
 
-    `pass_number` is the pass about to be run (1-based). `dwindling` is whether
-    yields have been shrinking; when they have not, the importance qualifier is
-    added to force convergence.
+    `pass_number` is the pass about to be run (1-based). `dwindling` is passed
+    through for notices but does not control phrasing — the importance qualifier
+    is always present (wash.md: both halves of the conjunction do work).
+
+    `phase` and `about` inject scope. The scope line is prepended outside the
+    base question so _assert_well_formed validates the question structure
+    independently.
     """
     action = ACTION_POOLS[(pass_number - 1) % len(ACTION_POOLS)]
+    importance = IMPORTANCE_POOLS[(pass_number - 1) % len(IMPORTANCE_POOLS)]
     tail = TAILS[(pass_number - 1) % len(TAILS)]
 
-    if dwindling:
-        question = f"Is there anything we're {action}, {tail}?"
-    else:
-        importance = IMPORTANCE_POOLS[(pass_number - 1) % len(IMPORTANCE_POOLS)]
-        question = f"Is there anything {importance} we're {action}, {tail}?"
+    question = f"Is there anything {importance} we're {action}, {tail}?"
 
     if pass_number > 1:
         question = f"{question} {CLARIFIER}"
@@ -222,6 +227,16 @@ def compose_question(pass_number: int, dwindling: bool) -> str:
     depth = catch_all_depth(pass_number)
     if depth:
         question = question + "\n\n  " + "\n\n  ".join(CATCH_ALL_LAYERS[:depth])
+
+    if phase or about:
+        scope_parts = []
+        if phase:
+            scope_parts.append(phase)
+        if about:
+            scope_parts.append(about)
+        scope_line = f"Scope: {' — '.join(scope_parts)}.\n\n"
+        question = scope_line + question
+
     return question
 
 
@@ -232,9 +247,11 @@ def _assert_well_formed(question: str) -> None:
         raise AssertionError("the question must be a question")
     if not question.startswith("Is there anything"):
         raise AssertionError("the question must query possibility, not imply results")
+    groups_found = 0
     for group in question.replace("?", " ").split():
         if "/" not in group:
             continue
+        groups_found += 1
         if " /" in question or "/ " in question:
             raise AssertionError("slashes must touch the words they separate")
         members = group.rstrip(",").split("/")
@@ -242,6 +259,10 @@ def _assert_well_formed(question: str) -> None:
             raise AssertionError(f"'etc' must close the group: {group}")
         if len([m for m in members if m != "etc"]) < 2:
             raise AssertionError(f"group needs at least two real words: {group}")
+    if groups_found < 2:
+        raise AssertionError(
+            "the question needs both conjuncts — importance and attention"
+        )
 
 
 # Observed in practice: many cycles run clean on the first pass; most settle in
@@ -328,20 +349,38 @@ def _similarity(a: str, b: str) -> float:
     return len(ta & tb) / min(len(ta), len(tb))
 
 
-def find_restatements(submission: dict, cycle: dict) -> list[tuple[str, str, float]]:
+def _question_signature(pass_number: int) -> tuple[int, int, int]:
+    """Index triple that identifies the base question for a pass.
+
+    Two passes with the same signature got the same action, importance and tail
+    — the machine repeated itself. Restatement flagging should not penalise the
+    agent for answering the same question the same way.
+    """
+    n = pass_number - 1
+    return (n % len(ACTION_POOLS), n % len(IMPORTANCE_POOLS), n % len(TAILS))
+
+
+def find_restatements(
+    submission: dict, cycle: dict, current_pass: int,
+) -> list[tuple[str, str, float]]:
     """Slot A entries that look like something already surfaced this cycle.
 
     Detected, never rejected. Near-duplicate matching has false positives — two
     genuinely different problems in the same file share most of their words — and
     a machine that silently drops findings would be adjudicating content, which
     is not its job. It flags; the agent decides.
+
+    Skips prior findings from passes that received the same base question as the
+    current one — those are the machine's repetition, not the agent's.
     """
-    prior = [
-        item.get("finding") or item["note"]
-        for entry in cycle["passes"]
-        for slot in ("slot_a", "slot_b", "slot_c")
-        for item in entry[slot]
-    ]
+    current_sig = _question_signature(current_pass)
+    prior = []
+    for entry in cycle["passes"]:
+        if _question_signature(entry["pass"]) == current_sig:
+            continue
+        for slot in ("slot_a", "slot_b", "slot_c"):
+            for item in entry[slot]:
+                prior.append(item.get("finding") or item["note"])
     hits = []
     for item in submission["slot_a"]:
         for old_finding in prior:
@@ -572,7 +611,7 @@ SLOT_FIELDS = {
 }
 
 
-def validate_submission(raw: str) -> dict[str, list[dict]]:
+def validate_submission(raw: str) -> dict:
     try:
         payload = json.loads(raw)
     except json.JSONDecodeError as exc:
@@ -584,12 +623,17 @@ def validate_submission(raw: str) -> dict[str, list[dict]]:
     if not isinstance(payload, dict):
         raise SystemExit("error: submission must be a JSON object, not a bare list or scalar")
 
-    unknown = set(payload) - set(SLOT_FIELDS)
+    TOP_LEVEL_OPTIONAL = {"tokens_used"}
+    unknown = set(payload) - set(SLOT_FIELDS) - TOP_LEVEL_OPTIONAL
     if unknown:
         raise SystemExit(
             f"error: unknown slot(s): {', '.join(sorted(unknown))}. "
             f"This machine has three slots: {', '.join(SLOT_FIELDS)}."
         )
+
+    if "tokens_used" in payload:
+        if not isinstance(payload["tokens_used"], (int, float)) or payload["tokens_used"] < 0:
+            raise SystemExit("error: tokens_used must be a non-negative number")
 
     cleaned: dict[str, list[dict]] = {}
     for slot, (required, optional) in SLOT_FIELDS.items():
@@ -615,6 +659,8 @@ def validate_submission(raw: str) -> dict[str, list[dict]]:
             if not str(item.get("finding") or item.get("note") or "").strip():
                 raise SystemExit(f"error: {slot}[{index}] is empty")
         cleaned[slot] = items
+    if "tokens_used" in payload:
+        cleaned["tokens_used"] = int(payload["tokens_used"])
     return cleaned
 
 
@@ -642,6 +688,8 @@ def cmd_start(args: argparse.Namespace) -> int:
         "prewash": bool(args.prewash),
         "passes": [],
     }
+    if args.token_budget:
+        cycle["token_budget"] = args.token_budget
     save_cycle(cycle)
     current_pointer().parent.mkdir(parents=True, exist_ok=True)
     current_pointer().write_text(cycle_id + "\n", encoding="utf-8")
@@ -650,6 +698,8 @@ def cmd_start(args: argparse.Namespace) -> int:
     print(f"  phase: {args.phase}")
     if args.about:
         print(f"  washing: {args.about}")
+    if args.token_budget:
+        print(f"  token budget: {args.token_budget:,}")
     print()
 
     if args.prewash:
@@ -661,9 +711,14 @@ def cmd_start(args: argparse.Namespace) -> int:
     else:
         print("Pass 1. Sweep your context, then load the machine with what you found.")
         print()
-        print(f"  {compose_question(1, dwindling=True)}")
+        print(f"  {compose_question(1, dwindling=True, phase=args.phase, about=args.about)}")
         print()
         print("Submit with: washing_machine.py load --json '{\"slot_a\": [...]}'")
+
+    if not args.about:
+        print()
+        print("NOTE — no --about given. The sweep has no declared scope, so")
+        print("the question cannot target it. Consider restarting with --about.")
     return 0
 
 
@@ -714,10 +769,11 @@ def cmd_load(args: argparse.Namespace) -> int:
         )
 
     submission = validate_submission(raw)
-    restatements = find_restatements(submission, cycle)
     pass_number = len(cycle["passes"]) + 1
+    restatements = find_restatements(submission, cycle, pass_number)
+    washer = pointer_scope()
     cycle["passes"].append(
-        {"pass": pass_number, "at": now(), **submission}
+        {"pass": pass_number, "at": now(), "washer": washer, **submission}
     )
 
     a, b, c = (len(submission[s]) for s in ("slot_a", "slot_b", "slot_c"))
@@ -727,12 +783,29 @@ def cmd_load(args: argparse.Namespace) -> int:
     print(f"  slot C (unresolved):  {c}")
     print()
 
+    # Closure is per-washer: only this washer's trailing empties count.
+    # Without this, a concurrent washer's non-empty pass resets yours.
     trailing_empty = 0
     for entry in reversed(cycle["passes"]):
+        if entry.get("washer") and entry["washer"] != washer:
+            continue
         if entry["slot_a"]:
             break
         trailing_empty += 1
     required = cycle.get("confidence", DEFAULT_CLOSURE_CONFIDENCE)
+
+    # Contamination warning: passes from multiple washers in one cycle
+    # means TASKDAGGER_WASH_ID is wrong or unset.
+    washers_seen = {e["washer"] for e in cycle["passes"] if "washer" in e}
+    if len(washers_seen) > 1:
+        print(f"WARNING — this cycle has passes from {len(washers_seen)} different")
+        print("washers. Concurrent washers must use separate cycles (set")
+        print("TASKDAGGER_WASH_ID per washer). Cross-contaminated records make")
+        print("closure unreliable. Washers seen:")
+        for w in sorted(washers_seen):
+            label = "(this washer)" if w == washer else ""
+            print(f"  {w} {label}")
+        print()
 
     if a == 0 and trailing_empty >= required:
         cycle["state"] = "clean"
@@ -750,11 +823,33 @@ def cmd_load(args: argparse.Namespace) -> int:
               "now present your findings to the user, if appropriate.")
         return 0
 
+    budget = cycle.get("token_budget")
+    if budget:
+        spent = sum(p.get("tokens_used", 0) for p in cycle["passes"])
+        if spent >= budget:
+            cycle["state"] = "budget_exhausted"
+            cycle["exhausted_at"] = now()
+            cycle["exhausted_on_pass"] = pass_number
+            cycle["tokens_spent"] = spent
+            save_cycle(cycle)
+            total = sum(len(p["slot_a"]) for p in cycle["passes"])
+            print("=== WASH CYCLE — BUDGET EXHAUSTED ===")
+            print()
+            print(f"Token budget ({budget:,}) reached after {pass_number} "
+                  f"pass{'' if pass_number == 1 else 'es'} ({spent:,} tokens used).")
+            print(f"{total} finding{'' if total == 1 else 's'} surfaced before exhaustion.")
+            print()
+            print("Collect what you have with --collect-results.")
+            return 0
+
     save_cycle(cycle)
     counts = [len(p["slot_a"]) for p in cycle["passes"]]
     # Every continuing pass is worded identically, whatever it contained. Any
     # variation here would hand over by contrast what the machine withholds.
-    question = compose_question(pass_number + 1, yields_are_dwindling(counts))
+    question = compose_question(
+        pass_number + 1, yields_are_dwindling(counts),
+        phase=cycle.get("phase", ""), about=cycle.get("about", ""),
+    )
 
     print("Logged. Keep going — run another pass.")
     print()
@@ -869,7 +964,7 @@ def cmd_collect(args: argparse.Namespace) -> int:
             "control. A human who wants this sets the variable; you do not set it for\n"
             "yourself on the grounds that you feel finished."
         )
-    if cycle["state"] != "clean" and not forced:
+    if cycle["state"] not in ("clean", "budget_exhausted") and not forced:
         passes = len(cycle["passes"])
         raise SystemExit(
             f"error: the machine has not closed wash cycle {cycle_id} yet "
@@ -927,12 +1022,16 @@ def cmd_status(args: argparse.Namespace) -> int:
     print(f"phase:   {cycle['phase']}")
     print(f"state:   {cycle['state']}")
     print(f"passes:  {len(cycle['passes'])}")
+    budget = cycle.get("token_budget")
+    if budget:
+        spent = sum(p.get("tokens_used", 0) for p in cycle["passes"])
+        print(f"tokens:  {spent:,} / {budget:,} ({100 * spent / budget:.0f}%)")
     # Deliberately not printing the per-pass yield sequence. It is on disk for
     # whoever reviews the cycle afterwards; handing it to the agent mid-sweep
     # invites exactly the trend-reading the protocol tells it not to do.
-    if cycle["state"] != "clean":
+    if cycle["state"] not in ("clean", "budget_exhausted"):
         print()
-        print(f"  {compose_question(len(counts) + 1, yields_are_dwindling(counts))}")
+        print(f"  {compose_question(len(counts) + 1, yields_are_dwindling(counts), phase=cycle.get('phase', ''), about=cycle.get('about', ''))}")
     return 0
 
 
@@ -985,6 +1084,11 @@ def main() -> int:
                          default=DEFAULT_ESCALATE_AFTER_STALLED,
                          help="consecutive non-converging passes before the machine "
                               f"suggests escalating (default {DEFAULT_ESCALATE_AFTER_STALLED})")
+    p_start.add_argument("--token-budget", type=int, default=0,
+                         help="optional token budget for the cycle; on exhaustion "
+                              "the machine stops and findings are reported as-is. "
+                              "Set by the executor from wash.token_budget in the "
+                              "manifest. 0 means unlimited.")
     p_start.add_argument("--prewash", action="store_true",
                          help="emit a pure-trace prewash prompt instead of the "
                               "structured pass-1 question; surfaces buried context "

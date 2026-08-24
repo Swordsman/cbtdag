@@ -114,6 +114,30 @@ wrong, that is a C: you cannot settle it, and someone with wider sight should.
 B is for things you examined and ruled out, which by definition needs sight you
 do not have out there.
 
+## Scope
+
+A wash is always scoped — `--phase` and `--about` tell the machine what is being
+swept. The scope line appears at the top of every question and bounds the
+catch-all layers to it.
+
+Two shapes of wash follow from two shapes of scope:
+
+An **artifact review** sets scope to the artifact itself (a design suite, a
+contract set, a chunk's deliverables). The context window holds the artifact and
+not much else. The sweep looks for defects *in that thing* — missing cases,
+inconsistencies, unstated assumptions. It runs short.
+
+A **session sweep** sets scope to the phase and subject, but the context window
+holds the full accumulated conversation. The sweep looks for attention lapses —
+things said early and never revisited, corrections that were noted but not
+applied, decisions whose premises shifted. It runs longer and benefits from a
+prewash.
+
+The machine does not distinguish these mechanically. The scope line does the
+work: a narrow scope on a large context produces the artifact-review behaviour; a
+phase-wide scope on the same context produces the session-sweep behaviour. Set
+the scope to match what you are actually checking.
+
 ## Prewash (optional)
 
 A long unstructured generation visits more of the context window than a

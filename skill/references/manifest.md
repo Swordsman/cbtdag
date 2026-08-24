@@ -78,6 +78,12 @@ Override hierarchy: task/chunk metadata (hints) < manifest < CLI overrides.
     "skepticism_after_passes": 20,
     "emphasis_after_passes": 10,
     "escalate_after_stalled_passes": 8,
+    "token_budget": {
+      "design": 0,
+      "blueprint": 0,
+      "executor": 0,
+      "worker": 50000
+    },
     "per_task_overrides": { "task-id": true }
   },
   "execution_constraints": {
@@ -164,6 +170,15 @@ emphasis when it has stopped reading prose.
 
 No threshold here terminates a cycle. See `wash_operator_notes.md` for what does.
 
+`token_budget` is an optional per-phase token cap. The agent reports `tokens_used`
+in each submission; the machine sums them and stops the cycle on exhaustion with
+`budget_exhausted` — a distinct state from `clean`, so the record shows whether
+the wash converged or was truncated. Defaults are 0 (unlimited) for design,
+blueprint and executor, and 50 000 for workers. A worker wash that runs away can
+topple the quota before anything notices; the budget is the backstop. Design and
+executor cycles should generally run to convergence, so their budget defaults to
+unlimited — set one only when a specific cost ceiling is needed.
+
 ### Who applies these
 
 Nothing reads the manifest on the machine's behalf — it is a standalone tool with
@@ -176,7 +191,8 @@ washing_machine.py start --phase executor --about "chunk-3" \
   --confidence {wash.closure_confidence} \
   --skepticism-after {wash.skepticism_after_passes} \
   --emphasis-after {wash.emphasis_after_passes} \
-  --escalate-after-stalled {wash.escalate_after_stalled_passes}
+  --escalate-after-stalled {wash.escalate_after_stalled_passes} \
+  --token-budget {wash.token_budget.executor}
 ```
 
 For a worker, the executor renders the same flags into the work order's Wash
