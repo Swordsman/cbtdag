@@ -38,7 +38,7 @@ taskdagger-specific questions: known team/agent boundaries (→ chunking), pre-s
 Extract from design spec:
 - Epic: id (kebab-case), title, description (1-3 sentences)
 - Queues (3-8 major workstreams): id, name, purpose, inputs, outputs, success_criteria, anticipated chunk mapping
-- Semantic conventions: every declared domain interpretation (units, signs, orientations, coordinate systems, index bases, timezone/encoding assumptions, terms of art). Record in `metadata.conventions` as `{ id, statement, applies_to }`. If the design spec lacks a conventions section, derive candidates from the spec content and flag any ambiguity as a clarification question — do not silently guess. Conventions propagate into every work order touching their domain; a convention that stays implicit becomes a coin flip per worker.
+- Semantic conventions: every declared domain interpretation (units, signs, orientations, coordinate systems, index bases, timezone/encoding assumptions, terms of art). Record in `metadata.conventions` as `{ id, statement, applies_to }`. If the design spec lacks a conventions section, derive candidates from the spec content and flag any ambiguity as a clarification question — do not silently guess. Conventions propagate into every work order touching their domain; a convention that stays implicit becomes a coin flip per worker. State `applies_to` explicitly rather than leaving it inferred: a convention with unclear scope is worse than an absent one, because it gets applied inconsistently rather than not at all. Before freezing, check the declared conventions against the contracts they touch — where they conflict one of them is defective, and `contracts.md` → Conventions vs contracts says which governs.
 
 ### Phase 3: Recursive decomposition
 

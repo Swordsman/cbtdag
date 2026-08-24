@@ -66,6 +66,7 @@ Workers receive only their work order. They implement it, report done or stuck. 
 ## Semantic Conventions
 {Every convention from metadata.conventions whose applies_to matches this task or "*". These are authoritative interpretations — do not guess or substitute your own. Example: "Magnetic polarity: north = positive throughout this system."}
 {If none apply: "No project-wide conventions apply to this task." — state this explicitly so the worker knows the absence is deliberate, not an omission.}
+{Where a convention above and a contract in this order disagree, the contract governs — and the disagreement is a defect in one of them, so report `stuck` rather than resolving it yourself. See `contracts.md` → Conventions vs contracts.}
 
 ## Testing Requirements
 Tests are part of this task, not a follow-up. The task is not done until its tests pass.
