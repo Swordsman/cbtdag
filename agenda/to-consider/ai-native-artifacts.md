@@ -106,6 +106,19 @@ Its polarity is the opposite of this proposal, on purpose:
 Adopting this principle flips that. WO-21 settled it the other way this morning,
 so reread WO-21 before the flip rather than discovering the conflict after.
 
+
+## Correction to the counts above, 2026-08-24
+
+**The table is incomplete and undercounts the problem.** It was produced by
+globbing `skill/references/*.md` plus `SKILL.md`, which silently omits the three
+top-level documents — `skill/README.md`, `skill/contributing.md` and
+`skill/resilience.md`. The bundle carries 25 files; the table accounts for 18.
+
+Re-derive before relying on it, over `skill/**/*.md` rather than one directory.
+The direction of the finding is unaffected — three more documents in three more
+registers does not make the set more consistent — but the numbers are a floor,
+not a measurement.
+
 ## Open questions
 
 - **Does the split happen per document, or per kind of content?** Eighteen pairs
