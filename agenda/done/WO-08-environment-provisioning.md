@@ -78,3 +78,17 @@ The silent-skip failure is the one to emphasise. A missing dependency that
 crashes is self-reporting; a test runner that skips the suite and exits zero
 produces a task reporting success with no coverage, which then passes chunk
 verification.
+
+## Outcome — DONE 2026-08-24
+
+Shipped across four files. `SKILL.md` distinguishes planning-only from pre-build
+in both the phase table and the reference routing row. `dependency_analysis.md`
+makes the runtime dependency closure the one non-advisory output and requires
+naming the task that will declare it. `orchestrator.md` gains 4.8: a scaffold
+contract owns the closure, not the file that would hold it. `executor.md` adds
+the pre-dispatch import-and-test-command check to its prerequisites.
+
+The silent-skip failure is called out explicitly, per the work order's Notes: a
+missing dependency that crashes is self-reporting, but a test runner that finds
+no suite and exits zero produces a task reporting success with no coverage.
+Tooling is left unspecified deliberately. `--check` passes.

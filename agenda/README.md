@@ -52,8 +52,17 @@ flight.
 
 **Doing (0)** — nothing claimed.
 
-**Done (2)**
+**Done (6)** — four closed 2026-08-24, all doc-only, applied as one batch
 
+- `WO-03` precedence between conventions and contracts. Frozen contract wins;
+  conventions govern where no contract speaks; labels constrain nothing.
+- `WO-08` runtime dependency closure gets an owner. Phase 1.5 is optional for
+  planning and not optional before a build.
+- `WO-10` sanctioned executor intervention. Four conjunctive conditions plus
+  mandatory recording of executor authorship.
+- `WO-13` six orchestration rules in `executor.md`. See its outcome note before
+  starting WO-06 — the harness-status rule expects WO-06's durability protocol
+  to sit beside it.
 - `WO-14` rescue and preserve the AAR corpus. Both halves complete 2026-08-08.
 - `WO-21` multi-document design suite. Shipped 2026-08-23. Phase 0 now produces
   six documents; `design_suite_chl.md` and `design_suite_check.py` are new in the
@@ -91,7 +100,7 @@ flight.
   spec addressable section numbers; whether it is worth doing turns on a
   worker-autonomy question, not a formatting one.
 
-**Todo (18)** — start here. Suggested order:
+**Todo (14)** — start here. Suggested order:
 
 1. **WO-11** — the wash. Burned the quota three times, and defect 0a (the
    importance qualifier dropped whenever `dwindling`) applies to every cycle

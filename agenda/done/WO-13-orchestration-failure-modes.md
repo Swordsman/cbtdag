@@ -90,3 +90,20 @@ AAR's own framing is the target register: one sentence of symptom, one of rule.
 
 The batching item overlaps the `bbdbc-tool-batch` skill if that is available in
 the executor's environment; prefer pointing at it over restating it.
+
+## Outcome — DONE 2026-08-24
+
+Shipped as one "Orchestration discipline" section in `executor.md` carrying all
+six rules: brief construction, binding start to dispatch, reviewing the
+executor's own scheduling logic, harness status not being task status,
+quarantining a dead worker's output, and probes not being privileged over the
+task they test.
+
+Each is a rule rather than a mechanism, per the work order. Brief construction is
+cross-referenced from `work_order_template.md`, which is where an executor is
+actually writing one.
+
+Note for whoever does WO-06: the harness-status rule is written to sit beside a
+durability protocol that does not exist yet. When WO-06 lands, move it next to
+that rather than leaving two separate accounts of the same incident. `--check`
+passes.
