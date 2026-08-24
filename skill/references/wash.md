@@ -114,6 +114,27 @@ wrong, that is a C: you cannot settle it, and someone with wider sight should.
 B is for things you examined and ruled out, which by definition needs sight you
 do not have out there.
 
+## Prewash (optional)
+
+A long unstructured generation visits more of the context window than a
+structured question does — suppressing convergence keeps the model pulling from
+different regions instead of settling on the first coherent cluster. The prewash
+exploits this: one trace pass surfaces buried material before the structured
+cycle begins, so subsequent passes start with the hard-to-reach items already in
+recent context.
+
+It is context warming, not findings collection. The trace output sits in the
+conversation; it is not submitted to a slot. The structured cycle that follows
+picks up what the trace surfaced.
+
+    washing_machine.py start --phase design --about "auth spec" --prewash
+    washing_machine.py prewash          # inject into a cycle already in progress
+
+The prewash does not advance the pass counter and does not affect termination.
+The machine still closes on consecutive empty structured passes, exactly as
+before. Adding a prewash to a cycle that would have run N structured passes
+should reduce N, not increase total token cost.
+
 ## Recursion
 
 A nested chunk executed as a sub-DAG is a full recursive taskdagger project and

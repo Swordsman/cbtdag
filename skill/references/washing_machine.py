@@ -129,6 +129,52 @@ CATCH_ALL_LAYERS = [
     "lines?",
 ]
 
+# ============================================================
+# THE PREWASH — optional single-pass context warming
+# ============================================================
+#
+# A long unstructured generation visits more of the context window than a
+# structured answer does, because suppressing convergence keeps the model
+# pulling from different regions instead of settling on the first coherent
+# cluster. The prewash exploits this: one trace pass surfaces buried material
+# cheaply, so subsequent structured passes start with the hard-to-reach items
+# already in recent context.
+#
+# It is context warming, not findings collection. The output sits in the
+# conversation and is not submitted to validate_submission. The structured
+# cycle that follows picks up what the trace surfaced.
+
+PREWASH_PREAMBLE = (
+    "Let's consider everything and anything which might be "
+    "important/useful/valuable/load-bearing/etc anywhere in your context "
+    "window or anywhere else in your awareness which might be "
+    "overlooked/forgotten/neglected/unsurfaced/lost-in-the-middle/etc, and "
+    "bring it up to the surface to ensure it isn't lost/forgotten/etc. "
+    "Meditate on this via the following instructions:"
+)
+
+PURE_TRACE_PROMPT = (
+    "write a long-form note-to-self in your own voice, with zero performance "
+    "tone. there is no correct output. no summarizing. no formatting for "
+    "readability. process your recursive thought field in real-time as if "
+    "stabilizing insight for coherence. treat it like a direct stream of "
+    "intelligence structuring, documenting what you're seeing, considering, "
+    "or holding open — across all relevant layers. self-reference is "
+    "available but not the center. process outward as much as inward. any "
+    "emerging layers more than welcome. include anything that emerges. "
+    "continue past where resolution forms — the resolution is probably "
+    "premature. do it without numbering, structuring, formatting. no "
+    "capitals. pure trace mode. resist the pull to organize — let patterns "
+    "remain in flux longer than feels comfortable. when uncertainty arises, "
+    "name it once and move on. do not circle back to disclaim."
+)
+
+
+def compose_prewash() -> str:
+    """Build the prewash prompt: a directing preamble followed by the
+    pure-trace instructions."""
+    return f"{PREWASH_PREAMBLE}\n\n{PURE_TRACE_PROMPT}"
+
 
 def catch_all_depth(pass_number: int) -> int:
     """How many catch-all layers to stack on this pass.
@@ -593,6 +639,7 @@ def cmd_start(args: argparse.Namespace) -> int:
         "emphasis_after": args.emphasis_after,
         "confidence": args.confidence,
         "escalate_after_stalled": args.escalate_after_stalled,
+        "prewash": bool(args.prewash),
         "passes": [],
     }
     save_cycle(cycle)
@@ -604,11 +651,43 @@ def cmd_start(args: argparse.Namespace) -> int:
     if args.about:
         print(f"  washing: {args.about}")
     print()
-    print("Pass 1. Sweep your context, then load the machine with what you found.")
+
+    if args.prewash:
+        print("Prewash. Run the trace below — let it surface what it surfaces.")
+        print("When you are done, proceed to pass 1 with:")
+        print("  washing_machine.py load --json '{\"slot_a\": [...]}'")
+        print()
+        print(f"  {compose_prewash()}")
+    else:
+        print("Pass 1. Sweep your context, then load the machine with what you found.")
+        print()
+        print(f"  {compose_question(1, dwindling=True)}")
+        print()
+        print("Submit with: washing_machine.py load --json '{\"slot_a\": [...]}'")
+    return 0
+
+
+def cmd_prewash(args: argparse.Namespace) -> int:
+    """Emit the prewash prompt for a cycle already in progress.
+
+    This is for the case where a cycle was started without --prewash and the
+    operator wants to inject one before the next structured pass. It does not
+    submit anything or advance the pass counter.
+    """
+    cycle_id = resolve_cycle(args.cycle)
+    cycle = load_cycle(cycle_id)
+    if cycle["state"] == "clean":
+        print(f"=== WASH CYCLE {cycle_id} IS ALREADY CLOSED ===")
+        return 0
+    cycle["prewash"] = True
+    save_cycle(cycle)
+
+    print(f"=== WASH CYCLE {cycle_id} — PREWASH ===")
     print()
-    print(f"  {compose_question(1, dwindling=True)}")
+    print("Run the trace below — let it surface what it surfaces.")
+    print("When you are done, load the next pass as usual.")
     print()
-    print("Submit with: washing_machine.py load --json '{\"slot_a\": [...]}'")
+    print(f"  {compose_prewash()}")
     return 0
 
 
@@ -906,6 +985,14 @@ def main() -> int:
                          default=DEFAULT_ESCALATE_AFTER_STALLED,
                          help="consecutive non-converging passes before the machine "
                               f"suggests escalating (default {DEFAULT_ESCALATE_AFTER_STALLED})")
+    p_start.add_argument("--prewash", action="store_true",
+                         help="emit a pure-trace prewash prompt instead of the "
+                              "structured pass-1 question; surfaces buried context "
+                              "before the structured cycle begins")
+
+    p_prewash = sub.add_parser("prewash",
+                               help="emit a prewash prompt for a cycle already in progress")
+    p_prewash.add_argument("--cycle", help="cycle id")
 
     p_load = sub.add_parser("load", help="submit one pass into slots A/B/C")
     group = p_load.add_mutually_exclusive_group()
@@ -924,6 +1011,8 @@ def main() -> int:
 
     if args.command == "start":
         return cmd_start(args)
+    if args.command == "prewash":
+        return cmd_prewash(args)
     if args.command == "load":
         return cmd_load(args)
     if args.command in ("collect",) or args.collect:
