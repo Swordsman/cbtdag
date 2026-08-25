@@ -13,6 +13,7 @@ Override hierarchy: task/chunk metadata (hints) < manifest < CLI overrides.
   "created_at": "ISO 8601",
   "contract_enforcement": {
     "default_mode": "spec-only|validated|enforced",
+    "chunk_gate": "contract|stub|verified",
     "per_contract_overrides": { "contract-id": { "mode": "enforced" } },
     "contract_drift_policy": "notify|halt|continue"
   },
@@ -117,6 +118,7 @@ Override hierarchy: task/chunk metadata (hints) < manifest < CLI overrides.
 | Setting | development | production | ci |
 |---|---|---|---|
 | `contract_enforcement.default_mode` | `validated` | `enforced` | `spec-only` |
+| `contract_enforcement.chunk_gate` | `contract` | `stub` | `contract` |
 | `contract_drift_policy` | `notify` | `halt` | `continue` |
 | `chunk_concurrency.max_chunks_building` | 4 | 2 | 8 |
 | `stub_generation.enabled` | true | true | false |
@@ -134,8 +136,23 @@ Before execution, validate manifest against DAG:
 - All external service dependencies have service definitions
 - Human gates cover all tasks requiring human input
 - Drift policy set when frozen contracts exist
+- `chunk_gate: stub` requires `stub_generation.enabled: true` — stubs cannot gate what is not generated
 - `wash.machine_path` resolves to a real file when any wash phase is enabled — workers may be elsewhere and cannot resolve skill-relative paths
 - `wash.blueprint` enabled when the DAG contains contracts that will be frozen (disabling it is a deliberate choice to freeze unswept interfaces)
+
+## Chunk gate
+
+`contract_enforcement.chunk_gate` controls what a producing chunk must provide before a consuming chunk may start Phase 2. Default: `contract`.
+
+| Value | Consuming chunk starts when | Verification can claim |
+|---|---|---|
+| `contract` | Producing chunk's boundary contracts are frozen | Boundary conformance against contract specification. Cannot assert the consumer was built against running producer code. |
+| `stub` | Producing chunk's frozen boundary stubs are published | Boundary conformance against generated stubs. Consumer tested against stub behavior. |
+| `verified` | Producing chunk reaches `verified` state | Full boundary conformance against real implementations. Strongest guarantee; serialises chunks. |
+
+`contract` is the default because it unlocks the most parallelism and matches the common case — the Dragonglass PoC ran both pools concurrently on frozen contracts alone. `stub` is the natural choice when `enforced` mode is generating stubs anyway. `verified` is for builds where no consumer should start until the producer is proven correct.
+
+The completion report records which gate each consuming chunk entered on. See `executor.md` → Chunk gate.
 
 ## Wash configuration
 

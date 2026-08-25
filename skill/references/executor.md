@@ -184,14 +184,15 @@ When a frozen contract transitions to `broken`:
 
 ## Chunk gate
 
-A consuming chunk cannot start Phase 2 until producing chunks have either:
-- Been `verified` (real outputs available), OR
-- Published frozen boundary contract stubs (stub-based build), OR
-- Published frozen boundary contracts while running in `spec-only` mode — frozen contracts alone are the readiness signal when no stub mechanism exists
+Controlled by `contract_enforcement.chunk_gate` in the manifest (default: `contract`). A consuming chunk cannot start Phase 2 until producing chunks satisfy the configured gate:
+
+- **`contract`** (default) — producing chunk's boundary contracts are frozen. Maximum parallelism; consumers build against contract specifications.
+- **`stub`** — producing chunk's frozen boundary stubs are published. Requires `stub_generation.enabled`.
+- **`verified`** — producing chunk reaches `verified` state. Strongest guarantee; serialises chunks.
 
 This is a chunk-level gate, not task-level.
 
-The third branch exists because `spec-only` mode emits no stubs by construction, making the stub branch unreachable. Frozen boundary contracts carry enough specification for a consuming chunk to build against. The cost: chunk verification can assert boundary conformance against the contract specification, but cannot assert that the consuming chunk was built against running producer code. The completion report must record which chunks entered Phase 2 on contract specification alone and state the resulting limit on its verification claims.
+Each gate level determines what chunk verification can claim afterward. `contract` asserts boundary conformance against the specification but not against running code. `stub` asserts conformance against generated stubs. `verified` asserts conformance against real implementations. The completion report records which gate each consuming chunk entered on and states the resulting limit on its verification claims.
 
 ## CLI commands reference
 

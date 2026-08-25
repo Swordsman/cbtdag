@@ -79,15 +79,15 @@ Verification must state which pools it actually exercised. A check that routes a
 
 ## Chunk readiness gate
 
-A consuming chunk cannot start Phase 2 until its producing chunks satisfy one of:
+Controlled by `contract_enforcement.chunk_gate` in the manifest (default: `contract`). A consuming chunk cannot start Phase 2 until its producing chunks satisfy the configured gate:
 
-1. **Verified** — real outputs available, strongest guarantee
-2. **Stub-based** — frozen boundary contract stubs published (`enforced` mode)
-3. **Contract-based** — frozen boundary contracts published, `spec-only` mode, no stubs generated
+1. **`contract`** (default) — frozen boundary contracts published. Maximum parallelism.
+2. **`stub`** — frozen boundary contract stubs published. Requires `stub_generation.enabled`.
+3. **`verified`** — producing chunk fully verified. Serialises chunks.
 
-All three branches require frozen boundary contracts. The difference is what chunk verification can claim afterward: branch 1 tested against real implementations, branch 2 against generated stubs, branch 3 against contract specifications alone. The completion report records which branch each consuming chunk entered on.
+All three require frozen boundary contracts. The difference is what chunk verification can claim afterward: `verified` tested against real implementations, `stub` against generated stubs, `contract` against specifications alone. The completion report records which gate each consuming chunk entered on.
 
-See `executor.md` → Chunk gate for the operational rule and its consequences.
+See `executor.md` → Chunk gate for the operational rule. See `manifest.md` → Chunk gate for configuration.
 
 ## Blast radius
 
