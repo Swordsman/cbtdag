@@ -4,6 +4,14 @@
 **Source:** Operator report (the frontend was broken and needed external repair);
 executor wash passes 2 and 10; AAR `README.md`, `session-report.json`
 
+> **Outcome (2026-08-25).** Integration gate added to `executor.md` Phase 3: a
+> tier with no composing task cannot report complete, per-pool verification
+> coverage is required, and visual acceptance (rendered screenshot) is mandatory
+> for UI pools. Per-pool coverage rule added to `chunks.md`. Integration
+> placement rule (Phase 5.5) added to `orchestrator.md`.
+> `verification_coverage` field added to the completion report schema in
+> `aar.md`. Packager validates; 108 tests pass.
+
 ## Problem
 
 A tier can contain no integration task, report **31/31 complete** with

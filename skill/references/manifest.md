@@ -86,6 +86,19 @@ Override hierarchy: task/chunk metadata (hints) < manifest < CLI overrides.
     },
     "per_task_overrides": { "task-id": true }
   },
+  "drone": {
+    "default_provider": "string — provider key, e.g. deepseek",
+    "providers": {
+      "provider-key": {
+        "endpoint": "string — API endpoint URL",
+        "model": "string — model identifier",
+        "timeout_seconds": 120,
+        "max_rounds_per_task": 5
+      }
+    },
+    "eligible_tiers": ["* — or specific tier ids"],
+    "per_task_overrides": { "task-id": { "provider": "provider-key", "max_rounds": 3 } }
+  },
   "execution_constraints": {
     "max_retries_per_task": 3,
     "checkpoint_interval_tasks": 5,
@@ -208,3 +221,11 @@ rather than configuration, and editing it changes nothing.
 Configuration decides **whether a cycle runs**. It never decides when a running
 cycle ends — that belongs to the machine, and routing it back through config
 would restore exactly the self-adjudicated exit the machine exists to remove.
+
+## Drone configuration
+
+`drone.default_provider` names the provider key used when a task is dispatched for drone execution (see `drone_execution.md`). Each provider entry specifies an endpoint, model, per-call timeout, and a retry bound.
+
+`eligible_tiers` controls which tiers may use drone pilots. `["*"]` means all. `per_task_overrides` selects a different provider or retry bound for specific tasks.
+
+The provider configuration is deliberately not DeepSeek-specific — any API-accessible model that accepts a chat-completion-shaped request works. The `deepseek-api` skill documents the specific vendor surface; this manifest entry is the interface the executor reads.

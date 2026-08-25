@@ -86,6 +86,14 @@ After all chunks verified:
 
 Reality is the final reviewer. Contracts and per-chunk tests encode what was anticipated; the integration phase exists because there is always something that wasn't. Its tests should set up realistic whole-system conditions with exactly one provably correct outcome, so that any misalignment — anticipated or not — registers as a failure.
 
+### Integration gate
+
+A tier with no task that composes its outputs cannot report complete. The executor either generates an integration task or reports the tier as **unverified** — in those words. Deferring every composition task to a later tier is a decomposition error, not a scoping choice; a tier whose stated purpose is to prove something needs the task that proves it.
+
+Integration verification must state which pools it actually exercised. A check that routes around a pool proves nothing about that pool — the executor must not report a pool verified on a check that did not touch it.
+
+**Visual acceptance.** A task producing or wiring UI carries a rendered-screenshot acceptance artifact. Contracts cannot express "it looks right," so something outside the contract system has to. The cheapest sufficient form: render in a real browser, capture a screenshot, and have a human or vision-capable model look at it once. The completion report cannot claim a UI pool verified without one.
+
 ## Work order dispatch
 
 For each task to be dispatched:
@@ -100,6 +108,26 @@ For each task to be dispatched:
 
 Workers report: "done" (with summary) or "stuck" (with blocker description).
 
+## Adversarial verification
+
+An available dispatch pattern: split the implementer from the test author. The test author writes against the contract, fixtures and acceptance criteria — never seeing the implementation.
+
+A single agent writing both code and tests encodes the same misreading in both, and the suite goes green. Splitting them breaks the shared-mental-model failure. Measured result: splitting roles caught real bugs in 4 of 7 drone-piloted tasks, including an `AbortController` whose signal was never wired to the request — abort logic that looked correct and did nothing.
+
+**The no-peeking property is the whole point.** A test author who sees the implementation reintroduces exactly the shared-mental-model failure the split exists to break.
+
+**Where to apply it.** Not everywhere — it costs a second agent or model per task. The evidence points at the targets:
+
+- Anything where a mechanism can be constructed-but-inert (lifecycle, cancellation, cleanup, signal wiring)
+- Anything security- or ordering-critical
+- Any task whose contract is semantically subtle rather than mechanically fixtured
+
+**A cheap substitute where a full split is unaffordable.** Ask per test: "what would have to break for this test to fail, and is that reachable from the test's inputs?" One line of thought per test, catches the can't-fail class without a second agent.
+
+**An independent verifier's probes carry the same error risk as the code under test.** A probe that fails against a task reporting green is a claim to check, not a defect to report. Validate the probe against the contract's own fixtures before believing it.
+
+For drone-piloted tasks — an external model generating while a pilot writes tests independently — see `drone_execution.md`.
+
 ## Orchestration discipline
 
 Six rules, not six subsystems. Each is a failure observed in a real build.
@@ -110,6 +138,24 @@ Six rules, not six subsystems. Each is a failure observed in a real build.
 - **Harness status is not task status.** A worker killed by the environment may have produced working output; a worker that reported done may not have. Test before re-dispatching, and resume from the transcript wherever work survived.
 - **Quarantine a dead worker's output.** Partial artifacts from a killed worker must not sit where repo-wide gates will collect them. Move them aside or scope the gate — otherwise the next verification is measuring debris.
 - **A probe is not privileged.** A verification probe that fails against a task reporting green is a claim to check, not a defect to report. Validate the probe against the contract's own fixtures before believing it.
+
+## Durability
+
+Workers die mid-flight — sessions hit quota, containers get reclaimed, harnesses restart. Three rules and a compaction note.
+
+**Checkpoint commits.** When workers are in flight and the environment is ephemeral, commit their output for durability. The commit message must state:
+
+- That it is not a completion report
+- Which tasks are in flight
+- Per-artifact status: substantively complete but unverified, or in-flight snapshot only
+
+Nothing is marked complete in executor state on a checkpoint. The distinction between "code is on disk" and "task is done" is the one thing a checkpoint must not blur.
+
+**Recovering an unreported worker.** The artifact exists; the report does not. Re-dispatch against the same work order rather than adopting the output — a work order is a `.md` and an empty folder, and re-running is cheaper than verifying someone else's half-finished work. Where re-dispatch is clearly wasteful (the artifact is manifestly complete), the executor verifies independently and records it as executor-verified rather than worker-reported.
+
+**Never mark complete what was not reported.** A worker that never reported may have produced working code. It may also have stopped mid-write. The output's presence on disk is not evidence of completion.
+
+**Compaction.** The executor is the one long-lived role, and long-lived means compacted. After any compaction event, re-read state from disk rather than trusting carried context — a compaction summary's claims about build state are unverified, and each summary is written over the last. State lives on disk; context is a cache of it, not the source.
 
 ## Failure handling
 

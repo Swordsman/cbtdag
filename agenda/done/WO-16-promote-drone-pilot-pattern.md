@@ -4,6 +4,15 @@
 **Source:** Operator direction; Dragonglass AAR `context.md` ("The drone
 pattern"), `README.md` finding 3, `telemetry.json` `mode: drone`, `dg-012`
 
+> **Outcome (2026-08-25).** `drone_execution.md` created under
+> `skill/references/` and wired into `SKILL.md` (routing table and phase table).
+> Three roles defined, dispatch mechanics (foreground, timeout, heredoc), the
+> withholding rule, failure handling, and accounting documented. Drone-piloted
+> task section added to `work_order_template.md`. Provider configuration added to
+> `manifest.md` (provider-pluggable, not DeepSeek-specific). Cross-reference from
+> `executor.md` → Adversarial verification. Packager validates (26 files); 108
+> tests pass.
+
 ## Problem
 
 The drone pattern is currently **not** part of taskdagger. `context.md` says so

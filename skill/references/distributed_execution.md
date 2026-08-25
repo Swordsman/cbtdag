@@ -44,6 +44,18 @@ Packing rules:
 - **No compression, ever.** Zlib/zip saves ~2% filesize and costs: unreadable-in-place content, decode steps, early compactions, context rot, lost details, wasted repair time. A few KB saved on a 175KB container buys nothing. Never use it.
 - For platforms with **no upload at all**: paste the raw MIME container contents directly into the chat. It works perfectly — the container is just text.
 
+## Lost-worker detection
+
+The executor cannot see a remote worker's container. A worker that dies produces no signal — it simply stops. To make a lost worker detectable, the dispatch record must contain:
+
+- **Dispatch timestamp** — when the worker was sent its work order
+- **Expected completion window** — a reasonable upper bound, from the task's effort estimate
+- **Last known signal** — timestamp of the most recent sign of life (progress report, partial commit, heartbeat if the comm channel supports it)
+
+A worker past its completion window with no signal is presumed lost. The executor applies the same recovery as a local unreported worker: re-dispatch against the same work order rather than adopting whatever the remote environment may contain (see `executor.md` → Durability).
+
+The dispatch record is also what makes accountability possible after the fact — without it, a lost worker and a never-dispatched task are indistinguishable from the commit history.
+
 ## Future consideration
 
 A companion MCP server for this skill (signaling + transfer + comm channel as tools; "skill as plugin") would collapse most of this file into configuration. Parked for now.

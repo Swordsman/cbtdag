@@ -52,16 +52,22 @@ flight.
 
 **Doing (0)** — nothing claimed.
 
-**Done (8)**
+**Done (12)**
 
 - `WO-03` precedence between conventions and contracts. Frozen contract wins;
   conventions govern where no contract speaks; labels constrain nothing.
+- `WO-06` worker loss and executor durability. Checkpoint commits, unreported-worker
+  recovery, compaction guidance in `executor.md`; ephemeral strategy in `state.md`;
+  lost-worker detection in `distributed_execution.md`.
 - `WO-08` runtime dependency closure gets an owner. Phase 1.5 is optional for
   planning and not optional before a build.
 - `WO-10` sanctioned executor intervention. Four conjunctive conditions plus
   mandatory recording of executor authorship.
 - `WO-11` wash budget, scope injection, washer identity, pool widening. All six
   defects addressed in `washing_machine.py`. Merged via PR #8, 2026-08-24.
+- `WO-12` adversarial verification. No-peeking split between implementer and test
+  author documented in `executor.md`, test-authoring brief in
+  `work_order_template.md`, authorship distinction in `SKILL.md`.
 - `WO-13` six orchestration rules in `executor.md`. See its outcome note before
   starting WO-06 — the harness-status rule expects WO-06's durability protocol
   to sit beside it.
@@ -69,6 +75,11 @@ flight.
 - `WO-15` three CLI state-machine bugs. Freeze/break symmetry, chunk rollup
   cross-reference, tier filtering on `ready`. `verify-state` command added.
   16 regression tests.
+- `WO-16` drone/pilot pattern. `drone_execution.md` added to the bundle; wired
+  into `SKILL.md`, `work_order_template.md`, `manifest.md`, `executor.md`.
+- `WO-18` integration must gate completion. Integration gate in `executor.md`,
+  per-pool verification in `chunks.md`, integration placement in `orchestrator.md`,
+  `verification_coverage` in `aar.md`.
 - `WO-21` multi-document design suite. Shipped 2026-08-23. Phase 0 now produces
   six documents; `design_suite_chl.md` and `design_suite_check.py` are new in the
   bundle. Type 0 corrected the specification in session — read the done file's
@@ -105,7 +116,7 @@ flight.
   spec addressable section numbers; whether it is worth doing turns on a
   worker-autonomy question, not a formatting one.
 
-**Todo (12)** — start here. Suggested order:
+**Todo (8)** — start here. Suggested order:
 
 1. **WO-01 + WO-02 together** — they overlap at the freeze gate. WO-01 checks the
    contract as written; WO-02 adds the one check that requires reaching outside
@@ -113,10 +124,10 @@ flight.
 2. **WO-05** before the next real build — it is what makes the *next* corpus
    readable.
 
-The rest are prioritised in-file. WO-16 (drones) and WO-04 (wash interruption) are
-the other two P1s carrying operator direction. WO-20 asks a doctrine question the
-Dragonglass build side-stepped and the completion report flagged: whether
-`spec-only` mode waives the chunk gate.
+The rest are prioritised in-file. WO-04 (wash interruption) is the remaining P1
+carrying operator direction. WO-20 asks a doctrine question the Dragonglass build
+side-stepped and the completion report flagged: whether `spec-only` mode waives
+the chunk gate.
 
 ## Where the rest lives
 
