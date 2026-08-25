@@ -1,5 +1,8 @@
 # WO-02 — Contracts wrapping external libraries must be verified before freezing
 
+**Status:** Done — 2025-08-25
+**Outcome:** Freeze requirement added to `contracts.md` (library name, version, session). `orchestrator.md` 4.6a covers both paths (verify now vs provisional-pending-verification with stuck-not-shim routing). `design_phase.md` notes stack assumptions in the external dependencies checklist. Optional CLI query deferred (acceptance allows warn-level visibility). Package check and 108 tests pass.
+
 **Priority:** P1
 **Source:** `design/11-dragonglass-execution-findings.md` F5
 

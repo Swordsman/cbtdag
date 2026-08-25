@@ -69,6 +69,7 @@ Requirements before freezing:
 - ≥1 fixture with `expected_output` (happy-path)
 - ≥1 fixture with `expected_error` (error-case)
 - All fixtures must be executable (not pseudocode)
+- When a contract's signature, invariants, or fixtures reference an external (non-stdlib) library, the contract must record: the library name, the exact version verified against, and when or in which session the verification occurred. Freezing against an unverified API is freezing against a guess, and the freeze makes the guess immutable for every consumer. Where the library is unavailable at design time, freeze as provisional-pending-verification and route verification to the first consuming task with an explicit instruction to report `stuck` on divergence rather than shim around it.
 
 ## Stub generation
 

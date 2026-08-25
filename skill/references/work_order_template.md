@@ -69,7 +69,11 @@ Workers receive only their work order. They implement it, report done or stuck. 
 {Where a convention above and a contract in this order disagree, the contract governs — and the disagreement is a defect in one of them, so report `stuck` rather than resolving it yourself. See `contracts.md` → Conventions vs contracts.}
 
 ## Testing Requirements
+**Test artifact path**: `{test_artifact_path}` — allocated by the executor. Write your test suite here.
+
 Tests are part of this task, not a follow-up. The task is not done until its tests pass.
+
+Test scope: assert over this task's own artifacts. Do not scan directories that other tasks will write into — a test that asserts an exact manifest of a shared directory fails the moment any later task adds a file. Where this task owns a repo-wide invariant (e.g., a layout contract), assert the invariant (superset, boundary) rather than a snapshot of current contents.
 
 - Include the contract fixtures above in the test suite — they are the floor, not the ceiling
 - Beyond fixtures, write unit tests verifying internal correctness: state transitions, side effects, sub-component interactions, and semantic alignment with the conventions above
@@ -148,6 +152,7 @@ The executor generates work orders by:
 2. Querying provides/requires contracts: `taskdagger-cli.py task-contracts {task_id}`
 3. Querying stub paths: `taskdagger-cli.py task-stubs {task_id}`
 4. Selecting applicable conventions from `metadata.conventions` (matching `applies_to`) and rendering the Semantic Conventions section
+4a. Allocating the test artifact path from the same namespace as the task's other artifacts; a task required to deliver tests with no allocated test path is malformed
 5. Including the Write Safety section when the task's outputs modify existing files or are large enough that interruption mid-write is plausible
 6. Computing contract hash: hash(signature + invariants + fixtures + side_effects) for each provides-contract
 7. Checking contract archive for hash matches (replay check)

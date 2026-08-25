@@ -46,7 +46,7 @@ Categories to cover (adapt to the specific project):
 - Core architecture: what components exist, how they relate, what patterns are used
 - Data model: what entities, what relationships, what storage
 - APIs / interfaces: what talks to what, in what format, with what guarantees
-- External dependencies: what third-party services, libraries, APIs are involved
+- External dependencies: what third-party services, libraries, APIs are involved. Stack choices made during design are assumptions until verified against the installed library — the cost of checking is lowest before anything freezes. Record the library and version in the contract (see `contracts.md` → freeze requirements).
 - Error handling: what fails, how it's detected, how it's recovered
 - Security: authentication, authorization, data protection, trust boundaries
 - Configuration: what's configurable, what's hardcoded, what varies by environment

@@ -75,6 +75,10 @@ Testing guidance to include in each implementation task:
 
 During decomposition, do NOT create separate "write tests" tasks. Tests are part of implementation. A task is not complete until its tests pass. The work order template enforces this.
 
+Test path allocation: every task's `output_artifacts` must include an explicit test file path, allocated by the orchestrator alongside its implementation artifacts. Check for collisions across tasks — two tasks claiming the same artifact path (test or otherwise) is a decomposition error, detectable statically. Worked example: in Dragonglass, the scaffold task wrote to `tests/test_scaffold.py`, a declared artifact of the next task, forcing the executor to relocate 133 tests before dispatch.
+
+Test scoping rule: a task's tests assert over the task's own artifacts, not over the repository at large. A test that scans a directory other tasks will write into is asserting about the future, and it will be wrong. Where a task genuinely owns a repo-wide invariant (e.g., a layout contract), it asserts the invariant — a superset check, a boundary check — not an exact manifest of current contents.
+
 ### Phase 4: Contract compilation
 
 **4.1** Enumerate all edges. For each A→B: assign contract ID `contract:(A.id)→(B.id)`.
@@ -94,6 +98,8 @@ During decomposition, do NOT create separate "write tests" tasks. Tests are part
 - Record inconsistencies as blocking issues
 
 **4.6** Identify freeze candidates. Ready to freeze when: type_signature fully specified, passes consistency checks, has fixtures, both parties reviewed. Mark these `frozen`.
+
+**4.6a** Flag external library references. Any contract whose signature names a non-stdlib symbol must record the library name and verified version before freezing is justified. Where the library is unavailable at assembly time, freeze as provisional-pending-verification and route verification to the first consuming task — with an explicit instruction to report `stuck` on API divergence rather than shim. See `contracts.md` → freeze requirements.
 
 **4.7** Contract scope classification (after Phase 5): internal (both endpoints same chunk) or boundary (different chunks).
 
@@ -129,6 +135,7 @@ Run all checks. Record findings for validation report.
 | Artifact flow | Every input_artifact sourced; warn on orphan outputs |
 | Coverage | Every queue/subsystem has tasks; epic requirements mapped to tasks |
 | Missing work | Error handling, tests, docs, deploy, security, logging |
+| Artifact collisions | No two tasks claim the same artifact path (test paths included) |
 | Effort sanity | Reasonable size distribution, nothing exceeds L |
 | Contract completeness | Every edge has contract, every contract has fixtures, no TBD in frozen |
 | Boundary freeze | All boundary contracts frozen (or flagged as blocking) |

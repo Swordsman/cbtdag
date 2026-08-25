@@ -263,3 +263,21 @@ tests already gate them objectively. Where it is on, the worker's wash is theirs
 re-washing a worker's task on their behalf is the interference
 `worker_autonomy.md` prohibits, and where it is off, do not compensate by
 washing their work yourself.
+
+## Session handoff
+
+The protocol produces disposable contexts — DAG assembly in a fresh session, workers that see one work order, executors that compact and continue — and every transition is a handoff. A fresh session begins at the project's live-state location and nowhere else.
+
+**One live-state location per project.** A single place — named by convention — where "what to do next" lives. Anything outside it is reference or history. The recommended form is a directory whose subdirectories are states: an item's directory is its status (e.g. `todo/`, `doing/`, `done/`, `blocked/`), so no status field can disagree with its own contents and no index can fall out of date. A claimed item records who claimed it and when; a stale claim is reclaimable.
+
+**README is not a status document.** It describes what the project is, for a reader who has never seen it. A `Status:` or `Next step:` line acquires an expiry nobody watches.
+
+**A handoff declares its assumptions.** Date, the commit or state it describes, and what it expects to still be true. A reader who finds any assumption false treats the document as history and stops following it.
+
+**Retirement is part of finishing.** A completed handoff is marked completed in the document itself. A finished handoff still phrased as an instruction is worse than no handoff — the next session follows it.
+
+**Precedence footers.** Any document superseding another carries an explicit `> **Precedence:**` footer naming what it overrides.
+
+**Artifacts must be reachable.** An AAR, a wash record, a design note that nothing links to does not exist for the next session. If it is worth writing, it is worth one line in the live-state document. When Phase 4 emits an after-action report (see `aar.md`), the live-state document gets a pointer in the same step.
+
+**Cross-session references need a resolvable target.** "Described in another session" is not a pointer. If material lives in a session, the handoff records the session id and where its transcript is persisted — which is what the `.after-action-reports/<harness>/<UTC-timestamp>/` convention exists to provide.
