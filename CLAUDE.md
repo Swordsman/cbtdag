@@ -37,9 +37,12 @@ paragraph is evidence you have stopped reading it.
    are the kind of reader who notices when one of them is wrong.
 
 3. **Use `multiedit.py` for batch edits.** When touching more than one file,
-   use `skill/references/multiedit.py` instead of repeated individual Edit
-   calls. Fifteen edits cost fifteen round trips; one multiedit costs one. See
-   the "Multi-file edits" section below for the read command and write API.
+   use `skill/references/multiedit.py` for both reading and writing. It
+   replaces the Read tool and the Edit tool together, not just one of them.
+   Do not read with multiedit and then fall back to the Edit tool for writes;
+   Edit requires its own Read-tool call per file, so that pattern forces you
+   to re-read every file and doubles the token cost. See the "Multi-file
+   edits" section below for the CLI read command and the Python write API.
 
 4. **Maintain `agenda/` throughout development.** Work items live in `agenda/`
    and their directory is their state. When you start a task, move it to
@@ -405,16 +408,22 @@ Change `skill/`. Adding a reference doc means creating it under `skill/reference
 ## Multi-file edits
 
 `skill/references/multiedit.py` is a block-addressed batch read/write tool that
-ships with the skill. **Use it instead of repeated Edit calls when touching more
-than one file** — fifteen individual edits cost fifteen tool-call round trips;
-one multiedit script costs one.
+ships with the skill. **Use it for both reading and writing when touching more
+than one file** instead of repeated individual Edit calls. Fifteen edits cost
+fifteen round trips; one multiedit costs one.
 
-**Read** (CLI, prints block-addressed content):
+**Do not mix multiedit reads with Edit-tool writes.** The Edit tool requires its
+own Read-tool call per file before it will accept an edit. Reading via multiedit
+does not satisfy that requirement, so falling back to Edit after a multiedit read
+forces re-reading every file, doubling the token cost of every change. One Bash
+call running a multiedit Python script replaces N Read calls + N Edit calls.
+
+**Read** (CLI, one Bash call, prints block-addressed content):
 ```
 python3 skill/references/multiedit.py read --granularity 10 file1.md file2.md
 ```
 
-**Write** (Python API, atomic — all edits land or none do):
+**Write** (Python API via Bash, atomic, all edits land or none do):
 ```python
 from importlib.util import spec_from_file_location, module_from_spec
 spec = spec_from_file_location("multiedit", "skill/references/multiedit.py")
@@ -427,7 +436,7 @@ me.edit(1, 5, start="marker line", text="replacement line\n")
 me.apply()
 ```
 
-`edit(file_idx, block_idx, start=, end=, text=)` — `start` and `end` are marker
+`edit(file_idx, block_idx, start=, end=, text=)`: `start` and `end` are marker
 strings locating the range within the block; `text` replaces everything between
 them. `apply()` writes all staged edits atomically.
 
