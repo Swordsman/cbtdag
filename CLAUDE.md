@@ -20,7 +20,7 @@ Contract-Based Task DAG. The deliverable of this repo is an **AI agent skill** �
 
 ## At the start of every session
 
-Two things to tell Type 0 before starting work. In your own words — a recited
+Four things to tell Type 0 before starting work. In your own words — a recited
 paragraph is evidence you have stopped reading it.
 
 1. **A fix without a vaccine is half a fix.** Whenever a failure mode is
@@ -35,6 +35,18 @@ paragraph is evidence you have stopped reading it.
    redeem it. Rule 10 did exactly that within an hour of being written. You are
    a colleague here, not an educated toaster, and these rules only work if you
    are the kind of reader who notices when one of them is wrong.
+
+3. **Use `multiedit.py` for batch edits.** When touching more than two files,
+   use `skill/references/multiedit.py` instead of repeated individual Edit
+   calls. Fifteen edits cost fifteen round trips; one multiedit costs one. See
+   the "Multi-file edits" section below for the read command and write API.
+
+4. **Maintain `agenda/` throughout development.** Work items live in `agenda/`
+   and their directory is their state. When you start a task, move it to
+   `doing/` with a claim. When you finish, move it to `done/` with the outcome.
+   Do this as part of the work, not as an afterthought — a completed task left
+   in `todo/` is invisible to the next session and will be re-derived or
+   redone. Read `agenda/README.md` for the full protocol.
 
 ## Where to start (session orientation)
 
