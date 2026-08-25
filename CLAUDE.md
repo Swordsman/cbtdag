@@ -36,7 +36,7 @@ paragraph is evidence you have stopped reading it.
    a colleague here, not an educated toaster, and these rules only work if you
    are the kind of reader who notices when one of them is wrong.
 
-3. **Use `multiedit.py` for batch edits.** When touching more than two files,
+3. **Use `multiedit.py` for batch edits.** When touching more than one file,
    use `skill/references/multiedit.py` instead of repeated individual Edit
    calls. Fifteen edits cost fifteen round trips; one multiedit costs one. See
    the "Multi-file edits" section below for the read command and write API.
@@ -406,7 +406,7 @@ Change `skill/`. Adding a reference doc means creating it under `skill/reference
 
 `skill/references/multiedit.py` is a block-addressed batch read/write tool that
 ships with the skill. **Use it instead of repeated Edit calls when touching more
-than two files** — fifteen individual edits cost fifteen tool-call round trips;
+than one file** — fifteen individual edits cost fifteen tool-call round trips;
 one multiedit script costs one.
 
 **Read** (CLI, prints block-addressed content):
