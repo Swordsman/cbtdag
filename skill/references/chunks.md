@@ -75,6 +75,8 @@ The `chunk_verification` task runs after all member tasks complete. It checks:
 
 Verification must pass before chunk outputs are exposed to consuming chunks.
 
+Verification must state which pools it actually exercised. A check that routes around a pool (e.g., backend-only verification of a chunk containing both backend and frontend) proves nothing about the untouched pool. The verification result records per-pool coverage, and a pool not exercised is reported as **unverified**, not passing.
+
 ## Blast radius
 
 Internal failures (task retries, contract revisions, implementation rework) stay inside the chunk boundary. Consuming chunks built against frozen boundary stubs continue unaffected.

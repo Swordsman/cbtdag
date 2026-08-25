@@ -159,6 +159,17 @@ Phase 3: sequential_ready — all deps completed → integration verification
 }
 ```
 
+## Ephemeral environments and state durability
+
+The state JSON is fully regenerable from `init` plus the commit history. Committing it on every task transition produces noise — a build with 98 tasks generates ~196 diffs of a file whose content can be re-derived at any time.
+
+In an ephemeral environment (container that may be reclaimed), one of two strategies:
+
+- **Commit on session boundaries only** — at the start and end of each executor session, not on every transition
+- **Reconstruct on resume** — run `init` plus the freeze loop, then re-derive completion status from the commit history
+
+Pick one and stay with it. Either is correct; the uncommitted middle ground — regenerable state that is neither committed nor reconstructable because nobody said which — is what forces ad-hoc calls when a container is about to be reclaimed.
+
 ## Backward compatibility
 
 DAGs with no contracts and no chunks degrade to tdag behavior. All tasks default to `readiness_mode: sequential`.

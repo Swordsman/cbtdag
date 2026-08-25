@@ -102,6 +102,11 @@ Trigger: all chunks verified and integration verification passed.
   "stub_accuracy": {
     "stubs_generated": 0, "stubs_that_matched_real": 0, "stubs_that_diverged": 0
   },
+  "verification_coverage": {
+    "pools_verified_in_composition": ["string — pools whose outputs were composed and tested together"],
+    "pools_passing_tests_only": ["string — pools whose tasks pass individually but were never composed"],
+    "pools_with_visual_acceptance": ["string — UI pools with rendered-screenshot acceptance artifacts"]
+  },
   "semantic_alignment_retrospective": {
     "conventions_declared": 0,
     "misalignments_caught_at_chunk_verification": 0,

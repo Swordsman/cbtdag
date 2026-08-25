@@ -113,6 +113,12 @@ During decomposition, do NOT create separate "write tests" tasks. Tests are part
 
 **5.6** Boundary contracts must be frozen. Any provisional boundary contract = blocking issue. In `enforced` mode: blocks output. In `spec-only`/`validated`: flag and proceed.
 
+### Phase 5.5: Integration placement
+
+Every tier must contain at least one task that composes its outputs. Deferring all composition and QA tasks to a later tier is a decomposition error, not a scoping choice — a tier whose stated purpose is to prove something needs the task that proves it.
+
+Where the tier contains UI, at least one task must render and visually verify the composed output. Contracts cannot express "it looks right"; a screenshot acceptance artifact is the minimum (see `executor.md` → Integration gate).
+
 ### Phase 6: Validation
 
 Run all checks. Record findings for validation report.

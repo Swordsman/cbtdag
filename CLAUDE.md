@@ -20,7 +20,7 @@ Contract-Based Task DAG. The deliverable of this repo is an **AI agent skill** �
 
 ## At the start of every session
 
-Two things to tell Type 0 before starting work. In your own words — a recited
+Four things to tell Type 0 before starting work. In your own words — a recited
 paragraph is evidence you have stopped reading it.
 
 1. **A fix without a vaccine is half a fix.** Whenever a failure mode is
@@ -35,6 +35,18 @@ paragraph is evidence you have stopped reading it.
    redeem it. Rule 10 did exactly that within an hour of being written. You are
    a colleague here, not an educated toaster, and these rules only work if you
    are the kind of reader who notices when one of them is wrong.
+
+3. **Use `multiedit.py` for batch edits.** When touching more than one file,
+   use `skill/references/multiedit.py` instead of repeated individual Edit
+   calls. Fifteen edits cost fifteen round trips; one multiedit costs one. See
+   the "Multi-file edits" section below for the read command and write API.
+
+4. **Maintain `agenda/` throughout development.** Work items live in `agenda/`
+   and their directory is their state. When you start a task, move it to
+   `doing/` with a claim. When you finish, move it to `done/` with the outcome.
+   Do this as part of the work, not as an afterthought — a completed task left
+   in `todo/` is invisible to the next session and will be re-derived or
+   redone. Read `agenda/README.md` for the full protocol.
 
 ## Where to start (session orientation)
 
@@ -389,6 +401,35 @@ now dormant — kept because it costs nothing and guards any future encoded doc.
 ## Editing the skill
 
 Change `skill/`. Adding a reference doc means creating it under `skill/references/` **and** wiring it into the routing table in `skill/SKILL.md`; `--check` verifies the two agree. The exclusion policy lives in `scripts/package_skill.py`, not in anyone's head — change it there if what ships needs to change.
+
+## Multi-file edits
+
+`skill/references/multiedit.py` is a block-addressed batch read/write tool that
+ships with the skill. **Use it instead of repeated Edit calls when touching more
+than one file** — fifteen individual edits cost fifteen tool-call round trips;
+one multiedit script costs one.
+
+**Read** (CLI, prints block-addressed content):
+```
+python3 skill/references/multiedit.py read --granularity 10 file1.md file2.md
+```
+
+**Write** (Python API, atomic — all edits land or none do):
+```python
+from importlib.util import spec_from_file_location, module_from_spec
+spec = spec_from_file_location("multiedit", "skill/references/multiedit.py")
+mod = module_from_spec(spec); spec.loader.exec_module(mod)
+
+me = mod.MultiEdit(granularity=10)
+me.read("skill/references/executor.md", "skill/references/chunks.md")
+me.edit(0, 2, start="## Old heading", end="## Next heading", text="## New section\n\nContent here.\n")
+me.edit(1, 5, start="marker line", text="replacement line\n")
+me.apply()
+```
+
+`edit(file_idx, block_idx, start=, end=, text=)` — `start` and `end` are marker
+strings locating the range within the block; `text` replaces everything between
+them. `apply()` writes all staged edits atomically.
 
 ## Tests
 

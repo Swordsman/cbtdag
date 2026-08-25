@@ -3,6 +3,12 @@
 **Priority:** P1
 **Source:** Dragonglass AAR `README.md` finding 3; `defect-shapes.md` S7, S8
 
+> **Outcome (2026-08-25).** Adversarial verification section added to
+> `executor.md` with the 4-of-7 result, no-peeking property, selection guidance,
+> and probe caution (dg-015). Test-authoring brief added to
+> `work_order_template.md`. Tests rule in `SKILL.md` extended with authorship
+> distinction. Packager validates; 108 tests pass.
+
 ## Problem
 
 A single agent writing both an implementation and its tests encodes the same

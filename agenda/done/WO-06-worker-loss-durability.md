@@ -3,6 +3,11 @@
 **Priority:** P1
 **Source:** `design/11-dragonglass-execution-findings.md` F3, F12
 
+> **Outcome (2026-08-25).** Durability section added to `executor.md` (checkpoint
+> commits, unreported-worker recovery, never-mark-complete, compaction). Ephemeral
+> environment strategy added to `state.md`. Lost-worker detection via dispatch
+> records added to `distributed_execution.md`. Packager validates; 108 tests pass.
+
 ## Problem
 
 Workers die mid-flight. Sessions hit quota, containers are reclaimed, harnesses

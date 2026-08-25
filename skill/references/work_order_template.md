@@ -192,6 +192,28 @@ real list rather than the first blocker you hit.
 
 The worker does not need to understand DAGs, chunks, executors, or phases. It just implements the contracts in its work order.
 
+## Test-authoring brief (adversarial verification)
+
+When the executor dispatches a task with adversarial verification (see `executor.md` → Adversarial verification), the work order splits into two:
+
+1. **Implementation brief** — the standard work order above, minus the Testing Requirements section
+2. **Test-authoring brief** — contains the contract (signatures, invariants, fixtures), acceptance criteria, semantic conventions, and the Testing Requirements section. It does **not** contain the implementation, the implementation artifacts, or any reference to what the implementer built.
+
+The test author writes a suite that verifies the contract from the outside — the same surface a consumer would see. They never see the implementation. The executor runs both suites (worker's and test author's) and reports the intersection.
+
+## Drone-piloted task
+
+When the executor dispatches a task for drone execution (see `drone_execution.md`), the work order carries additional fields:
+
+```markdown
+## Drone Execution
+**Provider**: {provider name from manifest}
+**Timeout**: {per-call timeout in seconds}
+**Max rounds**: {retry bound}
+```
+
+The pilot sends the drone the contract, fixtures, and acceptance criteria via the API using heredoc request bodies — never shell-inlined. The pilot writes the test suite itself against the contract, never showing it to the drone. Report `mode: drone` and round-trip count in the completion summary.
+
 ## Storage convention
 
 ```
