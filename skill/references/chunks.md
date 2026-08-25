@@ -77,6 +77,18 @@ Verification must pass before chunk outputs are exposed to consuming chunks.
 
 Verification must state which pools it actually exercised. A check that routes around a pool (e.g., backend-only verification of a chunk containing both backend and frontend) proves nothing about the untouched pool. The verification result records per-pool coverage, and a pool not exercised is reported as **unverified**, not passing.
 
+## Chunk readiness gate
+
+A consuming chunk cannot start Phase 2 until its producing chunks satisfy one of:
+
+1. **Verified** — real outputs available, strongest guarantee
+2. **Stub-based** — frozen boundary contract stubs published (`enforced` mode)
+3. **Contract-based** — frozen boundary contracts published, `spec-only` mode, no stubs generated
+
+All three branches require frozen boundary contracts. The difference is what chunk verification can claim afterward: branch 1 tested against real implementations, branch 2 against generated stubs, branch 3 against contract specifications alone. The completion report records which branch each consuming chunk entered on.
+
+See `executor.md` → Chunk gate for the operational rule and its consequences.
+
 ## Blast radius
 
 Internal failures (task retries, contract revisions, implementation rework) stay inside the chunk boundary. Consuming chunks built against frozen boundary stubs continue unaffected.

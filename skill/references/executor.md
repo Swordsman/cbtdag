@@ -186,9 +186,12 @@ When a frozen contract transitions to `broken`:
 
 A consuming chunk cannot start Phase 2 until producing chunks have either:
 - Been `verified` (real outputs available), OR
-- Published frozen boundary contract stubs (stub-based build)
+- Published frozen boundary contract stubs (stub-based build), OR
+- Published frozen boundary contracts while running in `spec-only` mode — frozen contracts alone are the readiness signal when no stub mechanism exists
 
 This is a chunk-level gate, not task-level.
+
+The third branch exists because `spec-only` mode emits no stubs by construction, making the stub branch unreachable. Frozen boundary contracts carry enough specification for a consuming chunk to build against. The cost: chunk verification can assert boundary conformance against the contract specification, but cannot assert that the consuming chunk was built against running producer code. The completion report must record which chunks entered Phase 2 on contract specification alone and state the resulting limit on its verification claims.
 
 ## CLI commands reference
 
@@ -223,6 +226,7 @@ expose-outputs <id>                  — expose verified chunk outputs
 ### Contract archive / replay
 ```
 contract-hash [id]          — semantic hash(es); no id = all contracts
+verify-hashes               — recompute all hashes, compare against stored contract_hash fields
 archive-save <id>           — store fulfilled contract (--impl-ref, --work-order)
 archive-lookup <id>         — replay check: exact → near-miss → hierarchical children
 replay-report               — batch lookup across the whole DAG (use in build briefing)

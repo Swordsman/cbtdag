@@ -86,3 +86,12 @@ asserting something it verified or something it assumed.
 Related but distinct: WO-18 covers integration verification not gating completion
 at all. This one is about the *chunk-level* gate that sits earlier and was
 side-stepped on a reading nobody has ratified.
+
+## Outcome
+
+**Completed 2026-08-25.** Chose option 3 (frozen boundary contracts satisfy the gate in spec-only mode).
+
+Changes:
+- `executor.md` chunk gate: added third branch for spec-only mode with verification-claim consequences
+- `chunks.md`: added "Chunk readiness gate" section documenting all three branches
+- Both docs agree: the completion report must record which chunks entered Phase 2 on contract specification alone
