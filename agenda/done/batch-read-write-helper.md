@@ -1,5 +1,11 @@
 # A helper for multi-file read and multi-file write
 
+**Status:** Done.
+**Outcome:** Built as `skill/references/multiedit.py`. Ships with the skill.
+Block-addressed batch read/write with atomic apply, scoped string-match
+addressing, and the design from this item (granularity, idx:subidx, boundary
+pairs). Documented in CLAUDE.md under "Multi-file edits".
+
 **Source:** Type 0, 2026-08-24. "Maybe we should make a helper tool or a helper
 script or skill or something for this which makes multi-read and multi-write easy
 and straightforward, because that would have massive utility and value going
