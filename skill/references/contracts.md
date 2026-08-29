@@ -69,7 +69,24 @@ Requirements before freezing:
 - ≥1 fixture with `expected_output` (happy-path)
 - ≥1 fixture with `expected_error` (error-case)
 - All fixtures must be executable (not pseudocode)
-- When a contract's signature, invariants, or fixtures reference an external (non-stdlib) library, the contract must record: the library name, the exact version verified against, and when or in which session the verification occurred. Freezing against an unverified API is freezing against a guess, and the freeze makes the guess immutable for every consumer. Where the library is unavailable at design time, freeze as provisional-pending-verification and route verification to the first consuming task with an explicit instruction to report `stuck` on divergence rather than shim around it.
+- When a contract's signature
+## Freeze gate consistency checks
+
+Beyond fixture presence, `freeze-contract` enforces structural consistency.
+Each check emits a blocking error naming the contract and the specific defect.
+Use `freeze-contract --explain <id>` for remediation guidance.
+
+| Check | What it catches | Source |
+|---|---|---|
+| **Self-contradiction** | Invariant claims parity with another contract ("identical to X minus Y") but signature is missing fields the invariant implies | Dragonglass S2 |
+| **ABC/signature agreement** | `isinstance` attestation to a category ABC, but the signature omits abstract methods that ABC declares | Dragonglass S3 |
+| **Invariant field backing** | Invariant references a backtick-quoted field that no signature along the data path carries | Dragonglass S1 |
+| **Fixture well-formedness** | A fixture has neither `expected_output` nor `expected_error` | Structural |
+| **Filter subset** | Contract emits fields/attributes that a downstream contract's declared filter allowlist does not accept | Dragonglass dg-005 |
+
+The ABC check requires a category registry (EBC seed or `metadata.registry_path`). Without one it degrades to a skip, never a hard failure.
+
+These checks run in `spec-only` mode — no project code is executed. They catch the class of defect that survives a fixture gate and becomes immutable after freezing.
 
 ## Stub generation
 

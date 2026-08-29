@@ -63,7 +63,7 @@ class TestFreezeReverseBreak:
                 "id": "c1",
                 "parties": {"provider": "provider",
                              "consumers": ["consumer-a", "consumer-b"]},
-                "fixtures": [{"input": {}, "expected_output": {}}],
+                "fixtures": [{"input": {}, "expected_output": {}}, {"input": {}, "expected_error": {"type": "ValueError"}}],
             }],
         )
 
@@ -119,10 +119,10 @@ class TestFreezeReverseBreak:
             contracts=[
                 {"id": "c1",
                  "parties": {"provider": "p1", "consumers": ["consumer"]},
-                 "fixtures": [{"input": {}, "expected_output": {}}]},
+                 "fixtures": [{"input": {}, "expected_output": {}}, {"input": {}, "expected_error": {"type": "ValueError"}}]},
                 {"id": "c2",
                  "parties": {"provider": "p2", "consumers": ["consumer"]},
-                 "fixtures": [{"input": {}, "expected_output": {}}]},
+                 "fixtures": [{"input": {}, "expected_output": {}}, {"input": {}, "expected_error": {"type": "ValueError"}}]},
             ],
         )
 
@@ -341,7 +341,7 @@ class TestVerifyState:
             contracts=[{
                 "id": "c1",
                 "parties": {"provider": "p", "consumers": ["c"]},
-                "fixtures": [{"input": {}, "expected_output": {}}],
+                "fixtures": [{"input": {}, "expected_output": {}}, {"input": {}, "expected_error": {"type": "ValueError"}}],
             }],
         )
         dag_path = tmp_path / "dag.json"

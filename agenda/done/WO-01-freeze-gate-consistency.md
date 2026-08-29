@@ -1,5 +1,16 @@
 # WO-01 — Freeze gate checks contract consistency, not just fixture presence
 
+**Status:** Done.
+**Outcome:** Six checks added to `freeze-contract` in `taskdagger-cli.py`:
+fixture presence (happy + error), self-contradiction (S2), ABC/signature
+agreement (S3), invariant field backing (S1), fixture well-formedness, and
+filter subset (dg-005). `--explain` flag emits remediation detail. Tests in
+`tests/test_freeze_gate.py` (17 cases covering each defect shape, graceful
+degradation without registry, explain flag, and integration). Checks
+documented in `skill/references/contracts.md` under "Freeze gate consistency
+checks". Existing test suite updated (error-case fixtures added). 125/125
+tests pass. Packager check passes.
+
 **Priority:** P1
 **Source:** `design/11-dragonglass-execution-findings.md` F6, F14
 
