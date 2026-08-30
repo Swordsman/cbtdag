@@ -22,9 +22,11 @@ Shipped as **step 6 of the Phase 0 protocol**, `skill/references/design_phase.md
 
 ### The termination criterion, and why it is arranged this way
 
-The acceptance asked for a criterion that does not depend on an agent judging its own completion. The axiom test is a judgment, so the load is carried by **who** makes it: never the agent that produced the decomposition. Inline mode has the main thread test each child it just wrote; delegated mode has it test what came back. Same principle as the wash — nothing certifies its own completion — reached by a different mechanism, since a design decomposition has no machine that can own closure the way `washing_machine.py` does.
+The acceptance asked for a criterion that does not depend on an agent judging its own completion. **Only the depth bound actually satisfies that**, and the shipped text says so rather than implying the arrangement around the axiom test closes the gap.
 
-The depth bound is the backstop for when that judgment is wrong anyway. It stops a branch and flags it; it never continues silently.
+The first draft claimed the test is "never applied by the agent that produced the decomposition." Type 0 caught it: inline mode has exactly one agent, which writes the sub-spec and then tests it. The absolute was false in the mode documented two paragraphs below it, and an absolute that is not enforced teaches a reader to discount the rest of the document — the cost WO-11 already measured.
+
+What shipped instead is a ladder used according to what the project has: a different agent applies the test where one is available and appropriate (free in delegated mode); the same agent applies it as a separate pass over the finished artifact where one is not, which is weaker than a second reader and much better than judging while writing; the operator overrides either. `design.recursion_depth_limit` is the hard stop, and it is a count rather than an opinion.
 
 ### Verified
 

@@ -231,7 +231,13 @@ A boundary is **axiomatic** — terminal, needing no further decomposition — w
 - **Single responsibility.** It describes one thing, not several composed. "Does X and also Y" is not axiomatic.
 - **Bounded scope.** A worker can hold the whole problem at once and implement it correctly without planning an internal architecture. If it needs its own architecture, it is not axiomatic.
 
-**Who applies it matters more than the test does.** Never the agent that produced the decomposition. In inline mode the main design thread applies it to each child it has just written; in delegated mode the main thread applies it to what the sub-agent returned. This is the same principle the wash is built on: nothing certifies its own completion. The operator outranks the test in both directions — a boundary the operator calls axiomatic is axiomatic, and one they send back gets decomposed whatever the test said.
+**The test is a judgment. The depth bound is the part that is not.** Say that plainly rather than dressing the arrangement up as a guarantee — a rule that reads as absolute and is not teaches its reader to discount every other rule in the document. Three things reduce the error, in descending strength; use whichever the project actually has.
+
+- **A different agent applies it.** Free in delegated mode: the main thread tests what a sub-agent returned. Prefer this wherever a second agent is available and appropriate.
+- **The same agent applies it as a separate pass.** In inline mode there is only one agent, and there is no point pretending otherwise. What is available is separation in time and framing: finish the sub-spec, then test the finished artifact against the two criteria as its own step, rather than judging as you write. Weaker than a second reader, considerably better than a running self-assessment, and the same reason a wash works inside a single context.
+- **The operator**, who outranks the test in both directions — a boundary they call axiomatic is axiomatic, and one they send back gets decomposed whatever the test said.
+
+`design.recursion_depth_limit` is the only one of these that does not route through somebody's judgment, which is why it is a hard stop rather than advice. It catches a runaway regardless of who assessed what.
 
 #### What stops the recursion
 
