@@ -74,11 +74,27 @@ of them with the file name in the message.
 
 ## Left for Type 0
 
-Two questions raised in session, not decided here:
+One question raised in session and not decided: whether the README should
+enumerate `done/` at all, or point at `ls` and keep only the synthesis. The
+enumeration is the half most likely to rot.
 
-1. Whether the README should enumerate `done/` at all, or point at `ls` and keep
-   only the synthesis. The enumeration is the half most likely to rot.
-2. Whether WO-04 and WO-05 should be rescoped against one-shot wash. Both were
-   written for the multi-pass cycle. WO-04's orphan-record problem survives
-   unaltered; WO-05's pass-count and yield-shape aggregates now describe the
-   backup path. The README states this so nobody starts either one blind.
+## Answered in session — the wash work orders
+
+Type 0, same session:
+
+> the wash orders are less important, now, we refactored the wash and those work
+> orders are for the old method which is now retained just as a potential backup
+> method
+
+WO-04 and WO-05 demoted P2 to P3, each with a dated scope note verified against
+`washing_machine.py` rather than assumed. The two did not fare alike, which is
+why the notes exist rather than a bare priority change:
+
+- **WO-04 is barely touched.** `cmd_start` writes `"state": "washing"` and sets
+  the `CURRENT.*` pointer for both modes, so a one-shot cycle that dies before
+  `load` leaves the same orphan record. Only the resume-the-accumulator
+  acceptance criterion is multi-pass semantics.
+- **WO-05 splits.** Pass counts, yield shapes and restatement frequency are
+  degenerate in one-shot, which closes on the first `load` — that is most of its
+  reader. Slot C drainage survives (slots are mode-independent), and the AAR
+  trigger is a gate in `executor.md` that never depended on wash mode.
