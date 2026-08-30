@@ -379,40 +379,24 @@ The packager refuses to build on a malformed `SKILL.md`, a `description` over 10
 
 ## The wash subsystem
 
-`skill/` is not only documentation. `references/washing_machine.py` is a second
-shipped tool, and `references/wash.md` is its doctrine. Phase gates in
+`skill/references/wash.md` carries the wash prompt and doctrine. Phase gates in
 `design_phase.md`, `orchestrator.md`, `executor.md` and `work_order_template.md`
-all point at it, and `manifest.md` configures it under `wash.*` (on for design,
-blueprint and executor; off for workers).
+point at it. `manifest.md` configures which phases wash under `wash.*` (on for
+design, blueprint and executor; off for workers).
 
-Two things to preserve when editing it:
+The wash is a single long unstructured generation: read the prompt, let it run,
+categorize findings into A/B/C, act on them before the gate opens. No multi-step
+loop, no script invocation.
 
-- **The agent being washed never decides when the wash ends.** Any change that
-  lets it infer completion — from a trend, a threshold, a pass count — defeats
-  the design. Only consecutive genuinely-empty passes terminate a cycle
-  (`wash.closure_confidence`, default 2) — and a non-closing empty pass must stay
-  worded exactly like any other continuing pass, or the contrast gives the
-  criterion away. The manifest key and `--confidence` flag are opaque on purpose:
-  both are agent-visible surfaces, and a descriptive name is the leak. Keep the
-  semantics in the operator notes and here, nowhere else.
-- **The phrasing rules in `compose_question` are load-bearing, not stylistic.**
-  `_assert_well_formed` guards them. If it starts failing, fix the caller rather
-  than relaxing the assertion.
+`references/washing_machine.py` is preserved as cold storage — the multi-pass
+cycle machinery for anyone who wants structured per-pass questions and
+convergence tracking. Invoke with `--multi-pass`. The machine-specific config in
+`manifest.md` (`closure_confidence`, `skepticism_after_passes`, etc.) applies only
+to multi-pass mode.
 
-Cycle records land in `.taskdagger/wash/` — runtime state, gitignored here, and the
-skill tells consuming projects to ignore it too. Nothing reads them yet; `aar.md`
-says what they are worth.
+**Operator documentation** for multi-pass mode lives on the `gh-pages` branch,
+published at <https://swordsman.github.io/taskdagger/>. The `SENTINEL` / base64 validation in the packager is
 
-**Operator documentation is not in this repository.** It lives on the `gh-pages`
-branch, published at <https://swordsman.github.io/taskdagger/>, because it states the wash termination criterion
-and that is a data hazard for any agent running the protocol — knowing where the
-cycle ends turns "what have I missed?" into "may I stop yet?". An earlier attempt
-to solve this with base64 inside the bundle failed: models read base64 about as
-easily as English, so it obfuscated the document only for its intended human
-readers. An orphan branch never appears in a working tree, which is the property
-that actually holds.
-
-Edit it there, not here. The `SENTINEL` / base64 validation in the packager is
 now dormant — kept because it costs nothing and guards any future encoded doc.
 
 ## Editing the skill

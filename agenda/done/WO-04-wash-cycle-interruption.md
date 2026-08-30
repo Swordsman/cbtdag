@@ -1,7 +1,13 @@
 # WO-04 — Wash cycle interruption, staleness and resume
 
 **Priority:** P2
+**Status:** Shelved 2026-08-30
+**Reason:** Washing machine put on ice. The one-shot prompt replaces the
+multi-pass cycle as the primary wash method; the machine is preserved as cold
+storage under `--multi-pass`. Staleness, interruption and resume are
+machine-specific problems that do not arise when the wash is a single generation.
 **Source:** `design/11-dragonglass-execution-findings.md` F2
+
 
 ## Problem
 

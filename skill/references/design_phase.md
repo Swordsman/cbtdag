@@ -231,7 +231,8 @@ External review is more token-efficient than self-review in a long context windo
 
 When you believe the suite is complete, don't take your own word for it and don't hand the job to the user either.
 
-Run a wash cycle — inward, over the whole suite against the decision checklist in step 2, until the machine says the window ran clean. See `wash.md`. Address what it surfaces. (Governed by `wash.design`, default on; there is rarely a good reason to turn it off, since nothing mechanical checks a design decision that was never made.)
+Run a wash — inward, over the whole suite against the decision checklist in step 2, until it runs clean. See `wash.md`. Address what it surfaces. (Governed by `wash.design`, default on; there is rarely a good reason to turn it off, since nothing mechanical checks a design decision that was never made.)
+
 
 Only then turn to the user, and bring them the specific decisions that genuinely need a human — not an open-ended sweep. Being asked "anything else?" over and over is the machine's job offloaded onto a person, and a person will answer "no, looks good" long before the question stops being productive. Where nothing specific remains, ask once:
 
