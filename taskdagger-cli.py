@@ -1099,12 +1099,273 @@ def cmd_broken(dag: dict, state: Optional[dict], verbose: bool) -> None:
 
 
 # ============================================================
-# MUTATION COMMANDS \u2014 taskdagger new
+# FREEZE GATE VALIDATORS (WO-01)
+# ============================================================
+
+def _find_contract(dag: dict, contract_id: str) -> Optional[dict]:
+    for c in dag.get("contracts", []):
+        if c["id"] == contract_id:
+            return c
+    return None
+
+
+def _extract_fields_from_signature(signature: str) -> set:
+    import re
+    fields = set()
+    brace_match = re.findall(r'\{([^}]+)\}', signature)
+    for content in brace_match:
+        for part in content.split(','):
+            name = part.strip().split(':')[0].split('=')[0].strip()
+            if name and re.match(r'^[a-zA-Z_]\w*$', name):
+                fields.add(name.lower())
+    method_matches = re.findall(r'def\s+(\w+)\s*\(', signature)
+    for m in method_matches:
+        fields.add(m.lower())
+    param_matches = re.findall(r'(?:^|\n)\s*(\w+)\s*:', signature)
+    for p in param_matches:
+        if p.lower() not in ('return', 'type', 'class', 'def'):
+            fields.add(p.lower())
+    return fields
+
+
+def _parse_set_arithmetic(invariant: str) -> Optional[dict]:
+    import re
+    m = re.search(
+        r'(?:identical|same|equivalent)\s+(?:to|as)\s+'
+        r'(?:REST\s+)?(\S+?)(?:\s+minus\s+(.+?))?(?:\.|,|$)',
+        invariant, re.IGNORECASE
+    )
+    if not m:
+        return None
+    ref = m.group(1).strip().rstrip('.,;')
+    excludes = set()
+    if m.group(2):
+        for part in re.split(r'[/,]', m.group(2)):
+            name = part.strip().rstrip('.,;')
+            if name:
+                excludes.add(name.lower())
+    return {"reference": ref, "exclude": excludes}
+
+
+def _load_category_registry(dag: dict) -> Optional[dict]:
+    registry_path = None
+    meta = dag.get("metadata", {})
+    if "registry_path" in meta:
+        registry_path = Path(meta["registry_path"])
+    if not registry_path or not registry_path.exists():
+        seed_path = Path("references/seed__evolution-by-contract/registry.json")
+        if seed_path.exists():
+            registry_path = seed_path
+    if not registry_path or not registry_path.exists():
+        return None
+    try:
+        return json.loads(registry_path.read_text())
+    except (json.JSONDecodeError, OSError):
+        return None
+
+
+def validate_freeze_gate(dag: dict, contract_id: str, explain: bool = False) -> list:
+    import re
+    errors = []
+    contract = _find_contract(dag, contract_id)
+    if not contract:
+        return [{"check": "existence", "message": f"Contract {contract_id} not found in DAG"}]
+
+    defn = contract.get("definition", {})
+    signature = defn.get("signature", "")
+    invariants = defn.get("invariants", [])
+    fixtures = contract.get("fixtures", [])
+
+    # Check 1: fixture presence
+    happy = [f for f in fixtures if "expected_output" in f]
+    error_cases = [f for f in fixtures if "expected_error" in f]
+    if not happy:
+        e = {"check": "fixture_presence",
+             "message": f"{contract_id}: no happy-path fixture (expected_output)"}
+        if explain:
+            e["detail"] = "Add at least one fixture with an expected_output field."
+        errors.append(e)
+    if not error_cases:
+        e = {"check": "fixture_presence",
+             "message": f"{contract_id}: no error-case fixture (expected_error)"}
+        if explain:
+            e["detail"] = "Add at least one fixture with an expected_error field."
+        errors.append(e)
+
+    # Check 2: self-contradiction (S2)
+    if signature and invariants:
+        sig_fields = _extract_fields_from_signature(signature)
+        for inv in invariants:
+            parsed = _parse_set_arithmetic(inv)
+            if not parsed:
+                continue
+            ref_contract = None
+            for c in dag.get("contracts", []):
+                if c["id"] != contract_id:
+                    ref_name = c.get("name", "")
+                    if (parsed["reference"].lower() in c["id"].lower()
+                            or parsed["reference"].lower() in ref_name.lower()):
+                        ref_contract = c
+                        break
+            if ref_contract:
+                ref_fields = _extract_fields_from_signature(
+                    ref_contract.get("definition", {}).get("signature", ""))
+                expected = ref_fields - parsed["exclude"]
+                missing = expected - sig_fields
+                if missing:
+                    e = {"check": "self_contradiction",
+                         "message": (f"{contract_id}: invariant claims parity with "
+                                     f"{ref_contract['id']} minus {parsed['exclude']}, "
+                                     f"but signature is missing: {sorted(missing)}")}
+                    if explain:
+                        e["detail"] = (f"The invariant resolves to fields "
+                                       f"{sorted(expected)}, but the signature declares "
+                                       f"{sorted(sig_fields)}. Add the missing fields or "
+                                       f"correct the invariant.")
+                    errors.append(e)
+
+    # Check 3: ABC/signature agreement (S3)
+    for inv in invariants:
+        abc_match = re.search(
+            r'isinstance.*?(?:to|of)\s+(\w+)|'
+            r'attestation\s+(?:to|of)\s+(\w+)|'
+            r'subclass(?:es)?\s+(?:of\s+)?(\w+)',
+            inv, re.IGNORECASE
+        )
+        if not abc_match:
+            continue
+        abc_name = abc_match.group(1) or abc_match.group(2) or abc_match.group(3)
+        registry = _load_category_registry(dag)
+        if not registry:
+            continue
+        abc_entry = None
+        for cat in registry.get("categories", []):
+            if cat["name"].lower() == abc_name.lower():
+                abc_entry = cat
+                break
+        if not abc_entry:
+            continue
+        abc_methods = {m["name"].lower() for m in abc_entry.get("abstract_methods", [])}
+        sig_methods = _extract_fields_from_signature(signature)
+        missing = abc_methods - sig_methods
+        if missing:
+            e = {"check": "abc_signature_agreement",
+                 "message": (f"{contract_id}: isinstance attestation to {abc_name} "
+                             f"requires methods {sorted(missing)} not in signature")}
+            if explain:
+                e["detail"] = (f"{abc_name} declares abstract methods {sorted(abc_methods)}. "
+                               f"The contract's signature covers {sorted(sig_methods)}. "
+                               f"A conforming class cannot be instantiated without "
+                               f"implementing {sorted(missing)}.")
+            errors.append(e)
+
+    # Check 4: invariant field backing (S1)
+    if invariants:
+        all_contracts = {c["id"]: c for c in dag.get("contracts", [])}
+        for inv in invariants:
+            field_refs = re.findall(r'`(\w+)`', inv)
+            for field_name in field_refs:
+                fn_lower = field_name.lower()
+                if fn_lower in ('none', 'true', 'false', 'null', 'str', 'int',
+                                'float', 'bool', 'list', 'dict', 'set', 'tuple'):
+                    continue
+                if signature and fn_lower in _extract_fields_from_signature(signature):
+                    continue
+                consumers = contract.get("parties", {}).get("consumers", [])
+                for consumer_tid in consumers:
+                    for cid, c in all_contracts.items():
+                        if cid == contract_id:
+                            continue
+                        provider = c.get("parties", {}).get("provider", "")
+                        if provider != consumer_tid:
+                            continue
+                        consumer_sig = c.get("definition", {}).get("signature", "")
+                        if consumer_sig and fn_lower not in _extract_fields_from_signature(consumer_sig):
+                            e = {"check": "invariant_field_backing",
+                                 "message": (f"{contract_id}: invariant references "
+                                             f"`{field_name}` but neither this contract's "
+                                             f"signature nor downstream contract {cid}'s "
+                                             f"signature carries it")}
+                            if explain:
+                                e["detail"] = (f"The field must appear in a signature along "
+                                               f"the data path or it will be silently dropped.")
+                            errors.append(e)
+
+    # Check 5: fixture well-formedness
+    for i, fix in enumerate(fixtures):
+        label = fix.get("label", f"fixture[{i}]")
+        if "expected_output" not in fix and "expected_error" not in fix:
+            e = {"check": "fixture_wellformed",
+                 "message": f"{contract_id}: {label} has neither expected_output nor expected_error"}
+            if explain:
+                e["detail"] = "Every fixture must assert either a happy-path output or an error case."
+            errors.append(e)
+
+    # Check 6: filter subset (dg-005)
+    all_contracts = {c["id"]: c for c in dag.get("contracts", [])}
+    provider_tid = contract.get("parties", {}).get("provider", "")
+    for cid, downstream in all_contracts.items():
+        if cid == contract_id:
+            continue
+        ds_invariants = downstream.get("definition", {}).get("invariants", [])
+        for ds_inv in ds_invariants:
+            filter_match = re.search(
+                r'(?:sanitiz|filter|allowlist|whitelist|accept)',
+                ds_inv, re.IGNORECASE
+            )
+            if not filter_match:
+                continue
+            allowlist_match = re.findall(r'\{([^}]+)\}', ds_inv)
+            if not allowlist_match:
+                continue
+            allowed = set()
+            for content in allowlist_match:
+                for part in content.split(','):
+                    name = part.strip().strip("'\"` ")
+                    if name:
+                        allowed.add(name.lower())
+            if not allowed:
+                continue
+            ds_consumers = downstream.get("parties", {}).get("consumers", [])
+            our_consumers = contract.get("parties", {}).get("consumers", [])
+            ds_provider = downstream.get("parties", {}).get("provider", "")
+            if not (ds_provider in our_consumers or provider_tid in ds_consumers
+                    or set(our_consumers) & set(ds_consumers)):
+                continue
+            our_emitted = set()
+            for our_inv in invariants:
+                attr_matches = re.findall(
+                    r'(?:emit|produce|output|generat)\w*\s+.*?`([^`]+)`',
+                    our_inv, re.IGNORECASE
+                )
+                for a in attr_matches:
+                    our_emitted.add(a.lower())
+            sig_fields = _extract_fields_from_signature(signature)
+            check_fields = our_emitted or sig_fields
+            not_allowed = check_fields - allowed
+            if not_allowed and allowed:
+                e = {"check": "filter_subset",
+                     "message": (f"{contract_id}: emits {sorted(not_allowed)} which "
+                                 f"downstream {cid}'s filter allowlist "
+                                 f"{sorted(allowed)} does not accept")}
+                if explain:
+                    e["detail"] = (f"Contract {cid} declares a filter/sanitizer with "
+                                   f"allowlist {sorted(allowed)}. This contract's output "
+                                   f"includes {sorted(not_allowed)} which will be "
+                                   f"silently stripped. Add them to the downstream "
+                                   f"allowlist or remove them from this contract's output.")
+                errors.append(e)
+
+    return errors
+
+
+# ============================================================
+# MUTATION COMMANDS — taskdagger new
 # ============================================================
 
 def cmd_freeze_contract(dag: dict, state: Optional[dict], state_path: Path,
-                        contract_id: str) -> None:
-    """Mark a contract as frozen (requires fixtures to exist in the DAG)."""
+                        contract_id: str, explain: bool = False) -> None:
+    """Mark a contract as frozen after passing consistency checks."""
     require_taskdagger_state(state)
 
     if contract_id not in state["contracts"]:
@@ -1115,8 +1376,15 @@ def cmd_freeze_contract(dag: dict, state: Optional[dict], state_path: Path,
     if cs.get("maturity") == "frozen":
         sys.exit(f"Error: Contract {contract_id} is already frozen")
 
-    # Check that at least some verification exists or fixtures present
-    # (lenient: we allow freezing if either fixtures_passed is True or user is explicit)
+    gate_errors = validate_freeze_gate(dag, contract_id, explain=explain)
+    if gate_errors:
+        print(f"Freeze gate FAILED for {contract_id} — {len(gate_errors)} error(s):", file=sys.stderr)
+        for err in gate_errors:
+            print(f"  [{err['check']}] {err['message']}", file=sys.stderr)
+            if explain and "detail" in err:
+                print(f"    → {err['detail']}", file=sys.stderr)
+        sys.exit(1)
+
     now = now_iso()
     cs["maturity"] = "frozen"
     cs["frozen_at"] = now
@@ -2684,7 +2952,9 @@ Examples:
     elif cmd in ("freeze-contract", "freeze_contract"):
         if not args.args:
             sys.exit("Error: freeze-contract command requires contract_id")
-        cmd_freeze_contract(dag, state, state_path, args.args[0])
+        explain = "--explain" in args.args
+        cid = [a for a in args.args if not a.startswith("--")][0]
+        cmd_freeze_contract(dag, state, state_path, cid, explain=explain)
     elif cmd in ("break-contract", "break_contract"):
         if len(args.args) < 2:
             sys.exit("Error: break-contract command requires contract_id and reason")

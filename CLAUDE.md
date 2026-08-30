@@ -20,7 +20,7 @@ Contract-Based Task DAG. The deliverable of this repo is an **AI agent skill** �
 
 ## At the start of every session
 
-Four things to tell Type 0 before starting work. In your own words — a recited
+Six things to tell Type 0 before starting work. In your own words — a recited
 paragraph is evidence you have stopped reading it.
 
 1. **A fix without a vaccine is half a fix.** Whenever a failure mode is
@@ -36,13 +36,23 @@ paragraph is evidence you have stopped reading it.
    a colleague here, not an educated toaster, and these rules only work if you
    are the kind of reader who notices when one of them is wrong.
 
-3. **Use `multiedit.py` for batch edits.** When touching more than one file,
-   use `skill/references/multiedit.py` for both reading and writing. It
-   replaces the Read tool and the Edit tool together, not just one of them.
-   Do not read with multiedit and then fall back to the Edit tool for writes;
-   Edit requires its own Read-tool call per file, so that pattern forces you
-   to re-read every file and doubles the token cost. See the "Multi-file
-   edits" section below for the CLI read command and the Python write API.
+3. **Use `multiedit.py` for ALL file reads and writes — not just batches.**
+   `skill/references/multiedit.py` replaces the Read tool and the Edit tool
+   together, even for a single file. A "batch of one" is still multiedit, not
+   the built-in Read/Edit. The reason is architectural: the Edit tool requires
+   its own prior Read-tool call per file before it accepts a write. If you read
+   via multiedit (or Bash, or anything else) and then try to use Edit, it
+   rejects the write because Edit has not "seen" the file — forcing you to
+   re-read every file through Read just to satisfy Edit's precondition, doubling
+   the token cost. Multiedit has no such precondition; it reads and writes in
+   one pipeline. The same applies to the Write tool (which overwrites entire
+   files and also requires a prior Read). Do not use Read, Edit, or Write for
+   files in this repo. Do not use Bash file I/O (`cat`, `sed`, `awk`, `echo >`,
+   heredocs writing to files) as a workaround — that is the exact circumvention
+   path that makes the rule necessary. The only legitimate Bash file operations
+   are `mv`, `cp`, `mkdir`, `rm` for file management, `grep`/`sha256sum` for
+   inspection, and running multiedit itself. See the "Multi-file edits" section
+   below for the full API, the import pattern, and the gotchas.
 
 4. **Maintain `agenda/` throughout development.** Work items live in `agenda/`
    and their directory is their state. When you start a task, move it to
@@ -50,6 +60,26 @@ paragraph is evidence you have stopped reading it.
    Do this as part of the work, not as an afterthought — a completed task left
    in `todo/` is invisible to the next session and will be re-derived or
    redone. Read `agenda/README.md` for the full protocol.
+
+5. **Confirm you have adhered to the agenda system.** Before ending the session,
+   tell Type 0 which agenda items you moved, which you touched, and whether
+   any are left in an inconsistent state (e.g. work done but item still in
+   `todo/`, or item moved to `doing/` but work not finished). This is not a
+   self-grade — it is a checklist readback so Type 0 can catch drift before
+   it compounds across sessions.
+
+6. **Confirm you understand why multiedit is mandatory, not optional.** This is
+   separate from item 3 because knowing the rule and understanding the reason
+   are different failure modes. The reason: your built-in Read/Edit/Write tools
+   each carry hidden per-file state tracking that creates coupling between
+   reads and writes. Multiedit has no such coupling — it reads the file from
+   disk, holds it in memory, applies edits atomically, and writes back. That
+   means it cannot silently drop a write because a precondition was not met by
+   a different tool, which is the failure mode that has burned multiple sessions.
+   If multiedit itself fails (an import error, a non-unique marker, an ambiguous
+   block), fix the multiedit invocation — do not fall back to Edit/Write as a
+   workaround, because that reintroduces the coupling. The failsafe for a
+   genuinely broken multiedit is to tell Type 0.
 
 ## Where to start (session orientation)
 
@@ -408,26 +438,48 @@ Change `skill/`. Adding a reference doc means creating it under `skill/reference
 ## Multi-file edits
 
 `skill/references/multiedit.py` is a block-addressed batch read/write tool that
-ships with the skill. **Use it for both reading and writing when touching more
-than one file** instead of repeated individual Edit calls. Fifteen edits cost
-fifteen round trips; one multiedit costs one.
+ships with the skill. **Use it for ALL file reads and writes in this repo** —
+not just multi-file batches. A single-file read is a batch of one. A single-file
+edit is a batch of one. The built-in Read, Edit, and Write tools are not to be
+used; see session-start item 3 for why.
 
-**Do not mix multiedit reads with Edit-tool writes.** The Edit tool requires its
-own Read-tool call per file before it will accept an edit. Reading via multiedit
-does not satisfy that requirement, so falling back to Edit after a multiedit read
-forces re-reading every file, doubling the token cost of every change. One Bash
-call running a multiedit Python script replaces N Read calls + N Edit calls.
+### Why multiedit exists
 
-**Read** (CLI, one Bash call, prints block-addressed content):
+The built-in Edit tool carries hidden state: it requires a prior Read-tool call
+on the same file before it accepts a write. This creates an invisible coupling
+between reads and writes that fails silently when they come from different
+sources. If you read a file via multiedit or Bash and then call Edit, Edit
+rejects the write — "File has not been read yet" — because its internal tracker
+never saw the read. The only recovery is re-reading the file through the Read
+tool, which doubles the token cost of every change.
+
+Multiedit has no such coupling. It reads from disk, holds content in memory,
+validates edits against what it read, and writes atomically. All edits in a
+batch succeed together or none write — no half-changed tree to reconstruct.
+
+### Reading files
+
+One Bash call, prints block-addressed content with `idx:subidx` headers:
 ```
 python3 skill/references/multiedit.py read --granularity 10 file1.md file2.md
 ```
 
-**Write** (Python API via Bash, atomic, all edits land or none do):
+`--granularity N` controls how many lines per block. Each block gets a header
+like `a|idx:0|subidx:3|lines:31-->40|a`. These addresses are stable within a
+batch — inserting into block 3 does not renumber block 7, unlike line numbers.
+
+### Writing files
+
+Python API via Bash. The import pattern has a required step for Python 3.11
+compatibility — `sys.modules` registration before `exec_module`:
+
 ```python
+import sys
 from importlib.util import spec_from_file_location, module_from_spec
 spec = spec_from_file_location("multiedit", "skill/references/multiedit.py")
-mod = module_from_spec(spec); spec.loader.exec_module(mod)
+mod = module_from_spec(spec)
+sys.modules["multiedit"] = mod  # REQUIRED: Python 3.11 dataclass __set_name__
+spec.loader.exec_module(mod)
 
 me = mod.MultiEdit(granularity=10)
 me.read("skill/references/executor.md", "skill/references/chunks.md")
@@ -436,9 +488,63 @@ me.edit(1, 5, start="marker line", text="replacement line\n")
 me.apply()
 ```
 
-`edit(file_idx, block_idx, start=, end=, text=)`: `start` and `end` are marker
-strings locating the range within the block; `text` replaces everything between
-them. `apply()` writes all staged edits atomically.
+**Without the `sys.modules` line, Python 3.11 raises `AttributeError:
+'NoneType' object has no attribute '__dict__'`** during dataclass processing.
+This is not optional.
+
+### The `edit()` API
+
+`me.edit(file_idx, block_idx, start=, end=, text=, mode=, end_subidx=)`
+
+- `file_idx`: 0-based index into the files passed to `me.read()`, in order.
+- `block_idx`: the `subidx` from the read output.
+- `start`: a string that must appear exactly once in the block (or in the range
+  `block_idx` through `end_subidx` if `end_subidx` is set). This is where the
+  replacement begins.
+- `end` (optional): a string marking where the replacement ends. Can be in the
+  same block or a later block (cross-block spans are supported).
+- `end_subidx` (optional): limits the search for `end` to blocks up through this
+  subidx. Use when the end marker is not unique across all blocks.
+- `text`: the replacement content.
+- `mode`: `"consume"` (default) replaces the marker lines themselves along with
+  everything between them. `"preserve"` keeps both marker lines and replaces
+  only what is between them.
+
+`me.apply()`: writes all staged edits atomically. If any edit fails validation
+(non-unique marker, missing marker, overlapping edits), nothing is written.
+
+### Internal data structures (for debugging)
+
+- `me.files`: dict keyed by filepath to file content string.
+- `me.blocks`: dict keyed by `(file_idx, subidx)` tuples to `_Block` dataclass
+  objects. Each block has `.char_start`, `.char_end`, `.start_line`, `.end_line`.
+- Content of a block: `me.files[path][block.char_start:block.char_end]`.
+
+### Common failure modes and fixes
+
+**"Non-unique start marker"**: The `start` string occurs more than once in the
+target block(s). Fix by including more surrounding context in the marker string
+to make it unique — a whole line or two rather than a fragment. Never switch to
+Edit as a workaround.
+
+**"Marker not found"**: The string is not in the block you specified. Likely the
+block index is wrong — re-read the file to see current block assignments, since
+earlier edits in the same session may have shifted content.
+
+**`AttributeError: 'NoneType' object has no attribute '__dict__'`**: Missing the
+`sys.modules["multiedit"] = mod` line. See the import pattern above.
+
+**Edit tool says "File has not been read yet"**: You read via multiedit but tried
+to write via Edit. This is the exact failure mode multiedit exists to prevent.
+Do not re-read through the Read tool to "fix" it — use `me.edit()` and
+`me.apply()` instead.
+
+### What multiedit does NOT replace
+
+- `mv`, `cp`, `mkdir`, `rm` for file management — these are fine in Bash.
+- `grep`, `sha256sum`, `wc` for inspection — these are fine in Bash.
+- The Glob and Grep tools for searching — these do not read or write file content.
+- Running scripts, tests, and build commands in Bash.
 
 ## Tests
 
