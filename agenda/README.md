@@ -52,14 +52,8 @@ was written because this section had gone stale on every bucket at once.*
 **Blocked (0)** — the directory does not currently exist. Create it when
 something lands there.
 
-**Todo (3)** — one live item and two demoted ones.
+**Todo (2)** — both demoted; nothing here is urgent.
 
-- `WO-17` **P1** — recursive contract decomposition via sub-agents. No longer
-  blocked: the specification was recovered 2026-08-30. Design-phase recursion
-  applied to each contract until every leaf is axiomatic, inline or delegated,
-  terminated by an axiom test plus a depth bound. Lands in
-  `skill/references/design_phase.md`. **This is the work.** The other two are
-  parked below it.
 - `WO-04` **P3** — wash cycle interruption, staleness and resume. An interrupted
   cycle stays `state: "washing"` forever and reads identically to a live one, so
   an open record is not evidence that a gate was passed.
@@ -75,10 +69,12 @@ is written by the same `cmd_start` path in both modes and so is not backup-only,
 while WO-05's aggregate reader lost most of its subject and its AAR trigger never
 depended on wash mode at all.
 
-**Done (22)** — `ls agenda/done/` is the list, and each file records its own
-outcome. WO-01 to WO-03, WO-06 to WO-16, WO-18 to WO-22, plus the batch
-read/write helper (fulfilled by `multiedit.py`), the one-shot wash switch, and
-the agenda index consistency pass that produced this section.
+**Done (23)** — `ls agenda/done/` is the list, and each file records its own
+outcome. WO-01 to WO-03 and WO-06 to WO-22, plus the batch read/write helper
+(fulfilled by `multiedit.py`), the one-shot wash switch, and the agenda index
+consistency pass that produced this section. WO-17 shipped 2026-08-30 as step 6
+of the Phase 0 protocol — read its outcome note before reading the work order
+under it, which decomposes "contracts" that do not exist until Phase 1.
 Read the file before assuming an item left nothing behind — several record
 follow-on constraints, and WO-21's header records a specification Type 0
 corrected in session.

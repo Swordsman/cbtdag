@@ -176,6 +176,8 @@ This is how "if a mechanism exists in the spec, it exists in the walkthrough" st
 
 ## Where this sits in Phase 0
 
+Sub-specs produced by design recursion take companions too, but only where they are terminal: required at the leaves, because those are what a worker builds from, and optional at intermediate levels their own children supersede. See `design_phase.md` → step 6.
+
 Companions are written after their prose documents and before the exit gate. Their integrity reports are part of the mechanical validation that must come back clean **before** the wash runs — they are deterministic checks, and a wash is for what no check can enumerate. See `design_phase.md` steps 4 and 5.
 
 `design_suite_check.py` computes every count in the integrity report, plus the node/section correspondence and the cross-document coverage rules. Run it; do not hand-tally a companion.

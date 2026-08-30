@@ -214,7 +214,68 @@ It reports unsafe references, orphaned definitions, circular dependencies, unmar
 
 So: fix everything the checks find, get them clean, and only then run the wash.
 
-### 6. Multi-model QA — optional
+### 6. Decompose recursively — optional
+
+Everything above produces a flat suite: the spec names components and the boundaries between them, and Phase 1 turns those boundaries into contracts. For most projects that is the right granularity and this step does not run. It runs when a boundary's far side is too large for one worker to implement without first inventing an architecture for it.
+
+That decomposition happens either way. The only question is whether it happens here, on the record, or inside a worker's head at build time — where nothing specifies it, nothing verifies it, nothing records it, and no other agent can see it.
+
+**What it operates on.** Boundaries in the design spec, not contracts. Contracts do not exist yet; Phase 1 §4.1 mints them from DAG edges. Recursing here means Phase 1 sees the internals as components in their own right and assembles a deeper DAG from them, with no special handling on its side.
+
+Controlled by `design.recursion` (`off` by default) and `design.recursion_depth_limit` in the manifest. See `manifest.md` → Design recursion.
+
+#### The axiom test
+
+A boundary is **axiomatic** — terminal, needing no further decomposition — when a competent worker can implement it from its specification alone, without breaking it into sub-problems first. Two operational tests, both of which must hold:
+
+- **Single responsibility.** It describes one thing, not several composed. "Does X and also Y" is not axiomatic.
+- **Bounded scope.** A worker can hold the whole problem at once and implement it correctly without planning an internal architecture. If it needs its own architecture, it is not axiomatic.
+
+**Who applies it matters more than the test does.** Never the agent that produced the decomposition. In inline mode the main design thread applies it to each child it has just written; in delegated mode the main thread applies it to what the sub-agent returned. This is the same principle the wash is built on: nothing certifies its own completion. The operator outranks the test in both directions — a boundary the operator calls axiomatic is axiomatic, and one they send back gets decomposed whatever the test said.
+
+#### What stops the recursion
+
+Three mechanisms, in precedence order:
+
+1. **The axiom test**, applied by the level above. Most boundaries pass within one or two levels. The design phase already produces components at a natural granularity, so this is refinement, not pulverisation.
+2. **The depth bound.** `design.recursion_depth_limit`, default 3. Hitting it stops that branch and flags it for human review rather than continuing silently. Reaching it is diagnostic, not routine: a boundary that wants four levels is usually misspecified at the parent.
+3. **The operator**, at any point, in either mode.
+
+#### The two modes
+
+`design.recursion` selects one. Both emit the same artifacts; they differ in who does the work and how much of it runs in parallel.
+
+**Inline.** The main design thread handles each boundary in turn, one at a time, each producing its own sub-suite before the next begins. Lower coordination cost, no cross-agent consistency problem, and the whole recursion stays in one context where the parent design is already loaded. Right for a manageable number of boundaries; costs sequential time and context length.
+
+**Delegated.** One sub-agent per boundary, each decomposing independently, with the main thread supplying guidance and verifying every result. Higher throughput on a large set. The cost is a verification obligation inline mode does not carry: sub-agents cannot see each other, so the main thread must check that their decompositions are consistent **with each other** and with the parent design, not merely individually sound. Two sub-agents can each return a defensible decomposition that name the same concept differently, or split a shared responsibility twice, or assume opposite sides of a convention the parent left implicit. Catching that is the main thread's job and it is not optional — it is the whole price of the mode.
+
+#### What each level emits
+
+| Artifact | Contents |
+|---|---|
+| Sub-spec | The boundary's internal architecture and mechanisms. Document 2, scoped to one component. |
+| Sub-boundaries | The interfaces between the components it decomposes into. Phase 1 turns these into contracts exactly as it does top-level ones. |
+| Axiom inventory | Every terminal boundary at this level, each with one sentence saying why it is terminal. |
+
+An abbreviated suite is correct here. A sub-spec whose subject fits in a few hundred lines does not need its own scenarios or walkthrough: those validate a whole-system design against intent, and at this scale the parent's already do. What it does need is the mechanical validation of step 5 over its own content.
+
+**CHL companions** are required for the sub-specs at the leaves, because those are what a worker will build from and the companion's job is to catch what its source got wrong. Optional at intermediate levels, which their own children supersede.
+
+#### Where it re-enters the protocol
+
+Each level is a design activity, so each level runs steps 4 and 5 over its own artifacts before the level above accepts it — cross-document consistency, then the mechanical checks, clean, before any wash.
+
+The wash follows the mode. Inline: one cycle per decomposition, scoped to that level's artifacts. Delegated: each sub-agent washes its own decomposition, and the main thread washes the **composition** of all of them at the parent level. The composition is where cross-agent inconsistency lives and no child's cycle covers it. Governed by `wash.design`, as everything else in this phase is.
+
+#### Relation to recursion elsewhere in the protocol
+
+**`chunks.md` → Recursive chunks decomposes the build, not the design.** An assembled DAG splits into sub-chunks executed as sub-DAGs, with a frozen boundary contract as the recursion invariant. That recursion runs on a DAG that already exists; this one produces a deeper DAG for it to run on. They compose without either needing to know about the other, and a project that uses design recursion naturally yields chunks with sub-chunks that the existing execution machinery handles unmodified.
+
+**"Black box" means two different things at the two phases, and both are correct.** Design recursion *opens* a box to give it internal structure. Execution-phase isolation *closes* it, so a worker sees its own contract and nothing else. Keep the two uses apart in writing — they do not conflict, but the shared phrase invites a reader to think they do.
+
+**Hypergranularity is the property; this is the operation that produces it.** `chunks.md` → Why recursion resolves the granularity tension already carries the doctrine: coarse frozen boundaries buy parallelism, arbitrarily fine provisional contracts inside them buy diagnosis and reuse, and the expensive thing was never fine-grainedness but freezing. That argues for a finely composed structure without saying how one is arrived at. This step is how — and it is why the fineness costs little, since everything below a frozen boundary is provisional by construction.
+
+### 7. Multi-model QA — optional
 
 **Strictly optional, and not for most projects.** Raise it only where the project is high-priority or complex enough to be worth the cost. Do not offer it by default, and do not treat a project's ordinary importance to its owner as meeting the bar — every project matters to whoever asked for it, which is exactly why that cannot be the test.
 
@@ -227,7 +288,7 @@ Review → fix → re-review, until findings converge toward zero.
 
 External review is more token-efficient than self-review in a long context window, which is the practical argument as much as the correctness one: a fresh reader with the suite and nothing else costs less and sees more than the same context re-reading itself. taskdagger has no built-in multi-model dispatch — the `deepseek-api` skill and the drone/pilot pattern are the usual plumbing.
 
-### 7. Exit gate
+### 8. Exit gate
 
 When you believe the suite is complete, don't take your own word for it and don't hand the job to the user either.
 
@@ -256,6 +317,16 @@ design/
   archive/
 ```
 
+Where step 6 ran, each decomposed boundary gets a directory carrying the same versioning convention, nested to mirror the recursion:
+
+```
+design/components/
+  <boundary-id>/
+    spec_v0.4.2.md           spec_chl_v0.4.2.md
+    axioms_v0.4.2.md
+    components/              # the next level down, same shape
+```
+
 Split the spec across several files under `design/` when the project is large or modular — updating one file without touching the others, and reducing the blast radius of a corrupted or lost file, are both worth the extra structure. A single `spec.md` is fine for a small, git-versioned project. Drag superseded versions into `design/archive/` before overwriting.
 
 ## Validating an existing suite
@@ -267,7 +338,7 @@ If the user arrives with design documents already written:
 3. Check what exists against its Contains / Does-NOT / Rules above, and against Rule 1 and Rule 2 below
 4. Look for: ambiguities, missing decisions, contradictions, implicit assumptions, incomplete interface definitions, unaddressed error cases
 5. Write the missing documents. The mission is written first even when the spec already exists — if the spec turns out not to implement what the mission describes, that mismatch is the most valuable thing this phase will find
-6. Run steps 4 through 7 in full
+6. Run steps 4 through 8 in full
 
 Do not proceed to DAG assembly on a flawed, incomplete, or absent design suite. This is not optional.
 
@@ -284,6 +355,7 @@ The design phase is complete when:
 - The suite satisfies Rule 1 (zero semantic loss) and Rule 2 (standalone reconstructability)
 - Cross-document consistency checks and every CHL integrity report are clean
 - Multi-model QA, if it was used at all, has converged
+- Design recursion, if it was used at all, has terminated: every leaf boundary is in an axiom inventory, and no branch was left sitting at the depth bound without human review
 - The wash has run clean
 - The user has confirmed it's complete
 

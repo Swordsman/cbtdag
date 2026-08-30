@@ -93,6 +93,7 @@ If only Type 1 available: use separate conversations per large task to avoid con
 - **Readiness predicates**: `parallel_ready` (all incoming contracts frozen), `sequential_ready` (all upstream tasks done), `hybrid` (both). Full spec: `state.md`.
 - **Design suite**: the six documents Phase 0 produces. Irreplaceable source of truth; everything else derives from it. The mission is authoritative for intent and the spec for mechanism — those two are what Phase 1 reads. Scenarios, the walkthrough and the CHL companions validate them and introduce nothing. Full spec: `design_phase.md`, `design_suite_chl.md`.
 - **CHL companion**: formal structural companion to a prose document — every statement an addressable node, dependencies in adjacency matrices, an integrity report whose defect counts must be zero. Named for the Curry–Howard–Lambek correspondence. Validates its source: a claim it cannot represent is an ambiguity in the source. Full spec: `design_suite_chl.md`.
+- **Axiomatic boundary**: a design-spec boundary terminal under the axiom test — one responsibility, and small enough that a worker implements it without first inventing an internal architecture. What design recursion bottoms out at, and never judged by the agent that produced the decomposition. Optional, `off` by default. Full spec: `design_phase.md` → step 6.
 - **Semantic conventions**: authoritative domain interpretations (signs, units, orientations) declared in the design spec, carried in `metadata.conventions`, injected into every applicable work order. Defense against the stealth anti-symmetry failure class. Full spec: `design_phase.md`, `work_order_template.md`.
 
 ## Reference files
@@ -101,7 +102,7 @@ All files in `references/` are AI-optimized. Load only what's needed for the cur
 
 | File | Content | Load when |
 |---|---|---|
-| `design_phase.md` | Design conversation protocol, the six-document suite, suite validity, completion criteria | Phase 0 |
+| `design_phase.md` | Design conversation protocol, the six-document suite, recursive boundary decomposition, suite validity, completion criteria | Phase 0 |
 | `design_suite_chl.md` | CHL companions: node model, gloss grammar, adjacency matrices, integrity report | Phase 0, writing or validating a companion |
 | `design_suite_check.py` | Validates a design suite: companion integrity, node/section correspondence, coverage, staleness | Phase 0, before the wash (don't load source into context) |
 | `orchestrator.md` | DAG assembly procedure, output schema, validation | Phase 1 |

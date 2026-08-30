@@ -1,6 +1,49 @@
 # WO-17 — Recursive contract decomposition via sub-agents (design phase)
 
 **Priority:** P1
+**Status:** Done
+**Completed:** 2026-08-30
+
+## Outcome
+
+Shipped as **step 6 of the Phase 0 protocol**, `skill/references/design_phase.md`, optional and `off` by default. The former steps 6 and 7 became 7 and 8; the only external citations were to "steps 4 and 5", which did not move.
+
+**One correction to the specification below.** It is written throughout as decomposing *contracts*, but contracts do not exist during Phase 0 — `orchestrator.md` §4.1 mints them from DAG edges in Phase 1. The shipped text therefore decomposes **spec boundaries**, and says so explicitly, because a reader sent looking for Phase 0 contracts finds none. Nothing else about the method changes: Phase 1 sees the internals as components in their own right and assembles a deeper DAG with no special handling.
+
+### What landed where
+
+- `design_phase.md` step 6 — the method: the axiom test, who applies it, the three termination mechanisms, both modes with their trade-offs, the artifact table, the re-entry into steps 4 and 5, the wash rule per mode, and the relation to execution-phase recursion.
+- `design_phase.md` "On disk" — `design/components/<boundary-id>/` layout, nested to mirror the recursion, same versioning convention as the top-level suite.
+- `design_phase.md` "Completion" — a recursion clause, so a branch parked at the depth bound cannot pass as finished.
+- `manifest.md` — `design.recursion` (`off` | `inline` | `delegated`) and `design.recursion_depth_limit` (3) in the schema, a `## Design recursion` section, and a validation rule. Deliberately **no environment-profile row**: whether a project's boundaries need sub-decomposition is a fact about its architecture, not about dev-versus-CI, and a profile row would have implied otherwise.
+- `chunks.md` — a disambiguating paragraph at the end of Recursive chunks. Design recursion produces the DAG; chunk recursion runs it. No duplication of either.
+- `SKILL.md` — "Axiomatic boundary" in the vocabulary, and the `design_phase.md` routing row now names the method.
+- `design_suite_chl.md` — companions required for leaf sub-specs, optional at intermediate levels their children supersede.
+
+### The termination criterion, and why it is arranged this way
+
+The acceptance asked for a criterion that does not depend on an agent judging its own completion. The axiom test is a judgment, so the load is carried by **who** makes it: never the agent that produced the decomposition. Inline mode has the main thread test each child it just wrote; delegated mode has it test what came back. Same principle as the wash — nothing certifies its own completion — reached by a different mechanism, since a design decomposition has no machine that can own closure the way `washing_machine.py` does.
+
+The depth bound is the backstop for when that judgment is wrong anyway. It stops a branch and flags it; it never continues silently.
+
+### Verified
+
+- `python3 scripts/package_skill.py --check` — clean.
+- `python3 -m pytest tests/` — 164 passing.
+- The `manifest.md` schema block still parses as JSON with `design` present (it is hand-edited markdown, so this was worth checking rather than assuming).
+- Bundle rebuilt via the `skill-packaging` skill: 26 files, 139 KiB, `unzip -l` count matches the packager's tally. aimpack unavailable in this environment, so those outputs were skipped — expected, not a failure.
+
+### Left open
+
+`design/03-transport-congruity-and-hypergranular-composition.md` is working material and never packaged, so the shipped text cannot cite it. The hypergranularity relation is stated in the shipped doc against `chunks.md` → "Why recursion resolves the granularity tension", which already carries the doctrine. If `design/03` is ever promoted into the bundle, that paragraph is where it attaches.
+
+Nothing here has been exercised on a real project. The method is specified, not proven; the first project that turns it on is its first test.
+
+---
+
+## The work order as written
+
+**Priority:** P1
 **Source:** Operator direction, recovered 2026-08-30. The concept was originally
 described in a different session; this specification is derived from the
 operator's summary of it.

@@ -68,6 +68,10 @@ Override hierarchy: task/chunk metadata (hints) < manifest < CLI overrides.
       "mock_available": true
     }
   },
+  "design": {
+    "recursion": "off|inline|delegated",
+    "recursion_depth_limit": 3
+  },
   "wash": {
     "design": true,
     "blueprint": true,
@@ -139,6 +143,7 @@ Before execution, validate manifest against DAG:
 - `chunk_gate: stub` requires `stub_generation.enabled: true` — stubs cannot gate what is not generated
 - `wash.machine_path` resolves to a real file when any wash phase is enabled — workers may be elsewhere and cannot resolve skill-relative paths
 - `wash.blueprint` enabled when the DAG contains contracts that will be frozen (disabling it is a deliberate choice to freeze unswept interfaces)
+- `design.recursion_depth_limit` ≥ 1 when `design.recursion` is not `off` — a bound of zero disables the thing it is bounding
 
 ## Chunk gate
 
@@ -153,6 +158,22 @@ Before execution, validate manifest against DAG:
 `contract` is the default because it unlocks the most parallelism and matches the common case — the Dragonglass PoC ran both pools concurrently on frozen contracts alone. `stub` is the natural choice when `enforced` mode is generating stubs anyway. `verified` is for builds where no consumer should start until the producer is proven correct.
 
 The completion report records which gate each consuming chunk entered on. See `executor.md` → Chunk gate.
+
+## Design recursion
+
+`design.recursion` controls whether Phase 0 decomposes its own boundaries before handing the suite to DAG assembly. Default `off`. See `design_phase.md` → step 6 for the method, the axiom test and what each level emits.
+
+| Value | Meaning |
+|---|---|
+| `off` | **Default.** Phase 0 produces a flat suite. Right for most projects — the design phase already lands components at a workable granularity. |
+| `inline` | The main design thread decomposes each oversized boundary in turn, one at a time. Lower coordination cost, whole recursion in one context, sequential. |
+| `delegated` | One sub-agent per boundary, decomposing in parallel. Higher throughput, and it obliges the main thread to verify that independent decompositions are consistent with each other, not merely each sound on its own. |
+
+`design.recursion_depth_limit` (default 3) bounds how deep the recursion may go. Hitting the bound stops that branch and flags it for human review; it never continues silently. Reaching it should be read as a signal that the boundary is misspecified at the parent, not as a normal outcome.
+
+**This is a project-level decision, not an environment-level one**, which is why it has no row in the environment profiles above. Whether a project's boundaries need sub-decomposition is a fact about the project's architecture and does not change between development, production and CI.
+
+Validation: `recursion_depth_limit` must be at least 1 when `recursion` is not `off`, and `wash.design` should stay on when recursion is enabled — each level produces new design artifacts, and turning the gate off means entering DAG assembly on sub-specs nothing swept.
 
 ## Wash configuration
 
