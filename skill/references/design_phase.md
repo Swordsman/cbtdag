@@ -204,19 +204,20 @@ aimpack pack --timestamps --checksum sha256 --author "<names>" \
 
 ### 4. Recursive decomposition
 
-After the suite is written, the spec names components and their contracts. For
-systems beyond a certain complexity, some of those contracts are too large for a
-single worker to implement without further breakdown. This step makes that
-breakdown explicit rather than leaving it to the worker.
+The project is the first contract. The mission defines its external interface;
+the spec describes what is inside the box. The design conversation that produced
+the suite was the first decomposition: it opened the project-level black box and
+named its components.
 
-#### The project as the starting contract
+Now decompose each component the same way — layer by layer, top down, until
+every leaf is either axiomatic (a worker can implement it directly) or satisfied
+by prior art (an existing implementation matches the contract). This is not
+conditional on complexity. A simple project terminates in one level; a complex
+one takes several. The method is the same either way.
 
-The project itself is the first contract — the mission defines its external
-interface, the spec describes what is inside the box. The design conversation
-that produced the suite was the first decomposition: it opened the project-level
-black box and named its components.
+#### At each level
 
-Now examine each component contract and ask two questions:
+For every contract that is not yet terminal, ask two questions:
 
 1. Does something already exist that satisfies this contract? (A package, a
    public repo, a local project, a library — any existing implementation whose
