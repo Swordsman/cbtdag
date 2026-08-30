@@ -49,6 +49,12 @@ SKILL.md                                  141     24     40      3     28    11
 Reproduce it: the script is in the session that wrote this file; re-derive by
 classifying each non-blank line as fence / table / header / list / prose.
 
+**The table is a 2026-08-23 snapshot and `wash.md` has since moved.** The
+one-shot rewrite (`505bb3a`, 2026-08-30) took it from 165 lines to 213, so the
+"93 prose to 4 fence" figure below is stale as a number. The finding is not: the
+registers are still unrelated across the three extremes. Re-derive before
+quoting a digit.
+
 **Read the extremes.** `wash.md` is 93 prose lines against 4 fence lines —
 essentially an essay. `executor_impl.md` is 1 prose line against 149 fence lines
 — essentially a program. `state.md` is 4 prose against 63 table. These three sit

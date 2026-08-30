@@ -43,91 +43,79 @@ flight.
    recorded as cancelled and why. The record is the point.
 
 ## Current state
-
-**Blocked (1)** — needs Type 0
-
-- `WO-17` recursive black-box design to axioms. **Specification missing**; it was
-  described in a session that was not recovered. `CLAUDE.md` nags about this every
-  session. Do not implement it from its title.
+*Counts and item names verified 2026-08-30 against the directories themselves.
+`tests/test_agenda_readme.py` fails if this section drifts from them again — it
+was written because this section had gone stale on every bucket at once.*
 
 **Doing (0)** — nothing claimed.
 
-**Done (12)**
+**Blocked (0)** — the directory does not currently exist. Create it when
+something lands there.
 
-- `WO-03` precedence between conventions and contracts. Frozen contract wins;
-  conventions govern where no contract speaks; labels constrain nothing.
-- `WO-06` worker loss and executor durability. Checkpoint commits, unreported-worker
-  recovery, compaction guidance in `executor.md`; ephemeral strategy in `state.md`;
-  lost-worker detection in `distributed_execution.md`.
-- `WO-08` runtime dependency closure gets an owner. Phase 1.5 is optional for
-  planning and not optional before a build.
-- `WO-10` sanctioned executor intervention. Four conjunctive conditions plus
-  mandatory recording of executor authorship.
-- `WO-11` wash budget, scope injection, washer identity, pool widening. All six
-  defects addressed in `washing_machine.py`. Merged via PR #8, 2026-08-24.
-- `WO-12` adversarial verification. No-peeking split between implementer and test
-  author documented in `executor.md`, test-authoring brief in
-  `work_order_template.md`, authorship distinction in `SKILL.md`.
-- `WO-13` six orchestration rules in `executor.md`. See its outcome note before
-  starting WO-06 — the harness-status rule expects WO-06's durability protocol
-  to sit beside it.
-- `WO-14` rescue and preserve the AAR corpus. Both halves complete 2026-08-08.
-- `WO-15` three CLI state-machine bugs. Freeze/break symmetry, chunk rollup
-  cross-reference, tier filtering on `ready`. `verify-state` command added.
-  16 regression tests.
-- `WO-16` drone/pilot pattern. `drone_execution.md` added to the bundle; wired
-  into `SKILL.md`, `work_order_template.md`, `manifest.md`, `executor.md`.
-- `WO-18` integration must gate completion. Integration gate in `executor.md`,
-  per-pool verification in `chunks.md`, integration placement in `orchestrator.md`,
-  `verification_coverage` in `aar.md`.
-- `WO-21` multi-document design suite. Shipped 2026-08-23. Phase 0 now produces
-  six documents; `design_suite_chl.md` and `design_suite_check.py` are new in the
-  bundle. Type 0 corrected the specification in session — read the done file's
-  header before assuming the work order below it is current.
+**Todo (3)** — start here.
 
-**To consider (8)** — five added 2026-08-23/24 from Type 0 direction
+- `WO-17` **P1** — recursive contract decomposition via sub-agents. No longer
+  blocked: the specification was recovered 2026-08-30. Design-phase recursion
+  applied to each contract until every leaf is axiomatic, inline or delegated,
+  terminated by an axiom test plus a depth bound. Lands in
+  `skill/references/design_phase.md`.
+- `WO-04` **P2** — wash cycle interruption, staleness and resume. An interrupted
+  cycle stays `state: "washing"` forever and reads identically to a live one, so
+  an open record is not evidence that a gate was passed.
+- `WO-05` **P2** — consume wash records; trigger AARs at milestones. Records are
+  written and never read; AARs are specified and never emitted. Do this before
+  the next real build — it is what makes the *next* corpus readable.
 
-- **Brownfield adoption.** Running taskdagger against a codebase that already
-  exists. The largest of these and the one that unlocks dogfooding: extracted
-  contracts are descriptive where frozen ones are prescriptive, so they need a
-  maturity state that cannot be silently promoted.
+**Read this before starting either wash item.** Both were written against the
+multi-pass cycle, and one-shot is now the default — see
+`agenda/done/oneshot-wash-primary.md`. WO-04's orphan-record problem survives the
+change unaltered, because a one-shot cycle that never reaches `load` leaves
+exactly the same open record; only its resume-the-accumulator requirement is
+multi-pass-specific. WO-05's slot C drainage and AAR trigger survive; its
+pass-count and yield-shape aggregates now describe the backup path rather than
+the default one, which lowers their value without removing it.
+
+**Done (22)** — `ls agenda/done/` is the list, and each file records its own
+outcome. WO-01 to WO-03, WO-06 to WO-16, WO-18 to WO-22, plus the batch
+read/write helper (fulfilled by `multiedit.py`), the one-shot wash switch, and
+the agenda index consistency pass that produced this section.
+Read the file before assuming an item left nothing behind — several record
+follow-on constraints, and WO-21's header records a specification Type 0
+corrected in session.
+
+**To consider (9)** — the problem is real, the shape is not settled. Do not
+implement from a title.
+
+- **Brownfield adoption.** taskdagger against a codebase that already exists. The
+  largest of these and the one that unlocks dogfooding: extracted contracts are
+  descriptive where frozen ones are prescriptive, so they need a maturity state
+  that cannot be silently promoted.
+- **The shipped documents are optimised for neither reader.** Peers in one
+  reference directory sit in unrelated registers — `wash.md` is essentially an
+  essay, `executor_impl.md` essentially a program, `state.md` essentially a
+  table — and nothing says which form a reference document should take. The two
+  readers are tangled inside each document, so separating them comes before any
+  question of two versions.
 - **S-expression DAGs**, optionally executable. Collides with WO-09 — the
   contract hash must be defined over the canonical form before that recipe is
   pinned, not after.
-- **The shipped documents are optimised for neither reader.** Measured: `wash.md`
-  is 93 prose lines to 4 of code, `executor_impl.md` is 1 to 149, `state.md` is 4
-  prose to 63 table — peers in one directory, three unrelated registers, no rule
-  saying which form a document takes. The two readers' content is tangled inside
-  each document, so separating them comes before any question of two versions.
-  The s-expression item is the same complaint in the data layer.
 - **Modularity principle + a tracked file index.** The modularity half largely
   restates existing doctrine less precisely; the index half is new, and is the
   bridge between greenfield and brownfield.
-- **A batch read/write helper.** Both halves already work as one-call idioms; what
-  is missing is atomicity, dry-run, drift detection and failure reporting. The
-  strong version consumes the work-order Files table directly — hashes, ranges,
-  anchors — which makes a work order executable rather than hand-read.
-- Cross-session knowledgebase mechanism. Intent settled, mechanism open; the
-  obvious implementation is known to be wrong.
-- A general repo-state convention + workspace setup check. Generalises this
+- **Cross-session knowledgebase mechanism.** Intent settled, mechanism open; the
+  obvious implementation is known to be wrong. WO-05 is its first concrete step.
+- **A general repo-state convention + workspace setup check.** Generalises this
   directory beyond taskdagger. Blocked on two cheap decisions — the bucket set,
   and where the convention lives — both expensive to change later.
-- Work orders that cite the spec by section. Now possible because WO-21 gave the
+- **Work orders that cite the spec by section.** Possible now that WO-21 gave the
   spec addressable section numbers; whether it is worth doing turns on a
   worker-autonomy question, not a formatting one.
-
-**Todo (8)** — start here. Suggested order:
-
-1. **WO-01 + WO-02 together** — they overlap at the freeze gate. WO-01 checks the
-   contract as written; WO-02 adds the one check that requires reaching outside
-   it.
-2. **WO-05** before the next real build — it is what makes the *next* corpus
-   readable.
-
-The rest are prioritised in-file. WO-04 (wash interruption) is the remaining P1
-carrying operator direction. WO-20 asks a doctrine question the Dragonglass build
-side-stepped and the completion report flagged: whether `spec-only` mode waives
-the chunk gate.
+- **Prewash prompt redactions.** Four sentences dropped from the original prompt
+  in `799d31c`, kept as remerge candidates if the shipped version underperforms.
+  Prewash is multi-pass-only since the one-shot switch, which lowers the stakes.
+- **Rename `taskdagger-cli.py` to an importable module name.** The hyphen forces
+  every programmatic consumer through an `importlib` dance. Small, and it touches
+  the symlink the packager validates.
 
 ## Where the rest lives
 

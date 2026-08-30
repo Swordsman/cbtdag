@@ -34,8 +34,11 @@ paragraph is evidence you have stopped reading it.
    files in this repo. Do not use Bash file I/O (`cat`, `sed`, `awk`, `echo >`,
    heredocs writing to files) as a workaround — that is the exact circumvention
    path that makes the rule necessary. Multiedit now has CLI subcommands for
-   file management (`mv`, `cp`, `rm`, `mkdir`) and inspection (`grep`, `hash`,
-   `wc`), so those no longer require Bash either. See the "Multi-file edits"
+   file management (`mv`, `cp`, `rm`, `mkdir`, `new`) and inspection (`grep`,
+   `hash`, `wc`), so those no longer require Bash either. `new` is how a file
+   gets created — it was added 2026-08-30 because every other write path needs
+   the file to already exist, and that gap was the last standing excuse for
+   reaching for the Write tool. See the "Multi-file edits"
    section below for the full CLI and API.
 
 4. **Maintain `agenda/` throughout development.** Work items live in `agenda/`
@@ -389,10 +392,12 @@ Two things to preserve when editing it:
 
 - **The agent being washed never decides when the wash ends.** Any change that
   lets it infer completion — from a trend, a threshold, a pass count — defeats
-  the design. Only consecutive genuinely-empty passes terminate a cycle
-  (`wash.closure_confidence`, default 2) — and a non-closing empty pass must stay
-  worded exactly like any other continuing pass, or the contrast gives the
-  criterion away. The manifest key and `--confidence` flag are opaque on purpose:
+  the design. In multi-pass mode, only consecutive genuinely-empty passes
+  terminate a cycle (`wash.closure_confidence`, default 2) — and a non-closing
+  empty pass must stay worded exactly like any other continuing pass, or the
+  contrast gives the criterion away. One-shot mode, the default since
+  2026-08-30, closes on the first `load`; the machine still owns closure, which
+  is the property both modes exist to protect. The manifest key and `--confidence` flag are opaque on purpose:
   both are agent-visible surfaces, and a descriptive name is the leak. Keep the
   semantics in the operator notes and here, nowhere else.
 - **The phrasing rules in `compose_question` are load-bearing, not stylistic.**
@@ -523,6 +528,7 @@ python3 skill/references/multiedit.py mv  SRC DST
 python3 skill/references/multiedit.py cp  SRC DST       # copies directories recursively
 python3 skill/references/multiedit.py rm  PATH [PATH...] # removes directories recursively
 python3 skill/references/multiedit.py mkdir PATH [PATH...]  # always -p
+python3 skill/references/multiedit.py new PATH [--force] < content  # from stdin
 ```
 
 ### Inspection subcommands

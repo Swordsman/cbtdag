@@ -32,6 +32,8 @@ CLI:
     python3 multiedit.py cp    SRC DST
     python3 multiedit.py rm    PATH [PATH...]
     python3 multiedit.py mkdir [-p] PATH [PATH...]
+    python3 multiedit.py new   PATH [--force]  < content
+
     python3 multiedit.py grep  PATTERN [PATH...] [-C N]
     python3 multiedit.py hash  PATH [PATH...]
     python3 multiedit.py wc    PATH [PATH...]
@@ -501,6 +503,31 @@ def _cmd_mkdir(args) -> int:
     return 0
 
 
+def _cmd_new(args) -> int:
+    """Create a file, body from stdin. Refuses to clobber unless --force.
+
+    Every other write path here needs the file to already exist: `edit` reads
+    before it writes. Without this, creating a file had no route through this
+    tool at all, which is the one gap that sent sessions back to the built-in
+    Write tool.
+    """
+    if os.path.exists(args.path) and not args.force:
+        print(f"multiedit new: {args.path} exists (use --force to overwrite)",
+              file=sys.stderr)
+        return 1
+    body = "" if sys.stdin.isatty() else sys.stdin.read()
+    try:
+        parent = os.path.dirname(os.path.abspath(args.path))
+        os.makedirs(parent, exist_ok=True)
+        _atomic_write(args.path, body)
+    except OSError as exc:
+        print(f"multiedit new: {exc}", file=sys.stderr)
+        return 1
+    lines = body.count("\n")
+    print(f"{args.path}: {lines} lines, {len(body)} bytes")
+    return 0
+
+
 def _cmd_grep(args) -> int:
     try:
         pattern = re.compile(args.pattern)
@@ -613,6 +640,11 @@ def main(argv: list[str] | None = None) -> int:
     mk = sub.add_parser("mkdir", help="create directories")
     mk.add_argument("paths", nargs="+")
 
+    nw = sub.add_parser("new", help="create a file, body from stdin")
+    nw.add_argument("path")
+    nw.add_argument("--force", action="store_true",
+                    help="overwrite an existing file")
+
     g = sub.add_parser("grep", help="search for pattern in files")
     g.add_argument("pattern")
     g.add_argument("paths", nargs="*")
@@ -633,6 +665,7 @@ def main(argv: list[str] | None = None) -> int:
         "cp": _cmd_cp,
         "rm": _cmd_rm,
         "mkdir": _cmd_mkdir,
+        "new": _cmd_new,
         "grep": _cmd_grep,
         "hash": _cmd_hash,
         "wc": _cmd_wc,

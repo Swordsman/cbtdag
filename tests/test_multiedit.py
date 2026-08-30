@@ -620,3 +620,47 @@ def test_import_without_sys_modules_hack():
     assert hasattr(m, "read")
     assert hasattr(m, "edit")
     assert hasattr(m, "apply")
+
+
+# ---------------------------------------------------- new (file creation)
+
+def test_new_creates_a_file_from_stdin(tmp_path):
+    target = tmp_path / "made.txt"
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "new", str(target)],
+        input="alpha\nbeta\n", capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    assert target.read_text() == "alpha\nbeta\n"
+
+
+def test_new_creates_missing_parents(tmp_path):
+    target = tmp_path / "a" / "b" / "made.txt"
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "new", str(target)],
+        input="x\n", capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    assert target.read_text() == "x\n"
+
+
+def test_new_refuses_to_clobber(tmp_path):
+    target = tmp_path / "made.txt"
+    target.write_text("original\n")
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "new", str(target)],
+        input="replacement\n", capture_output=True, text=True,
+    )
+    assert r.returncode == 1
+    assert target.read_text() == "original\n"
+
+
+def test_new_force_overwrites(tmp_path):
+    target = tmp_path / "made.txt"
+    target.write_text("original\n")
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "new", "--force", str(target)],
+        input="replacement\n", capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    assert target.read_text() == "replacement\n"
