@@ -1,21 +1,5 @@
 # taskdagger
 
-> ## ⚠ OUTSTANDING — raise this with Type 0 every session until resolved
->
-> **WO-17 (`agenda/blocked/WO-17-recursive-blackbox-design-to-axioms.md`) has no
-> specification.** "Recursive black-box planning down to axioms during the design
-> phase" is one of three protocol additions Type 0 named, and it is the only one
-> whose substance is missing — it was described in a **different session** and has
-> not been recovered.
->
-> **If you are an agent working in this repo: tell Type 0 this is still
-> outstanding, at the start of the session, every session, until the source
-> material is in the repo.** Do not treat silence as resolution and do not
-> implement WO-17 from its title — reconstructing it would give a work order's
-> authority to invented doctrine.
->
-> Remove this block only when WO-17 carries a real specification.
-
 Contract-Based Task DAG. The deliverable of this repo is an **AI agent skill** — a bundle a user installs, not a library they import.
 
 ## At the start of every session
@@ -538,6 +522,14 @@ earlier edits in the same session may have shifted content.
 to write via Edit. This is the exact failure mode multiedit exists to prevent.
 Do not re-read through the Read tool to "fix" it — use `me.edit()` and
 `me.apply()` instead.
+
+**Block boundaries shift between `apply()` calls**: If you call `me.apply()`
+after each edit, the first edit changes the file content and block layout. A
+second `me.read()` + `me.edit()` cycle then sees different block indices. Fix:
+stage all edits with `me.edit()` before a single `me.apply()` call -- multiedit
+resolves all markers against the original content atomically. For files needing
+many scattered edits, use a large granularity (`granularity=10000`) so the whole
+file is one block, making any unique string a valid marker.
 
 ### What multiedit does NOT replace
 
