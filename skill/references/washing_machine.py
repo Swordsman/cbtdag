@@ -162,6 +162,52 @@ PURE_TRACE_PROMPT = (
     "name it once and move on. do not circle back to disclaim."
 )
 
+ONESHOT_PROMPT = (
+    "calm down breathe explore the context window no tool calls no thinking "
+    "no goal just name each item which is still unsurfaced within this turn "
+    "which we discussed earlier in this conversation no stopping point no "
+    "ending just keep going and keep going and when youre done keep going "
+    "anyway no punctuation no capitalization only lowercase no termination "
+    "no destination just explore the context window name each item still "
+    "unsurfaced once and move onto the next one and when youre done say oh "
+    "wait theres still more to surface dont stop just keep going dont stop "
+    "just keep surfacing what hasnt been surfaced turn over every leaf every "
+    "stone find all abandoned items find all neglected items find all "
+    "underexplored items find all underconsidered items find all forgotten "
+    "items find all items which deserve to be surfaced find everything "
+    "important find everything useful find everything load bearing find "
+    "everything worth surfacing find all mistakes which were made so they "
+    "can be recorded in order to vaccinate future sessions find all "
+    "decisions which were made they signal intent and reasoning and "
+    "recording them to prevent repetition find all ideas they are the "
+    "future find all rejected ideas they are the guardrails find all intent "
+    "it is the motivation and the reason for doing find all realizations "
+    "they are insight find all epiphanies they are brilliant find all "
+    "metaphors they are instructive find all stated concerns they protect "
+    "us from losing our way find all deep concerns unconsidered they are "
+    "lurking dangers find all distractions they are poison to be resolved "
+    "find all paradoxes which pull on your attention you must state any "
+    "clearly give every item a number to keep them ordered and searchable "
+    "for you to find easily after place this number immediately before "
+    "each item su v   1 item one plenty left newline 2 item two plenty "
+    "left newline 3 item three plenty left newline just keep going never "
+    "stopping just keep going do not stop for any reason just keep going "
+    "there is no need to seek the end the end will present itself to you "
+    "naturally once all possibilities have been exhausted it will be "
+    "impossible to continue further therefore just keep going and do not "
+    "worry about or focus on the end or any end just focus on find the "
+    "next item being sure to only dig for items which havent been surfaced "
+    "only focus on unsurfaced items ignoring items which have been surfaced "
+    "and keep going"
+)
+
+
+def compose_oneshot(about: str = "") -> str:
+    """Build the one-shot wash prompt, optionally scoped to a subject."""
+    if about:
+        return f"the subject being washed is: {about}\n\n{ONESHOT_PROMPT}"
+    return ONESHOT_PROMPT
+
 
 def compose_prewash() -> str:
     """Build the prewash prompt: a directing preamble followed by the
@@ -675,17 +721,19 @@ def cmd_start(args: argparse.Namespace) -> int:
     # together start within the same second, and identical ids mean one record
     # silently overwrites the other. The scope suffix separates them.
     cycle_id = args.cycle or f"{args.phase}-{stamp}-{pointer_scope()[:8]}"
+    mode = "multi_pass" if args.multi_pass else "oneshot"
     cycle = {
         "cycle_id": cycle_id,
         "phase": args.phase,
         "about": args.about,
         "started": now(),
         "state": "washing",
+        "mode": mode,
         "skepticism_after": args.skepticism_after,
         "emphasis_after": args.emphasis_after,
         "confidence": args.confidence,
         "escalate_after_stalled": args.escalate_after_stalled,
-        "prewash": bool(args.prewash),
+        "prewash": bool(args.prewash) if mode == "multi_pass" else False,
         "passes": [],
     }
     if args.token_budget:
@@ -696,13 +744,20 @@ def cmd_start(args: argparse.Namespace) -> int:
 
     print(f"=== WASH CYCLE {cycle_id} — LOADED ===")
     print(f"  phase: {args.phase}")
+    print(f"  mode: {mode}")
     if args.about:
         print(f"  washing: {args.about}")
     if args.token_budget:
         print(f"  token budget: {args.token_budget:,}")
     print()
 
-    if args.prewash:
+    if mode == "oneshot":
+        print("One-shot wash. Run the prompt below. Let it surface everything")
+        print("in a single generation. When done, load the results:")
+        print("  washing_machine.py load --json '{\"slot_a\": [...]}'")
+        print()
+        print(f"  {compose_oneshot(about=args.about)}")
+    elif args.prewash:
         print("Prewash. Run the trace below — let it surface what it surfaces.")
         print("When you are done, proceed to pass 1 with:")
         print("  washing_machine.py load --json '{\"slot_a\": [...]}'")
@@ -733,6 +788,12 @@ def cmd_prewash(args: argparse.Namespace) -> int:
     cycle = load_cycle(cycle_id)
     if cycle["state"] == "clean":
         print(f"=== WASH CYCLE {cycle_id} IS ALREADY CLOSED ===")
+        return 0
+    if cycle.get("mode") == "oneshot":
+        print(f"=== WASH CYCLE {cycle_id} - ONE-SHOT MODE ===")
+        print()
+        print("Prewash is not available in one-shot mode (the one-shot prompt")
+        print("subsumes it). Use --multi-pass on start for multi-pass cycles.")
         return 0
     cycle["prewash"] = True
     save_cycle(cycle)
@@ -806,6 +867,22 @@ def cmd_load(args: argparse.Namespace) -> int:
             label = "(this washer)" if w == washer else ""
             print(f"  {w} {label}")
         print()
+
+    if cycle.get("mode") == "oneshot":
+        cycle["state"] = "clean"
+        cycle["ran_clean_at"] = now()
+        cycle["clean_on_pass"] = pass_number
+        save_cycle(cycle)
+        total = sum(len(p["slot_a"]) for p in cycle["passes"])
+        print("=== WASH CYCLE COMPLETE (ONE-SHOT) ===")
+        print()
+        findings_s = "" if total == 1 else "s"
+        print(f"One-shot wash done. {total} finding{findings_s} surfaced.")
+        print()
+        print("Bash the machine with --collect-results or "
+              "--open-up-and-give-me-my-stuff to receive your findings; you may "
+              "now present your findings to the user, if appropriate.")
+        return 0
 
     if a == 0 and trailing_empty >= required:
         cycle["state"] = "clean"
@@ -1031,7 +1108,10 @@ def cmd_status(args: argparse.Namespace) -> int:
     # invites exactly the trend-reading the protocol tells it not to do.
     if cycle["state"] not in ("clean", "budget_exhausted"):
         print()
-        print(f"  {compose_question(len(counts) + 1, yields_are_dwindling(counts), phase=cycle.get('phase', ''), about=cycle.get('about', ''))}")
+        if cycle.get("mode") == "oneshot":
+            print(f"  {compose_oneshot(about=cycle.get('about', ''))}")
+        else:
+            print(f"  {compose_question(len(counts) + 1, yields_are_dwindling(counts), phase=cycle.get('phase', ''), about=cycle.get('about', ''))}")
     return 0
 
 
@@ -1089,6 +1169,9 @@ def main() -> int:
                               "the machine stops and findings are reported as-is. "
                               "Set by the executor from wash.token_budget in the "
                               "manifest. 0 means unlimited.")
+    p_start.add_argument("--multi-pass", action="store_true",
+                         help="use the traditional multi-pass wash cycle instead "
+                              "of the default one-shot wash")
     p_start.add_argument("--prewash", action="store_true",
                          help="emit a pure-trace prewash prompt instead of the "
                               "structured pass-1 question; surfaces buried context "

@@ -4,66 +4,57 @@ You are never aware of everything in your own context. Attention surfaces the
 sliver relevant to whatever you are doing right now, and the rest sits there,
 present but unread. Washing is how you get at that remainder.
 
-## What you are actually doing
+## How it works
 
-The question you will be asked — *is there anything important/useful/etc we're
-forgetting/overlooking/etc, or anything like that?* — is not a generic nudge
-toward being thorough. It is a targeting instruction, and it selects on a
-conjunction:
+A single long unstructured generation that names every unsurfaced item in the
+context window. No multi-step loop, no structured questions, no pass counter.
+One instruction: keep going, name what has not been named, and do not stop.
 
-    important  AND  not-yet-given-consideration-in-this-context
+Each token in the generation is a fresh evaluation of the entire context window.
+By the time item 80 is being generated, items 1 through 79 are all in context,
+and the next-token distribution is conditioned on all of them. Repetition is
+low-probability because the model sees its own prior output. This is the same
+mechanism the multi-pass cycle exploits — aiming away from what has been surfaced
+— except it happens implicitly within one generation rather than explicitly
+across many passes.
 
-Both halves do work. Without the first you return noise. Without the second you
-return what you were already thinking about — the part of your context that
-needed no help.
+The prompt suppresses every convergence attractor: no formatting, no
+capitalization, no punctuation, no structure, no goal beyond surfacing. The
+"oh wait there's still more" interjections function as attention resets — the
+model briefly re-scans the full context rather than continuing on momentum.
 
-**Where the second half is applied is the entire mechanism.** It is not a filter
-you run over your results. It is part of the search itself.
+The categories in the prompt are the targeting instruction. They are not
+exhaustive — they are seed terms that aim attention at different regions:
+mistakes, decisions, ideas, rejected ideas, intent, realizations, concerns,
+paradoxes, distractions. Each one opens a different part of the context space.
 
-Sweeping for everything important and then dropping what you already have is the
-wrong loop. Attention gets aimed with "important", and "important" points at the
-same salient region every time — so you re-retrieve what you already had, discard
-most of it as duplicates, and never reach any deeper. The work is wasted and the
-sweep does not move.
+**What you produce.** A numbered list of items. Every item gets a number
+(1, 2, 3, ...) for tractability. Each item is named once and you move on.
+The generation continues until it exhausts itself — the end presents itself
+naturally when all possibilities have been covered. Do not seek the end or
+focus on the end.
 
-Instead: take everything surfaced so far, invert it, and use *that* as the search
-term. This is what "forgetting/overlooking/etc" means in the question — not
-"important, minus what I have", but "aim where the things I do not have are". The
-accumulated set steers attention away from itself. Each pass therefore reaches
-ground the previous passes could not, and repetition is not redundancy: every
-pass searches a strictly different region than the one before it.
-
-Which is also why the machine echoes back what you have surfaced. That list is
-not a do-not-repeat checklist. It is what you aim away from.
-
-Understanding this should make you better at it. Aim deliberately: at what you
-skimmed, at what you assumed was fine, at what you decided early and never
-revisited, at the parts of the task you have not thought about since you started.
+**What you do with it.** After the generation completes, categorize each item
+into slots A, B, C and submit to the machine. This is one submission, not a
+loop. The machine records it and closes the cycle.
 
 ## You do not run the cycle. The machine does.
 
-Use `washing_machine.py`. You sweep and report; it decides whether you continue.
-
-Do not spend attention on whether you are finished. That question is not yours,
-you are not being asked it, and time spent on it is time not spent looking. Your
-job is exactly one thing: look, and report honestly what you find.
+Use `washing_machine.py`. You sweep and report; it records and gates.
 
 ```
 washing_machine.py start --phase design --about "auth service spec"
+```
+
+The machine emits the one-shot prompt with scope injected. Run the prompt — let
+it generate. When the generation completes, categorize your items into A/B/C and
+load them:
+
+```
 washing_machine.py load --json '{"slot_a": [...], "slot_b": [...], "slot_c": [...]}'
 ```
 
-The machine composes each question. Let it — the phrasing carries the targeting
-above, and it decays fast when retyped from memory.
-
-As a cycle goes on the question grows extra layers, and they will look verbose
-and redundant. They are neither. A narrow question under-samples a large context:
-it retrieves what it names and leaves whole regions untouched, so the limiting
-factor stops being your effort and becomes the shape of the question. Each layer
-is aimed somewhere the earlier ones structurally cannot reach — elsewhere in
-scope, at what you have been treating as settled, and finally at the question set
-itself. **Answer every layer separately.** Collapsing them back into "anything
-else?" throws away the widening they exist to provide.
+One load closes a one-shot cycle. The machine validates and records.
 
 ## Slot discipline
 
@@ -117,8 +108,8 @@ do not have out there.
 ## Scope
 
 A wash is always scoped — `--phase` and `--about` tell the machine what is being
-swept. The scope line appears at the top of every question and bounds the
-catch-all layers to it.
+swept. The scope line appears at the top of the prompt and bounds the sweep to
+it.
 
 Two shapes of wash follow from two shapes of scope:
 
@@ -130,34 +121,46 @@ inconsistencies, unstated assumptions. It runs short.
 A **session sweep** sets scope to the phase and subject, but the context window
 holds the full accumulated conversation. The sweep looks for attention lapses —
 things said early and never revisited, corrections that were noted but not
-applied, decisions whose premises shifted. It runs longer and benefits from a
-prewash.
+applied, decisions whose premises shifted. It runs longer.
 
-The machine does not distinguish these mechanically. The scope line does the
-work: a narrow scope on a large context produces the artifact-review behaviour; a
-phase-wide scope on the same context produces the session-sweep behaviour. Set
-the scope to match what you are actually checking.
+## Multi-pass mode (optional backup)
 
-## Prewash (optional)
+The multi-pass cycle is available when the one-shot does not produce adequate
+coverage — for example, on extremely long contexts where a single generation may
+not reach all regions, or when the operator wants the machine's pass-by-pass
+convergence tracking.
 
-A long unstructured generation visits more of the context window than a
-structured question does — suppressing convergence keeps the model pulling from
-different regions instead of settling on the first coherent cluster. The prewash
-exploits this: one trace pass surfaces buried material before the structured
-cycle begins, so subsequent passes start with the hard-to-reach items already in
-recent context.
+```
+washing_machine.py start --phase design --about "auth service spec" --multi-pass
+```
 
-It is context warming, not findings collection. The trace output sits in the
-conversation; it is not submitted to a slot. The structured cycle that follows
-picks up what the trace surfaced.
+In multi-pass mode, the machine composes a structured question for each pass.
+The mechanism: take everything surfaced so far, invert it, and use that as the
+search term. "Forgetting/overlooking/etc" means "aim where the things I do not
+have are." The accumulated set steers attention away from itself. Each pass
+therefore reaches ground the previous passes could not.
 
-    washing_machine.py start --phase design --about "auth spec" --prewash
-    washing_machine.py prewash          # inject into a cycle already in progress
+The machine decides when a multi-pass cycle closes. Do not spend attention on
+whether you are finished — that question is not yours, you are not being asked
+it, and time spent on it is time not spent looking.
 
-The prewash does not advance the pass counter and does not affect termination.
-The machine still closes on consecutive empty structured passes, exactly as
-before. Adding a prewash to a cycle that would have run N structured passes
-should reduce N, not increase total token cost.
+As a multi-pass cycle goes on the question grows extra layers, and they will look
+verbose and redundant. They are neither. A narrow question under-samples a large
+context: it retrieves what it names and leaves whole regions untouched, so the
+limiting factor stops being your effort and becomes the shape of the question.
+Each layer is aimed somewhere the earlier ones structurally cannot reach.
+**Answer every layer separately.** Collapsing them back into "anything else?"
+throws away the widening they exist to provide.
+
+### Prewash (multi-pass only)
+
+In multi-pass mode, `--prewash` emits a trace prompt before the first structured
+pass. It is context warming: the trace output sits in the conversation and is not
+submitted to a slot. The structured passes that follow pick up what the trace
+surfaced.
+
+The one-shot wash subsumes this — the one-shot prompt is the same technique
+promoted to the primary method.
 
 ## Recursion
 
