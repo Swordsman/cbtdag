@@ -33,10 +33,10 @@ paragraph is evidence you have stopped reading it.
    files and also requires a prior Read). Do not use Read, Edit, or Write for
    files in this repo. Do not use Bash file I/O (`cat`, `sed`, `awk`, `echo >`,
    heredocs writing to files) as a workaround — that is the exact circumvention
-   path that makes the rule necessary. The only legitimate Bash file operations
-   are `mv`, `cp`, `mkdir`, `rm` for file management, `grep`/`sha256sum` for
-   inspection, and running multiedit itself. See the "Multi-file edits" section
-   below for the full API, the import pattern, and the gotchas.
+   path that makes the rule necessary. Multiedit now has CLI subcommands for
+   file management (`mv`, `cp`, `rm`, `mkdir`) and inspection (`grep`, `hash`,
+   `wc`), so those no longer require Bash either. See the "Multi-file edits"
+   section below for the full CLI and API.
 
 4. **Maintain `agenda/` throughout development.** Work items live in `agenda/`
    and their directory is their state. When you start a task, move it to
@@ -454,15 +454,38 @@ batch — inserting into block 3 does not renumber block 7, unlike line numbers.
 
 ### Writing files
 
-Python API via Bash. The import pattern has a required step for Python 3.11
-compatibility — `sys.modules` registration before `exec_module`:
+**CLI (preferred).** One Bash call, JSON edit spec on stdin:
+```
+python3 skill/references/multiedit.py edit --granularity 10 file1.md file2.md <<'EDITS'
+[
+  {"file": 0, "block": 3, "start": "## Old heading", "end": "## Next heading",
+   "text": "## New section\nContent here.\n"},
+  {"file": 1, "block": 0, "start": "marker line", "text": "replacement\n"}
+]
+EDITS
+```
+
+Each entry in the JSON array takes these fields:
+- `file`: file index (0-based, order from CLI args). Defaults to 0.
+- `block`: block subidx (required).
+- `start`: start marker string (required). Must be unique in the block.
+- `end`: optional end marker — replacement spans from start through end.
+- `text`: replacement content. Defaults to empty string (deletion).
+- `mode`: `"consume"` (default) replaces the markers too. `"preserve"` keeps them.
+- `end_block`: optional end_subidx to scope the end marker search.
+- `if_contains`: conditional — only apply if this string exists in the block.
+- `if_not_contains`: conditional — only apply if this string is absent.
+
+Conditional edits that fail their check are silently skipped (reported to
+stderr), not treated as errors.
+
+**Python API.** The `sys.modules` registration hack is no longer required — the
+internal types are NamedTuples, not dataclasses:
 
 ```python
-import sys
 from importlib.util import spec_from_file_location, module_from_spec
 spec = spec_from_file_location("multiedit", "skill/references/multiedit.py")
 mod = module_from_spec(spec)
-sys.modules["multiedit"] = mod  # REQUIRED: Python 3.11 dataclass __set_name__
 spec.loader.exec_module(mod)
 
 me = mod.MultiEdit(granularity=10)
@@ -471,10 +494,6 @@ me.edit(0, 2, start="## Old heading", end="## Next heading", text="## New sectio
 me.edit(1, 5, start="marker line", text="replacement line\n")
 me.apply()
 ```
-
-**Without the `sys.modules` line, Python 3.11 raises `AttributeError:
-'NoneType' object has no attribute '__dict__'`** during dataclass processing.
-This is not optional.
 
 ### The `edit()` API
 
@@ -497,10 +516,30 @@ This is not optional.
 `me.apply()`: writes all staged edits atomically. If any edit fails validation
 (non-unique marker, missing marker, overlapping edits), nothing is written.
 
+### File management subcommands
+
+```
+python3 skill/references/multiedit.py mv  SRC DST
+python3 skill/references/multiedit.py cp  SRC DST       # copies directories recursively
+python3 skill/references/multiedit.py rm  PATH [PATH...] # removes directories recursively
+python3 skill/references/multiedit.py mkdir PATH [PATH...]  # always -p
+```
+
+### Inspection subcommands
+
+```
+python3 skill/references/multiedit.py grep PATTERN [PATH...] [-C N]
+python3 skill/references/multiedit.py hash PATH [PATH...]   # sha256, 12-char short hash
+python3 skill/references/multiedit.py wc   PATH [PATH...]   # lines / words / bytes
+```
+
+`grep` walks directories, supports regex, and returns `filepath:line:content`.
+`hash` output matches `sha256sum | cut -c1-12` for work-order anchoring.
+
 ### Internal data structures (for debugging)
 
 - `me.files`: dict keyed by filepath to file content string.
-- `me.blocks`: dict keyed by `(file_idx, subidx)` tuples to `_Block` dataclass
+- `me.blocks`: dict keyed by `(file_idx, subidx)` tuples to `_Block` NamedTuple
   objects. Each block has `.char_start`, `.char_end`, `.start_line`, `.end_line`.
 - Content of a block: `me.files[path][block.char_start:block.char_end]`.
 
@@ -514,9 +553,6 @@ Edit as a workaround.
 **"Marker not found"**: The string is not in the block you specified. Likely the
 block index is wrong — re-read the file to see current block assignments, since
 earlier edits in the same session may have shifted content.
-
-**`AttributeError: 'NoneType' object has no attribute '__dict__'`**: Missing the
-`sys.modules["multiedit"] = mod` line. See the import pattern above.
 
 **Edit tool says "File has not been read yet"**: You read via multiedit but tried
 to write via Edit. This is the exact failure mode multiedit exists to prevent.
@@ -533,8 +569,6 @@ file is one block, making any unique string a valid marker.
 
 ### What multiedit does NOT replace
 
-- `mv`, `cp`, `mkdir`, `rm` for file management — these are fine in Bash.
-- `grep`, `sha256sum`, `wc` for inspection — these are fine in Bash.
 - The Glob and Grep tools for searching — these do not read or write file content.
 - Running scripts, tests, and build commands in Bash.
 

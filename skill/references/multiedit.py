@@ -15,7 +15,7 @@ Why blocks rather than line numbers or whole-file string matches:
 - Marker pairs replace a span without transcribing it. Replacing forty lines
   otherwise means reproducing all forty exactly.
 
-The read's own markers sit at column 0, so the sentinel that delimits them only
+The read side markers sit at column 0, so the sentinel that delimits them only
 has to begin no line — it may occur mid-line freely. See
 `shortest_absent_line_prefix`; the stricter substring form is
 `shortest_absent_token`.
@@ -24,29 +24,40 @@ Nothing is written until every edit in the batch has resolved. A batch that
 cannot locate one marker writes none of them, so a failure leaves the tree
 untouched rather than half-changed.
 
-Read side is a text protocol because an agent consumes it. Write side is an API
-because the caller is already writing code:
+CLI:
+
+    python3 multiedit.py read  [--granularity N] FILE [FILE...]
+    python3 multiedit.py edit  [--granularity N] FILE [FILE...]  < edits.json
+    python3 multiedit.py mv    SRC DST
+    python3 multiedit.py cp    SRC DST
+    python3 multiedit.py rm    PATH [PATH...]
+    python3 multiedit.py mkdir [-p] PATH [PATH...]
+    python3 multiedit.py grep  PATTERN [PATH...] [-C N]
+    python3 multiedit.py hash  PATH [PATH...]
+    python3 multiedit.py wc    PATH [PATH...]
+
+Python API:
 
     from multiedit import MultiEdit
     m = MultiEdit(granularity=10)
-    print(m.read("a.md", "b.md"))          # inspect
+    print(m.read("a.md", "b.md"))
     m.edit(0, 3, start="def foo", end="return None", text="...")
-    m.apply()                              # atomic
-
-CLI, for the read half only:
-
-    python3 multiedit.py read --granularity 10 FILE [FILE...]
+    m.apply()
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import os
 import random
+import re
+import shutil
 import string
 import sys
 import tempfile
-from dataclasses import dataclass, field
+from typing import NamedTuple
 
 DEFAULT_GRANULARITY = 10
 
@@ -75,18 +86,13 @@ def longest_run(text: str, char: str) -> int:
 def shortest_absent_token(text: str, charset: str = SENTINEL_CHARSET) -> str:
     """Shortest string over `charset` that does not occur in `text`.
 
-    Type 0's algorithm, in its one-pass form. The original iterates: take the
-    least frequent character, test it doubled, and on a hit move to the next
-    least frequent. That converges, but it can test many candidates.
+    Type 0 algorithm, one-pass form. For a character whose longest run in the
+    file is `r`, the string `char * (r + 1)` is absent by construction. The
+    minimum over all characters is the shortest repeat-token — no search, one
+    pass per character.
 
-    The observation that collapses it: for a character whose longest run in the
-    file is `r`, the string `char * (r + 1)` is absent by construction. So
-    computing the longest run per character gives every candidate's length
-    directly, and the minimum over those is the shortest repeat-token available
-    — no search, one pass over the text per character.
-
-    An absent single character still wins outright when one exists, which is the
-    common case for any file that is not using the whole printable range.
+    An absent single character wins outright when one exists, which is the
+    common case for any file not using the whole printable range.
     """
     present = set(text)
     for c in charset:
@@ -99,9 +105,6 @@ def shortest_absent_token(text: str, charset: str = SENTINEL_CHARSET) -> str:
         if best is None or candidate_len < len(best):
             best = c * candidate_len
 
-    # Paranoia guard, per Type 0: a file that is a dense permutation listing can
-    # force every repeat-token long. It cannot anticipate a random one, and
-    # verifying absence is a single substring test.
     if best is None or len(best) > SENTINEL_LENGTH_CEILING:
         return _random_token(lambda tok: tok not in text, charset)
     return best
@@ -110,40 +113,18 @@ def shortest_absent_token(text: str, charset: str = SENTINEL_CHARSET) -> str:
 def shortest_absent_line_prefix(text: str, charset: str = SENTINEL_CHARSET) -> str:
     """Shortest string over `charset` that begins no line of `text`.
 
-    Type 0's refinement, and the one the read format actually needs. Every
-    marker sits at column 0 of its own line, so a sentinel only has to be
-    unique *as a line prefix* — a `G` in the middle of a sentence can never be
-    mistaken for a marker.
-
-    That shrinks the search space enormously. Line starts in real files cluster
-    on letters, `#`, `-`, `|`, `>`, backticks, digits and whitespace, which
-    leaves most of the punctuation range free for a single character.
-
-    It is also cheaper. The substring form has to look at every character in the
-    file; this one looks only at each line's leading run, which on prose with
-    long paragraph lines is a small fraction of the text.
-
-    **The invariant this establishes is narrower, and callers depend on it.**
-    The token returned begins no line. It may occur freely mid-line. Anything
-    that matches the sentinel as a substring rather than a line prefix must use
-    `shortest_absent_token` instead.
+    Type 0 refinement. Every marker sits at column 0 of its own line, so a
+    sentinel only has to be unique *as a line prefix* — a `G` in the middle of
+    a sentence can never be mistaken for a marker.
     """
     lines = text.split("\n")
 
-    # First pass is deliberately just `line[0]`. Measuring an earlier version
-    # that computed leading runs here showed it 14x SLOWER than the substring
-    # form on few-but-very-long lines: the substring form short-circuits on a
-    # C-level set(), while a per-character Python loop over a 200k-char leading
-    # run does not. The run lengths are only needed in the rare case below, so
-    # they are not paid for in the common one.
     starts = {line[0] for line in lines if line}
 
     for c in charset:
         if c not in starts:
             return c
 
-    # Every candidate character begins some line. Now the runs matter — and
-    # `lstrip` does the scan in C rather than in a Python loop.
     runs: dict[str, int] = {}
     for line in lines:
         if not line:
@@ -172,12 +153,6 @@ def begins_no_line(text: str, token: str) -> bool:
 
 
 def _random_token(is_acceptable, charset: str) -> str:
-    """Paranoia guard, per Type 0.
-
-    A file crafted as a dense permutation listing can force every deterministic
-    candidate long. It cannot anticipate a random one, and checking a candidate
-    is a single pass.
-    """
     rng = random.SystemRandom()
     while True:
         token = "".join(rng.choice(charset) for _ in range(SENTINEL_LENGTH_CEILING))
@@ -185,8 +160,7 @@ def _random_token(is_acceptable, charset: str) -> str:
             return token
 
 
-@dataclass
-class _Block:
+class _Block(NamedTuple):
     idx: int
     subidx: int
     path: str
@@ -196,8 +170,7 @@ class _Block:
     char_end: int            # exclusive
 
 
-@dataclass
-class _PendingEdit:
+class _PendingEdit(NamedTuple):
     path: str
     char_start: int
     char_end: int
@@ -209,14 +182,14 @@ class MultiEditError(Exception):
     pass
 
 
-@dataclass
 class MultiEdit:
-    granularity: int = DEFAULT_GRANULARITY
-    files: dict[str, str] = field(default_factory=dict)          # path -> text
-    order: list[str] = field(default_factory=list)               # path, by idx
-    blocks: dict[tuple[int, int], _Block] = field(default_factory=dict)
-    pending: list[_PendingEdit] = field(default_factory=list)
-    sentinel: str = "--"
+    def __init__(self, granularity: int = DEFAULT_GRANULARITY):
+        self.granularity = granularity
+        self.files: dict[str, str] = {}
+        self.order: list[str] = []
+        self.blocks: dict[tuple[int, int], _Block] = {}
+        self.pending: list[_PendingEdit] = []
+        self.sentinel: str = "--"
 
     # ---------------------------------------------------------------- read
 
@@ -298,8 +271,6 @@ class MultiEdit:
         if hits == 0:
             raise MultiEditError(f"{label}: start marker {start!r} not in block")
         if hits > 1:
-            # Erroring rather than taking the first match is deliberate: a silent
-            # first-match is how a batch edits the wrong place and reports success.
             raise MultiEditError(
                 f"{label}: start marker {start!r} occurs {hits} times in block; "
                 f"lengthen it until it is unique"
@@ -379,22 +350,299 @@ def _atomic_write(path: str, body: str) -> None:
         raise
 
 
+# ----------------------------------------------------------------- CLI handlers
+
+def _cmd_read(args) -> int:
+    m = MultiEdit(granularity=args.granularity)
+    try:
+        print(m.read(*args.paths))
+    except (OSError, MultiEditError) as exc:
+        print(f"multiedit: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def _cmd_edit(args) -> int:
+    """Read files, apply edits from JSON on stdin, write atomically."""
+    spec_text = sys.stdin.read()
+    try:
+        edits = json.loads(spec_text)
+    except json.JSONDecodeError as exc:
+        print(f"multiedit edit: invalid JSON on stdin: {exc}", file=sys.stderr)
+        return 1
+
+    if not isinstance(edits, list):
+        print("multiedit edit: stdin must be a JSON array of edit objects", file=sys.stderr)
+        return 1
+
+    m = MultiEdit(granularity=args.granularity)
+    try:
+        m.read(*args.paths)
+    except (OSError, MultiEditError) as exc:
+        print(f"multiedit edit: {exc}", file=sys.stderr)
+        return 1
+
+    applied = 0
+    skipped = 0
+    for i, spec in enumerate(edits):
+        if not isinstance(spec, dict):
+            print(f"multiedit edit: entry {i} is not an object", file=sys.stderr)
+            return 1
+
+        file_idx = spec.get("file", 0)
+        block_idx = spec.get("block")
+        if block_idx is None:
+            print(f"multiedit edit: entry {i} missing 'block'", file=sys.stderr)
+            return 1
+
+        start = spec.get("start")
+        if start is None:
+            print(f"multiedit edit: entry {i} missing 'start'", file=sys.stderr)
+            return 1
+
+        if_contains = spec.get("if_contains")
+        if_not_contains = spec.get("if_not_contains")
+        if if_contains is not None or if_not_contains is not None:
+            block = m.blocks.get((file_idx, block_idx))
+            if block is None:
+                print(f"multiedit edit: entry {i}: no block idx:{file_idx} subidx:{block_idx}",
+                      file=sys.stderr)
+                return 1
+            window = m.files[block.path][block.char_start:block.char_end]
+            if if_contains is not None and if_contains not in window:
+                skipped += 1
+                print(f"multiedit edit: entry {i} skipped (if_contains not matched)",
+                      file=sys.stderr)
+                continue
+            if if_not_contains is not None and if_not_contains in window:
+                skipped += 1
+                print(f"multiedit edit: entry {i} skipped (if_not_contains matched)",
+                      file=sys.stderr)
+                continue
+
+        try:
+            m.edit(
+                idx=file_idx,
+                subidx=block_idx,
+                start=start,
+                end=spec.get("end"),
+                text=spec.get("text", ""),
+                mode=spec.get("mode", "consume"),
+                end_subidx=spec.get("end_block"),
+            )
+            applied += 1
+        except MultiEditError as exc:
+            print(f"multiedit edit: entry {i}: {exc}", file=sys.stderr)
+            return 1
+
+    if applied == 0 and skipped > 0:
+        print(f"multiedit edit: all {skipped} edit(s) skipped by conditions; nothing written")
+        return 0
+
+    if applied == 0:
+        print("multiedit edit: no edits to apply")
+        return 0
+
+    try:
+        results = m.apply()
+        total = sum(results.values())
+        files = len(results)
+        msg = f"multiedit edit: {total} edit(s) applied across {files} file(s)"
+        if skipped:
+            msg += f", {skipped} skipped by conditions"
+        print(msg)
+    except MultiEditError as exc:
+        print(f"multiedit edit: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def _cmd_mv(args) -> int:
+    try:
+        shutil.move(args.src, args.dst)
+    except OSError as exc:
+        print(f"multiedit mv: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def _cmd_cp(args) -> int:
+    try:
+        if os.path.isdir(args.src):
+            shutil.copytree(args.src, args.dst)
+        else:
+            shutil.copy2(args.src, args.dst)
+    except OSError as exc:
+        print(f"multiedit cp: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def _cmd_rm(args) -> int:
+    for p in args.paths:
+        try:
+            if os.path.isdir(p):
+                shutil.rmtree(p)
+            else:
+                os.remove(p)
+        except OSError as exc:
+            print(f"multiedit rm: {exc}", file=sys.stderr)
+            return 1
+    return 0
+
+
+def _cmd_mkdir(args) -> int:
+    for p in args.paths:
+        try:
+            os.makedirs(p, exist_ok=True)
+        except OSError as exc:
+            print(f"multiedit mkdir: {exc}", file=sys.stderr)
+            return 1
+    return 0
+
+
+def _cmd_grep(args) -> int:
+    try:
+        pattern = re.compile(args.pattern)
+    except re.error as exc:
+        print(f"multiedit grep: bad pattern: {exc}", file=sys.stderr)
+        return 1
+
+    paths = args.paths
+    if not paths:
+        paths = ["."]
+
+    expanded: list[str] = []
+    for p in paths:
+        if os.path.isdir(p):
+            for root, _dirs, files in os.walk(p):
+                for f in sorted(files):
+                    expanded.append(os.path.join(root, f))
+        else:
+            expanded.append(p)
+
+    found_any = False
+    ctx = args.context
+    for filepath in expanded:
+        try:
+            with open(filepath, "r", encoding="utf-8", errors="replace") as fh:
+                file_lines = fh.readlines()
+        except OSError:
+            continue
+
+        matches: list[int] = []
+        for i, line in enumerate(file_lines):
+            if pattern.search(line):
+                matches.append(i)
+
+        if not matches:
+            continue
+        found_any = True
+
+        shown: set[int] = set()
+        for m_idx in matches:
+            lo = max(0, m_idx - ctx)
+            hi = min(len(file_lines), m_idx + ctx + 1)
+            for li in range(lo, hi):
+                if li not in shown:
+                    shown.add(li)
+                    prefix = "  " if li != m_idx else "> "
+                    print(f"{filepath}:{li + 1}:{prefix}{file_lines[li].rstrip()}")
+            if ctx > 0 and m_idx != matches[-1]:
+                print("--")
+
+    return 0 if found_any else 1
+
+
+def _cmd_hash(args) -> int:
+    for p in args.paths:
+        try:
+            with open(p, "rb") as fh:
+                h = hashlib.sha256(fh.read()).hexdigest()[:12]
+            print(f"{h}  {p}")
+        except OSError as exc:
+            print(f"multiedit hash: {exc}", file=sys.stderr)
+            return 1
+    return 0
+
+
+def _cmd_wc(args) -> int:
+    for p in args.paths:
+        try:
+            with open(p, "rb") as fh:
+                raw = fh.read()
+            text = raw.decode("utf-8", errors="replace")
+            lines = text.count("\n")
+            words = len(text.split())
+            bytes_ = len(raw)
+            print(f"{lines:>8} {words:>8} {bytes_:>8} {p}")
+        except OSError as exc:
+            print(f"multiedit wc: {exc}", file=sys.stderr)
+            return 1
+    return 0
+
+
+# ----------------------------------------------------------------- CLI main
+
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(
+        description="Block-addressed batch file read/write tool.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     sub = ap.add_subparsers(dest="command", required=True)
+
     r = sub.add_parser("read", help="emit block-addressed text for many files")
     r.add_argument("paths", nargs="+")
     r.add_argument("--granularity", type=int, default=DEFAULT_GRANULARITY)
+
+    e = sub.add_parser("edit", help="read files, apply edits from JSON on stdin")
+    e.add_argument("paths", nargs="+")
+    e.add_argument("--granularity", type=int, default=DEFAULT_GRANULARITY)
+
+    mv = sub.add_parser("mv", help="move / rename")
+    mv.add_argument("src")
+    mv.add_argument("dst")
+
+    cp = sub.add_parser("cp", help="copy file or directory")
+    cp.add_argument("src")
+    cp.add_argument("dst")
+
+    rm = sub.add_parser("rm", help="remove files or directories")
+    rm.add_argument("paths", nargs="+")
+
+    mk = sub.add_parser("mkdir", help="create directories")
+    mk.add_argument("paths", nargs="+")
+
+    g = sub.add_parser("grep", help="search for pattern in files")
+    g.add_argument("pattern")
+    g.add_argument("paths", nargs="*")
+    g.add_argument("-C", "--context", type=int, default=0)
+
+    h = sub.add_parser("hash", help="sha256 short hash per file")
+    h.add_argument("paths", nargs="+")
+
+    w = sub.add_parser("wc", help="line / word / byte counts")
+    w.add_argument("paths", nargs="+")
+
     args = ap.parse_args(argv)
 
-    if args.command == "read":
-        m = MultiEdit(granularity=args.granularity)
-        try:
-            print(m.read(*args.paths))
-        except (OSError, MultiEditError) as exc:
-            print(f"multiedit: {exc}", file=sys.stderr)
-            return 1
-    return 0
+    dispatch = {
+        "read": _cmd_read,
+        "edit": _cmd_edit,
+        "mv": _cmd_mv,
+        "cp": _cmd_cp,
+        "rm": _cmd_rm,
+        "mkdir": _cmd_mkdir,
+        "grep": _cmd_grep,
+        "hash": _cmd_hash,
+        "wc": _cmd_wc,
+    }
+
+    handler = dispatch.get(args.command)
+    if handler is None:
+        ap.print_help()
+        return 1
+    return handler(args)
 
 
 if __name__ == "__main__":

@@ -1,12 +1,16 @@
 """Tests for the batch read/write prototype."""
 
+import json
 import string
+import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skill" / "references"))
+
+MULTIEDIT = str(Path(__file__).resolve().parents[1] / "skill" / "references" / "multiedit.py")
 
 from multiedit import (  # noqa: E402
     MultiEdit,
@@ -284,3 +288,335 @@ def test_a_failed_batch_leaves_the_tree_untouched(tree):
         m.edit(1, 0, start="nonexistent", text="B!")
     assert a.read_text() == before_a
     assert b.read_text() == before_b
+
+
+# -------------------------------------------------------- CLI: edit subcommand
+
+def test_cli_edit_basic(tree, tmp_path):
+    a, _ = tree
+    spec = json.dumps([{"block": 0, "start": "line 02\n", "text": "REPLACED\n"}])
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "edit", "--granularity", "10", str(a)],
+        input=spec, capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    assert "REPLACED" in a.read_text()
+    assert "line 02\n" not in a.read_text()
+
+
+def test_cli_edit_multi_file(tree):
+    a, b = tree
+    spec = json.dumps([
+        {"file": 0, "block": 0, "start": "line 01", "text": "FIRST"},
+        {"file": 1, "block": 0, "start": "beta", "text": "SECOND"},
+    ])
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "edit", "--granularity", "10", str(a), str(b)],
+        input=spec, capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    assert "FIRST" in a.read_text()
+    assert "SECOND" in b.read_text()
+
+
+def test_cli_edit_span_with_end(tree):
+    a, _ = tree
+    spec = json.dumps([{
+        "block": 0, "start": "line 02", "end": "line 04", "text": "SPAN",
+    }])
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "edit", "--granularity", "10", str(a)],
+        input=spec, capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    assert "SPAN" in a.read_text()
+    assert "line 03" not in a.read_text()
+
+
+def test_cli_edit_preserve_mode(tree):
+    a, _ = tree
+    spec = json.dumps([{
+        "block": 0, "start": "line 02", "end": "line 04",
+        "text": "\nMIDDLE\n", "mode": "preserve",
+    }])
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "edit", "--granularity", "10", str(a)],
+        input=spec, capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    text = a.read_text()
+    assert "line 02" in text
+    assert "MIDDLE" in text
+    assert "line 04" in text
+
+
+def test_cli_edit_if_contains_match(tree):
+    a, _ = tree
+    spec = json.dumps([{
+        "block": 0, "start": "line 02\n", "text": "HIT\n",
+        "if_contains": "line 02",
+    }])
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "edit", "--granularity", "10", str(a)],
+        input=spec, capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    assert "HIT" in a.read_text()
+
+
+def test_cli_edit_if_contains_miss(tree):
+    a, _ = tree
+    before = a.read_text()
+    spec = json.dumps([{
+        "block": 0, "start": "line 02\n", "text": "NOPE\n",
+        "if_contains": "NONEXISTENT",
+    }])
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "edit", "--granularity", "10", str(a)],
+        input=spec, capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    assert a.read_text() == before
+
+
+def test_cli_edit_if_not_contains_skip(tree):
+    a, _ = tree
+    before = a.read_text()
+    spec = json.dumps([{
+        "block": 0, "start": "line 02\n", "text": "NOPE\n",
+        "if_not_contains": "line 02",
+    }])
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "edit", "--granularity", "10", str(a)],
+        input=spec, capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    assert a.read_text() == before
+
+
+def test_cli_edit_if_not_contains_apply(tree):
+    a, _ = tree
+    spec = json.dumps([{
+        "block": 0, "start": "line 02\n", "text": "GONE\n",
+        "if_not_contains": "NONEXISTENT",
+    }])
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "edit", "--granularity", "10", str(a)],
+        input=spec, capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    assert "GONE" in a.read_text()
+
+
+def test_cli_edit_invalid_json(tree):
+    a, _ = tree
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "edit", "--granularity", "10", str(a)],
+        input="not json", capture_output=True, text=True,
+    )
+    assert r.returncode == 1
+    assert "invalid JSON" in r.stderr
+
+
+def test_cli_edit_missing_required_field(tree):
+    a, _ = tree
+    spec = json.dumps([{"block": 0, "text": "X"}])
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "edit", "--granularity", "10", str(a)],
+        input=spec, capture_output=True, text=True,
+    )
+    assert r.returncode == 1
+    assert "missing" in r.stderr
+
+
+# --------------------------------------------------------- CLI: file management
+
+def test_cli_mv(tmp_path):
+    src = tmp_path / "a.txt"
+    src.write_text("content")
+    dst = tmp_path / "b.txt"
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "mv", str(src), str(dst)],
+        capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    assert not src.exists()
+    assert dst.read_text() == "content"
+
+
+def test_cli_cp_file(tmp_path):
+    src = tmp_path / "a.txt"
+    src.write_text("content")
+    dst = tmp_path / "b.txt"
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "cp", str(src), str(dst)],
+        capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    assert src.exists()
+    assert dst.read_text() == "content"
+
+
+def test_cli_cp_directory(tmp_path):
+    src = tmp_path / "srcdir"
+    src.mkdir()
+    (src / "file.txt").write_text("inner")
+    dst = tmp_path / "dstdir"
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "cp", str(src), str(dst)],
+        capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    assert (dst / "file.txt").read_text() == "inner"
+
+
+def test_cli_rm_file(tmp_path):
+    f = tmp_path / "a.txt"
+    f.write_text("content")
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "rm", str(f)],
+        capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    assert not f.exists()
+
+
+def test_cli_rm_directory(tmp_path):
+    d = tmp_path / "subdir"
+    d.mkdir()
+    (d / "file.txt").write_text("x")
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "rm", str(d)],
+        capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    assert not d.exists()
+
+
+def test_cli_rm_multiple(tmp_path):
+    a = tmp_path / "a.txt"
+    b = tmp_path / "b.txt"
+    a.write_text("a")
+    b.write_text("b")
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "rm", str(a), str(b)],
+        capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    assert not a.exists()
+    assert not b.exists()
+
+
+def test_cli_mkdir_nested(tmp_path):
+    target = tmp_path / "a" / "b" / "c"
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "mkdir", str(target)],
+        capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    assert target.is_dir()
+
+
+# --------------------------------------------------------- CLI: inspection
+
+def test_cli_grep_finds_match(tree):
+    a, _ = tree
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "grep", "line 05", str(a)],
+        capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    assert "line 05" in r.stdout
+
+
+def test_cli_grep_no_match(tree):
+    a, _ = tree
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "grep", "NONEXISTENT", str(a)],
+        capture_output=True, text=True,
+    )
+    assert r.returncode == 1
+
+
+def test_cli_grep_with_context(tree):
+    a, _ = tree
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "grep", "-C", "1", "line 05", str(a)],
+        capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    assert "line 04" in r.stdout
+    assert "line 06" in r.stdout
+
+
+def test_cli_grep_regex(tree):
+    a, _ = tree
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "grep", "line 0[35]", str(a)],
+        capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    assert "line 03" in r.stdout
+    assert "line 05" in r.stdout
+
+
+def test_cli_grep_directory(tree):
+    a, b = tree
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "grep", "alpha", str(a.parent)],
+        capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    assert "alpha" in r.stdout
+
+
+def test_cli_hash_output_format(tree):
+    a, _ = tree
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "hash", str(a)],
+        capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    parts = r.stdout.strip().split()
+    assert len(parts[0]) == 12  # 12-char short hash
+    assert str(a) in r.stdout
+
+
+def test_cli_hash_multiple_files(tree):
+    a, b = tree
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "hash", str(a), str(b)],
+        capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    lines = r.stdout.strip().split("\n")
+    assert len(lines) == 2
+
+
+def test_cli_wc(tree):
+    _, b = tree
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "wc", str(b)],
+        capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    assert str(b) in r.stdout
+    # b.txt has "alpha\nbeta\ngamma\n" = 3 lines, 3 words
+    assert "3" in r.stdout
+
+
+# ---------------------------------------------------- sys.modules fix
+
+def test_import_without_sys_modules_hack():
+    """NamedTuple version must not require sys.modules pre-registration."""
+    from importlib.util import spec_from_file_location, module_from_spec
+    spec = spec_from_file_location(
+        "multiedit_test_import",
+        str(Path(__file__).resolve().parents[1] / "skill" / "references" / "multiedit.py"),
+    )
+    mod = module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    m = mod.MultiEdit(granularity=10)
+    assert hasattr(m, "read")
+    assert hasattr(m, "edit")
+    assert hasattr(m, "apply")
