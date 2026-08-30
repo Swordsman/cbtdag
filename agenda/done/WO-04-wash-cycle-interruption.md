@@ -1,9 +1,26 @@
 # WO-04 — Wash cycle interruption, staleness and resume
 
-**Priority:** P3 — demoted from P2 on 2026-08-30 by Type 0. Read the scope note
-below before acting on the priority: what dropped is the urgency, not the whole
-work order.
+**Status:** Cancelled 2026-08-30. Not done — the target no longer exists.
 **Source:** `design/11-dragonglass-execution-findings.md` F2
+
+## Why cancelled
+
+`washing_machine.py` is shelved (`agenda/done/shelve-washing-machine.md`) and
+`wash.md` is now the whole protocol. This work order is entirely about the
+machine's cycle state: staleness detection on `CURRENT.*`, an `abandoned`
+terminal state, resuming an accumulated finding set. None of those objects exist
+any more. There is no cycle, no pointer, no `state` field to strand.
+
+The underlying failure — an interrupted sweep leaving a record that reads as
+finished — did not survive either, but not because it was fixed. A sweep is now
+one generation followed by one file write. Interrupted means no record, which is
+visibly nothing rather than a lie.
+
+What replaced the concern: `items_emitted` in the record format. It does not
+detect interruption; it detects a sweep that was never emitted, which is the
+failure this repo actually hit. Different guarantee, weaker, and on trust.
+
+Original specification below. Do not implement it.
 
 ## Scope after the one-shot refactor — 2026-08-30
 

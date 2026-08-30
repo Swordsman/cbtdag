@@ -96,19 +96,17 @@ the section.}
 
 Passing tests doesn't mean you're finished — it means nothing you thought to
 check is broken. Before you report anything, have a proper look for what you
-missed, and keep looking for as long as the machine keeps asking.
+missed.
 
-    {washing_machine_path} start --phase worker --about "{task_id}" \
-      --confidence {closure_confidence} \
-      --skepticism-after {skepticism_after} --emphasis-after {emphasis_after} \
-      --escalate-after-stalled {escalate_after_stalled}
+Read `wash.md` and do what it says. It holds the sweep prompt and the whole
+protocol; there is nothing to install and nothing to run. Scope it to this task:
+`the subject being washed is: {task_id}`.
 
-It asks you a question. You answer honestly and hand the answers back, and it
-tells you what happens next. Don't spend any thought on whether you're finished —
-that isn't your call to make here, and thinking about it is thinking you could
-have spent looking.
+Emit the sweep as output, not as thinking. That is the part that makes it work.
+Don't spend any thought on whether you're finished — the generation ends when it
+exhausts, and thinking about the end is thinking you could have spent looking.
 
-Three slots, all JSON:
+Sort what came out into three slots:
 
 - **A — stuff you actually found.** Real things only; inventing findings just
   sends you chasing ghosts next pass. But *unsure* isn't the same as *made up*:
@@ -126,9 +124,8 @@ nothing out there can be an A of yours. A hunch about it that genuinely worries
 you is a C — someone with wider sight will read those. B is only for what you
 actually examined and ruled out.
 
-Machine: `{washing_machine_path}` (absolute path — you may not be on the same
-machine as whoever wrote this order)
-Records to: `{wash_dir}`
+Protocol: `wash.md` (bundled with the skill — read it before sweeping)
+Records to: `{wash_dir}`, in the shape `wash.md` → Records specifies
 Run with `TASKDAGGER_WASH_ID={task_id}` set, so your cycle does not share a
 current-cycle pointer with whatever else is washing in this project right now.
 

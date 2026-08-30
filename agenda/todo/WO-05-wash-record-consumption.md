@@ -4,34 +4,29 @@
 note below; the two halves of this work order fared very differently.
 **Source:** `design/11-dragonglass-execution-findings.md` F1, F13
 
-## Scope after the one-shot refactor — 2026-08-30
+## Scope after the machine was shelved — 2026-08-30
 
-Type 0: *the wash orders are less important now, we refactored the wash and those
-work orders are for the old method which is now retained just as a potential
-backup method.*
+Written for the multi-pass cycle. Type 0 demoted it to P3 when one-shot became
+the default, then shelved the machine entirely. Both halves need restating.
 
-This one splits, and the split is uneven. Verified against
-`skill/references/washing_machine.py` at `c84c39941bdd`,
-2026-08-30T09:59:15Z — recompute with `sha256sum <path> | cut -c1-12`; a
-different hash means relocate by the anchors below.
+**Gone.** Pass counts, yield shapes, restatement frequency and slot convergence
+were multi-pass aggregates. There is no pass counter now. Most of the reader this
+work order specifies has no subject.
 
-**Gone with the old method.** Pass counts, yield shapes and restatement frequency
-are the aggregates a multi-pass cycle produces. One-shot closes on the first
-`load` (line 871, anchor `cycle.get("mode") == "oneshot"`) and records
-`clean_on_pass` as 1, so those series are degenerate by construction. The "reader"
-half of this work order loses most of its subject.
+**Survives.** Slot C drainage across records — an undrained C pile is still a
+project accumulating known-unknowns and nothing surfaces it. The AAR trigger in
+`executor.md` never depended on wash mode; it is a gate saying when a report gets
+emitted, and the failure it fixes is that none existed.
 
-**Untouched by the refactor.** Slot discipline is mode-independent — one-shot
-submits through the same `load --json '{"slot_a": [...]}'` interface, so slot C
-still fills and an undrained C pile is still a project accumulating
-known-unknowns. And the AAR trigger has nothing to do with wash mode at all: it
-is a gate in `executor.md` that says when a report gets emitted, and the failure
-it fixes was that none existed.
+**New scope, and the reason not to drop this.** Nothing validates a wash record
+any more. The machine rejected malformed submissions; now the agent writes the
+file itself in whatever shape it likes. A reader walking `.taskdagger/wash/` is
+the only thing that would notice a record that is malformed, empty, or claiming
+findings with an implausible `items_emitted`.
 
-**Suggested reshape**, if this is ever picked up: keep the slot C drainage
-listing and the `executor.md` AAR gate, keep the Dragonglass numbers in `aar.md`
-as historical evidence about the multi-pass method, and drop the aggregate
-reader unless `--multi-pass` gets real use.
+**Suggested reshape.** Keep slot C drainage and the `executor.md` AAR gate. Add a
+record validator — new scope. Drop the aggregate reader. Keep the Dragonglass
+numbers in `aar.md` as history of a method that is now shelved.
 
 ## Type 0's stated intent — the cross-session knowledgebase
 

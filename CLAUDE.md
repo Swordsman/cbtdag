@@ -382,40 +382,41 @@ The packager refuses to build on a malformed `SKILL.md`, a `description` over 10
 
 ## The wash subsystem
 
-`skill/` is not only documentation. `references/washing_machine.py` is a second
-shipped tool, and `references/wash.md` is its doctrine. Phase gates in
+`skill/` is not only documentation — but as of 2026-08-30 the wash is documentation
+again. `references/wash.md` is the whole protocol: it carries the one-shot prompt
+inline, tells the agent to emit the sweep as output, and says how to sort and
+record the result. There is nothing to install and nothing to run. Phase gates in
 `design_phase.md`, `orchestrator.md`, `executor.md` and `work_order_template.md`
-all point at it, and `manifest.md` configures it under `wash.*` (on for design,
-blueprint and executor; off for workers).
+point at it, and `manifest.md` configures only whether it runs (`wash.<phase>`),
+where records go, and an optional token budget.
 
-Two things to preserve when editing it:
+**`washing_machine.py` is shelved at `shelf/washing_machine.py`.** Not packaged,
+not maintained. It owned closure so that a multi-pass sweep could not be ended by
+the agent being swept — a real guarantee that a one-shot sweep does not need,
+because it runs once and ends when the generation exhausts. With nothing to
+withhold, the machinery was ceremony. Multi-pass is worth reaching for only on a
+context long enough that one generation plausibly cannot reach all of it.
 
-- **The agent being washed never decides when the wash ends.** Any change that
-  lets it infer completion — from a trend, a threshold, a pass count — defeats
-  the design. In multi-pass mode, only consecutive genuinely-empty passes
-  terminate a cycle (`wash.closure_confidence`, default 2) — and a non-closing
-  empty pass must stay worded exactly like any other continuing pass, or the
-  contrast gives the criterion away. One-shot mode, the default since
-  2026-08-30, closes on the first `load`; the machine still owns closure, which
-  is the property both modes exist to protect. The manifest key and `--confidence` flag are opaque on purpose:
-  both are agent-visible surfaces, and a descriptive name is the leak. Keep the
-  semantics in the operator notes and here, nowhere else.
-- **The phrasing rules in `compose_question` are load-bearing, not stylistic.**
-  `_assert_well_formed` guards them. If it starts failing, fix the caller rather
-  than relaxing the assertion.
+Two things to preserve in `wash.md`:
 
-Cycle records land in `.taskdagger/wash/` — runtime state, gitignored here, and the
+- **The sweep is emitted as output, not run in reasoning.** That is the whole
+  mechanism: each token is a fresh evaluation of the full context window, so
+  items already emitted suppress their own repetition. A sweep done internally is
+  an ordinary recall list wearing the protocol's clothes, and nothing downstream
+  can tell the difference — which is why the record carries `items_emitted`.
+- **Termination is structural.** The agent never decides it is finished and is
+  never asked. Any edit that turns the ending into a judgment call reintroduces
+  the problem the shelved machine existed to solve.
+
+Records land in `.taskdagger/wash/` — runtime state, gitignored here, and the
 skill tells consuming projects to ignore it too. Nothing reads them yet; `aar.md`
 says what they are worth.
 
 **Operator documentation is not in this repository.** It lives on the `gh-pages`
-branch, published at <https://swordsman.github.io/taskdagger/>, because it states the wash termination criterion
-and that is a data hazard for any agent running the protocol — knowing where the
-cycle ends turns "what have I missed?" into "may I stop yet?". An earlier attempt
-to solve this with base64 inside the bundle failed: models read base64 about as
-easily as English, so it obfuscated the document only for its intended human
-readers. An orphan branch never appears in a working tree, which is the property
-that actually holds.
+branch, published at <https://swordsman.github.io/taskdagger/>. It documents the
+shelved machine's termination criterion, which was a data hazard while the machine
+was live. An orphan branch never appears in a working tree, which is the property
+that made that work.
 
 Edit it there, not here. The `SENTINEL` / base64 validation in the packager is
 now dormant — kept because it costs nothing and guards any future encoded doc.

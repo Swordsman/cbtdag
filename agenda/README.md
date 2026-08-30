@@ -52,27 +52,23 @@ was written because this section had gone stale on every bucket at once.*
 **Blocked (0)** — the directory does not currently exist. Create it when
 something lands there.
 
-**Todo (2)** — both demoted; nothing here is urgent.
+**Todo (1)**
 
-- `WO-04` **P3** — wash cycle interruption, staleness and resume. An interrupted
-  cycle stays `state: "washing"` forever and reads identically to a live one, so
-  an open record is not evidence that a gate was passed.
-- `WO-05` **P3** — consume wash records; trigger AARs at milestones. Records are
-  written and never read; AARs are specified and never emitted.
+- `WO-05` **P3** — consume wash records; trigger AARs at milestones. Rescoped
+  2026-08-30 after the washing machine was shelved: most of its aggregate reader
+  has no subject any more, but nothing validates a wash record now that the
+  machine is gone, and that is new scope. Read its scope note before starting.
 
-**Both wash items were demoted on 2026-08-30 by Type 0**, on the grounds that the
-wash has been refactored and they were written for the multi-pass method, which is
-now retained only as a potential backup. Each file carries a dated scope note
-saying what its refactor actually cost, verified against the code rather than
-assumed — read that note, not just the priority. In short: WO-04's orphan record
-is written by the same `cmd_start` path in both modes and so is not backup-only,
-while WO-05's aggregate reader lost most of its subject and its AAR trigger never
-depended on wash mode at all.
+**The washing machine is shelved.** `wash.md` is now the entire wash protocol —
+prompt inline, sweep emitted as output, record written by the agent. The machine
+sits at `shelf/washing_machine.py`, unpackaged and unmaintained. WO-04 was
+cancelled by that change; see `agenda/done/shelve-washing-machine.md`.
 
-**Done (23)** — `ls agenda/done/` is the list, and each file records its own
+**Done (25)** — `ls agenda/done/` is the list, and each file records its own
 outcome. WO-01 to WO-03 and WO-06 to WO-22, plus the batch read/write helper
-(fulfilled by `multiedit.py`), the one-shot wash switch, and the agenda index
-consistency pass that produced this section. WO-17 shipped 2026-08-30 as step 6
+(fulfilled by `multiedit.py`), the one-shot wash switch, the agenda index
+consistency pass that produced this section, the shelving of the washing machine,
+and WO-04 cancelled by it. WO-17 shipped 2026-08-30 as step 6
 of the Phase 0 protocol — read its outcome note before reading the work order
 under it, which decomposes "contracts" that do not exist until Phase 1.
 Read the file before assuming an item left nothing behind — several record

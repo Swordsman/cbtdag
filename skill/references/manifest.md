@@ -77,12 +77,7 @@ Override hierarchy: task/chunk metadata (hints) < manifest < CLI overrides.
     "blueprint": true,
     "executor": true,
     "worker": false,
-    "machine_path": ".claude/skills/taskdagger/references/washing_machine.py",
     "record_path": ".taskdagger/wash",
-    "closure_confidence": 2,
-    "skepticism_after_passes": 20,
-    "emphasis_after_passes": 10,
-    "escalate_after_stalled_passes": 8,
     "token_budget": {
       "design": 0,
       "blueprint": 0,
@@ -141,7 +136,6 @@ Before execution, validate manifest against DAG:
 - Human gates cover all tasks requiring human input
 - Drift policy set when frozen contracts exist
 - `chunk_gate: stub` requires `stub_generation.enabled: true` — stubs cannot gate what is not generated
-- `wash.machine_path` resolves to a real file when any wash phase is enabled — workers may be elsewhere and cannot resolve skill-relative paths
 - `wash.blueprint` enabled when the DAG contains contracts that will be frozen (disabling it is a deliberate choice to freeze unswept interfaces)
 - `design.recursion_depth_limit` ≥ 1 when `design.recursion` is not `off` — a bound of zero disables the thing it is bounding
 
@@ -192,69 +186,27 @@ without changing the global default, which is the usual way to use it: off
 broadly, on for the handful of tasks where a silent semantic mismatch would be
 expensive.
 
-Neither wash threshold caps a cycle.
+`token_budget` is an optional per-phase token cap, recorded in the wash record
+so an AAR can see whether a sweep ran to exhaustion or was cut short. Defaults are
+0 (unlimited) for design, blueprint and executor, and 50 000 for workers.
 
-`skepticism_after_passes` (20) is the point at which slot A admissions should get
-a higher bar, because the false-positive rate climbs on long cycles. The machine
-says so and keeps going.
+`record_path` is where wash records are written, relative to the project root.
 
-`escalate_after_stalled_passes` (8) watches for a sweep that stops reaching new
-ground even with the importance qualifier in play, judged across a wide window.
-Neither pass count nor the shape of the yield curve is a reliable abort signal on
-its own: cycles run fifteen or twenty passes routinely, and real yields plateau,
-rebound and spike late — `12 9 7 7 5 5 3 1 1 3 2 12 8 2 0` is an ordinary run. A
-threshold set below what the window actually holds just stops the sweep short of
-its purpose.
+### The machine's keys are shelved
 
-`closure_confidence` (2) is how much confirmation the machine requires before it
-closes a cycle. Raise it for very large or complex contexts; lowering it to 1
-trades confidence for speed. What it actually measures is deliberately not
-documented here — this file is agent-loadable, and the mechanics belong to the
-machine. Operators: see `wash_operator_notes.md`.
+`closure_confidence`, `skepticism_after_passes`, `emphasis_after_passes`,
+`escalate_after_stalled_passes` and `machine_path` configured the multi-pass
+washing machine, which is now at `shelf/washing_machine.py` and out of the
+bundle. A one-shot sweep has no pass counter and no withheld closure, so none of
+them have anything to act on. Leaving them in a manifest is harmless and does
+nothing. See `wash.md` → The multi-pass cycle is shelved.
 
-`emphasis_after_passes` (10) re-asserts the load-bearing rules in heavy emphasis
-every pass from then on, and immediately on either drift signature — an
-unbalanced load (slot A filling while slot B stays empty) or a restatement of
-something already surfaced. Those two are what real stalls look like; both mean
-the agent has drifted from its instructions, and a distracted model reads
-emphasis when it has stopped reading prose.
+### Who carries these
 
-No threshold here terminates a cycle. See `wash_operator_notes.md` for what does.
-
-`token_budget` is an optional per-phase token cap. The agent reports `tokens_used`
-in each submission; the machine sums them and stops the cycle on exhaustion with
-`budget_exhausted` — a distinct state from `clean`, so the record shows whether
-the wash converged or was truncated. Defaults are 0 (unlimited) for design,
-blueprint and executor, and 50 000 for workers. A worker wash that runs away can
-topple the quota before anything notices; the budget is the backstop. Design and
-executor cycles should generally run to convergence, so their budget defaults to
-unlimited — set one only when a specific cost ceiling is needed.
-
-### Who applies these
-
-Nothing reads the manifest on the machine's behalf — it is a standalone tool with
-no taskdagger dependency, deliberately, so a worker on another host can run it with
-nothing but a Python interpreter. **The executor is what carries these values
-across**, and a value nobody passes is a value that does nothing:
-
-```
-washing_machine.py start --phase executor --about "chunk-3" \
-  --confidence {wash.closure_confidence} \
-  --skepticism-after {wash.skepticism_after_passes} \
-  --emphasis-after {wash.emphasis_after_passes} \
-  --escalate-after-stalled {wash.escalate_after_stalled_passes} \
-  --token-budget {wash.token_budget.executor}
-```
-
-For a worker, the executor renders the same flags into the work order's Wash
-section, since the worker never sees the manifest. It also sets
-`TASKDAGGER_WASH_ID` per dispatched worker so concurrent cycles do not share a
-current-cycle pointer, and `TASKDAGGER_WASH_DIR` if `record_path` differs from the
-default.
-
-Omitting the flags is legitimate — the machine's built-in defaults match the
-values above. But then the manifest block is documentation of the defaults
-rather than configuration, and editing it changes nothing.
+A worker never sees the manifest, so the executor renders the decision into the
+work order: whether the wash runs at all, where the record goes, and the token
+budget if one is set. Everything else the worker needs is in `wash.md`, which
+ships with the skill.
 
 Configuration decides **whether a cycle runs**. It never decides when a running
 cycle ends — that belongs to the machine, and routing it back through config
