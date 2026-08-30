@@ -87,6 +87,11 @@ Override hierarchy: task/chunk metadata (hints) < manifest < CLI overrides.
     },
     "per_task_overrides": { "task-id": true }
   },
+  "design": {
+    "sources": "ask|greenfield|packages-only|any",
+    "recursion_depth_limit": 3,
+    "decomposition_mode": "inline|delegated"
+  },
   "drone": {
     "default_provider": "string — provider key, e.g. deepseek",
     "providers": {
@@ -205,6 +210,31 @@ dependency, so a worker on another host can run it with nothing but a Python
 interpreter. In default (one-shot) mode, this section does not apply — the wash
 is just the prompt in `wash.md`.
 
+
+## Design configuration
+
+`design.sources` sets the default sourcing policy for the design phase. It
+applies when the user is unavailable or has said they do not care which sources
+the AI draws from. The AI asks during the sourcing conversation at the start of
+design; this key is the fallback, not a substitute for the conversation.
+
+| Value | Meaning |
+|---|---|
+| `ask` | Always ask the user (default). Block if unavailable. |
+| `greenfield` | No external dependencies unless the user overrides. |
+| `packages-only` | Published packages from established registries only. |
+| `any` | Packages, public repositories, local projects — whatever fits. |
+
+`design.recursion_depth_limit` (default 3) caps how many levels of recursive
+decomposition the design phase will pursue before flagging for human review.
+Hitting the limit is diagnostic, not a hard stop — a contract needing four
+levels is probably misspecified at the parent level. The operator can also halt
+recursion at any point during the design conversation.
+
+`design.decomposition_mode` controls whether recursive decomposition is handled
+inline (the design thread does each contract sequentially) or delegated
+(sub-agents handle contracts independently, with consistency verification). The
+choice depends on contract count and available concurrency. Default: `inline`.
 
 ## Drone configuration
 
