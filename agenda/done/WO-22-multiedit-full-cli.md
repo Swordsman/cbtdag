@@ -135,7 +135,31 @@ in one atomic batch. If any step fails validation, nothing writes. This covers
 the common pattern of "edit a file and then move it" (e.g., updating an agenda
 item and moving it from `todo/` to `done/`).
 
-## Acceptance
+## Outcome
+
+**Completed 2026-08-30.**
+
+All acceptance criteria met:
+
+- `multiedit.py edit` works from a single Bash call with JSON on stdin. No
+  Python import boilerplate needed.
+- `mv/cp/rm/mkdir` subcommands work and behave consistently with coreutils.
+- `grep` returns matching lines with context; `hash` returns 12-char sha256
+  short hashes; `wc` returns lines/words/bytes.
+- Conditional edits (`if_contains`, `if_not_contains`) work from the JSON spec,
+  silently skipping unmet conditions.
+- `sys.modules` hack eliminated — internal types are NamedTuples, not
+  dataclasses, so `exec_module` works without pre-registration.
+- 57 tests pass (31 existing + 26 new covering CLI edit, file management,
+  inspection, conditionals, and the sys.modules fix).
+- `package_skill.py --check` passes.
+- CLAUDE.md updated with new subcommand documentation.
+
+**Not implemented:** Atomic multi-operation sequences (WO-22 section 6). The
+JSON edit spec does not support mixed edit+file-ops in one transaction. This can
+be added later if the use case materialises — the current design handles the
+common patterns (edit-then-move is two CLI calls, which is how agenda items work
+already).
 
 - `multiedit.py write` (or `edit`) works from a single Bash call with no Python
   import. Replacement text can be passed via heredoc or file.
