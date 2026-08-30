@@ -78,3 +78,13 @@ needs cross-project replay.
 Consider whether the truncation to 16 hex characters is worth keeping. It is a
 readability choice with a collision cost that grows with the ecosystem, and the
 decision should at least be deliberate and recorded.
+
+## Outcome
+
+**Completed 2026-08-25.**
+
+Changes:
+- `contracts.md`: expanded "Contract hashing" section with precise recipe (version 1) — canonical form, serialisation, hash, truncation, and versioning
+- `taskdagger-cli.py`: added `verify-hashes` subcommand (recomputes all hashes, compares against stored `contract_hash` fields, exits non-zero on mismatches)
+- `taskdagger-cli.py`: `archive-save` now records `hash_recipe_version: 1` in entry metadata
+- `executor.md`: added `verify-hashes` to CLI reference
