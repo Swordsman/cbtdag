@@ -1,7 +1,36 @@
 # WO-04 — Wash cycle interruption, staleness and resume
 
-**Priority:** P2
+**Priority:** P3 — demoted from P2 on 2026-08-30 by Type 0. Read the scope note
+below before acting on the priority: what dropped is the urgency, not the whole
+work order.
 **Source:** `design/11-dragonglass-execution-findings.md` F2
+
+## Scope after the one-shot refactor — 2026-08-30
+
+Type 0: *the wash orders are less important now, we refactored the wash and those
+work orders are for the old method which is now retained just as a potential
+backup method.*
+
+Correct on urgency, and one part of this work order is unaffected in a way worth
+stating before anyone treats it as backup-path-only. Verified against
+`skill/references/washing_machine.py` at `c84c39941bdd`,
+2026-08-30T09:59:15Z — recompute with `sha256sum <path> | cut -c1-12`; a
+different hash means relocate by the anchors below.
+
+**Survives unchanged.** `cmd_start` (line 718, anchor `def cmd_start`) writes
+`"state": "washing"` at line 730 and sets the `CURRENT.*` pointer for **both**
+modes — the mode field at line 724 changes nothing about it. A one-shot cycle
+whose session dies before `load` therefore leaves exactly the orphan record this
+work order is about. Staleness detection, an `abandoned` terminal state, and
+resume all still apply, and one-shot arrives at that state after one generation
+rather than thirty-seven passes, so it is reachable *sooner*.
+
+**Backup-path-only now.** The acceptance criterion "a resumed cycle re-composes
+questions against the full prior finding set" is multi-pass semantics. One-shot
+closes on the first `load` (line 871, anchor `cycle.get("mode") == "oneshot"`),
+so there is no accumulator to restore and nothing to aim the next pass away from.
+Drop that criterion, or scope it to `--multi-pass`.
+
 
 ## Problem
 

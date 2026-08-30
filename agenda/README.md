@@ -52,28 +52,28 @@ was written because this section had gone stale on every bucket at once.*
 **Blocked (0)** — the directory does not currently exist. Create it when
 something lands there.
 
-**Todo (3)** — start here.
+**Todo (3)** — one live item and two demoted ones.
 
 - `WO-17` **P1** — recursive contract decomposition via sub-agents. No longer
   blocked: the specification was recovered 2026-08-30. Design-phase recursion
   applied to each contract until every leaf is axiomatic, inline or delegated,
   terminated by an axiom test plus a depth bound. Lands in
-  `skill/references/design_phase.md`.
-- `WO-04` **P2** — wash cycle interruption, staleness and resume. An interrupted
+  `skill/references/design_phase.md`. **This is the work.** The other two are
+  parked below it.
+- `WO-04` **P3** — wash cycle interruption, staleness and resume. An interrupted
   cycle stays `state: "washing"` forever and reads identically to a live one, so
   an open record is not evidence that a gate was passed.
-- `WO-05` **P2** — consume wash records; trigger AARs at milestones. Records are
-  written and never read; AARs are specified and never emitted. Do this before
-  the next real build — it is what makes the *next* corpus readable.
+- `WO-05` **P3** — consume wash records; trigger AARs at milestones. Records are
+  written and never read; AARs are specified and never emitted.
 
-**Read this before starting either wash item.** Both were written against the
-multi-pass cycle, and one-shot is now the default — see
-`agenda/done/oneshot-wash-primary.md`. WO-04's orphan-record problem survives the
-change unaltered, because a one-shot cycle that never reaches `load` leaves
-exactly the same open record; only its resume-the-accumulator requirement is
-multi-pass-specific. WO-05's slot C drainage and AAR trigger survive; its
-pass-count and yield-shape aggregates now describe the backup path rather than
-the default one, which lowers their value without removing it.
+**Both wash items were demoted on 2026-08-30 by Type 0**, on the grounds that the
+wash has been refactored and they were written for the multi-pass method, which is
+now retained only as a potential backup. Each file carries a dated scope note
+saying what its refactor actually cost, verified against the code rather than
+assumed — read that note, not just the priority. In short: WO-04's orphan record
+is written by the same `cmd_start` path in both modes and so is not backup-only,
+while WO-05's aggregate reader lost most of its subject and its AAR trigger never
+depended on wash mode at all.
 
 **Done (22)** — `ls agenda/done/` is the list, and each file records its own
 outcome. WO-01 to WO-03, WO-06 to WO-16, WO-18 to WO-22, plus the batch
