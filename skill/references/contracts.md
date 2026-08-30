@@ -100,10 +100,37 @@ Stubs let parallel builders test against dependencies without waiting for real i
 
 ## Contract hashing (for replay)
 
-Hash = deterministic_hash(signature + invariants + fixtures + side_effects). Used for:
+Semantic hash over the contract's load-bearing fields. Used for:
 - Replay cache lookup: if an identical contract was previously fulfilled and verified, skip implementation
 - Cross-project sharing: fulfilled contracts indexed by hash in contract archive
 - Near-match detection: similar hashes suggest warm-start opportunities
+
+### Hash recipe (version 1)
+
+The CLI (`taskdagger-cli.py contract-hash`) is the reference implementation. Two independent implementations must agree given the same contract JSON.
+
+**Canonical form.** Extract four fields, normalising each:
+
+- **signature**: from `definition.signature`, falling back to top-level `type_signature`, then `{}`. Structure preserved as-is.
+- **invariants**: from `definition.invariants`, falling back to top-level `invariants`, then `[]`. Each element cast to string, then the list sorted lexicographically.
+- **side_effects**: from `definition.side_effects`, falling back to top-level `side_effects`, then `[]`. Each element cast to string, then the list sorted lexicographically.
+- **fixtures**: from top-level `fixtures`, then `[]`. Per fixture, keep only `input`, `expected_output`, `expected_error` (drop `label`, `notes`, `auto_generated`). Omit keys whose value is `None`/absent. Sort the fixture list by `json.dumps(fixture, sort_keys=True)`.
+
+The canonical object is `{"signature": ..., "invariants": [...], "side_effects": [...], "fixtures": [...]}`.
+
+**Serialisation.** `json.dumps(canonical, sort_keys=True, ensure_ascii=True)` — canonical JSON with sorted keys, ASCII escaping, default separators (`, ` and `: `).
+
+**Hash.** SHA-256 of the UTF-8-encoded serialisation. Truncated to the first 16 hex characters (64 bits) for directory names and display. The full 64-character hex digest is stored in archive entry metadata (`full_hash`).
+
+**Signature-only hash.** Same serialisation and hashing applied to `{"signature": <canonical_signature>}` alone. Used for near-miss detection: same API shape, different invariants or fixtures implies a warm-start candidate.
+
+**Recipe versioning.** Archive entries record `hash_recipe_version: 1`. If the derivation ever changes, contracts hashed under older recipes remain resolvable by version. A recipe change that only corrects non-conformance to this spec does not increment the version.
+
+**Verification.** `taskdagger-cli.py verify-hashes` recomputes every contract's hash and compares against any `contract_hash` field stored in the DAG. Reports per-contract agreement and exits non-zero on mismatches.
+
+### Truncation note
+
+16 hex characters = 64 bits. Collision probability reaches 1% at ~6.1 x 10^8 contracts (birthday bound). Adequate for any foreseeable archive. The full hash is always available in archive metadata.
 
 ## Conventions vs contracts
 

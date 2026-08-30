@@ -2486,6 +2486,62 @@ def cmd_contract_hash(dag: dict, contract_id: Optional[str], as_json: bool) -> N
         print(f"{r['hash']}  sig:{r['signature_hash']}  {r['contract_id']}")
 
 
+def cmd_verify_hashes(dag: dict, as_json: bool) -> None:
+    """Recompute every contract's hash and compare against any stored
+    contract_hash field. Reports mismatches."""
+    contracts = dag.get("contracts", [])
+    if not contracts:
+        if as_json:
+            _emit({"matched": 0, "mismatched": 0, "no_stored_hash": 0,
+                   "mismatches": []}, True)
+        else:
+            print("No contracts in DAG")
+        return
+
+    mismatches = []
+    no_stored = []
+    matched = []
+
+    for c in contracts:
+        computed = compute_contract_hash(c)
+        stored = c.get("contract_hash")
+        if stored is None:
+            no_stored.append({"contract_id": c["id"], "computed": computed})
+        elif stored != computed:
+            mismatches.append({
+                "contract_id": c["id"],
+                "stored": stored,
+                "computed": computed
+            })
+        else:
+            matched.append({"contract_id": c["id"], "hash": computed})
+
+    if as_json:
+        _emit({
+            "matched": len(matched),
+            "mismatched": len(mismatches),
+            "no_stored_hash": len(no_stored),
+            "mismatches": mismatches,
+        }, True)
+        return
+
+    total = len(contracts)
+    print(f"Verify hashes: {total} contracts")
+    print(f"  Matched:        {len(matched)}")
+    print(f"  Mismatched:     {len(mismatches)}")
+    print(f"  No stored hash: {len(no_stored)}")
+
+    if mismatches:
+        print(f"\nMismatches:")
+        for m in mismatches:
+            print(f"  {m['contract_id']}")
+            print(f"    stored:   {m['stored']}")
+            print(f"    computed: {m['computed']}")
+
+    if mismatches:
+        sys.exit(1)
+
+
 def cmd_archive_save(dag: dict, state: Optional[dict], contract_id: str,
                      archive_dirs: list, impl_ref: Optional[str],
                      work_order: Optional[str], as_json: bool) -> None:
@@ -2523,6 +2579,7 @@ def cmd_archive_save(dag: dict, state: Optional[dict], contract_id: str,
         "contract": contract,
         "children": sorted({compute_contract_hash(c) for c in children}),
         "conventions": current_conventions(dag),
+        "hash_recipe_version": 1,
         "project": (dag.get("epic", {}) or {}).get("id"),
         "saved_at": now_iso(),
         "implementation_ref": impl_ref,
@@ -2749,6 +2806,7 @@ Commands (taskdagger new):
 
 Commands (contract archive / replay):
   contract-hash [id]           semantic hash(es); no id = all contracts
+  verify-hashes                recompute all hashes, compare against stored
   archive-save <id> [--impl-ref PATH] [--work-order PATH]
   archive-lookup <id>          exact -> near-miss -> hierarchical children
   replay-report                batch lookup for the whole DAG
@@ -2921,6 +2979,8 @@ Examples:
     # ---- contract archive / replay commands ----
     elif cmd in ("contract-hash", "contract_hash"):
         cmd_contract_hash(dag, args.args[0] if args.args else None, args.json)
+    elif cmd in ("verify-hashes", "verify_hashes"):
+        cmd_verify_hashes(dag, args.json)
     elif cmd in ("archive-save", "archive_save"):
         if not args.args:
             sys.exit("Error: archive-save command requires contract_id")

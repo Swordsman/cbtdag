@@ -184,11 +184,15 @@ When a frozen contract transitions to `broken`:
 
 ## Chunk gate
 
-A consuming chunk cannot start Phase 2 until producing chunks have either:
-- Been `verified` (real outputs available), OR
-- Published frozen boundary contract stubs (stub-based build)
+Controlled by `contract_enforcement.chunk_gate` in the manifest (default: `contract`). A consuming chunk cannot start Phase 2 until producing chunks satisfy the configured gate:
+
+- **`contract`** (default) — producing chunk's boundary contracts are frozen. Maximum parallelism; consumers build against contract specifications.
+- **`stub`** — producing chunk's frozen boundary stubs are published. Requires `stub_generation.enabled`.
+- **`verified`** — producing chunk reaches `verified` state. Strongest guarantee; serialises chunks.
 
 This is a chunk-level gate, not task-level.
+
+Each gate level determines what chunk verification can claim afterward. `contract` asserts boundary conformance against the specification but not against running code. `stub` asserts conformance against generated stubs. `verified` asserts conformance against real implementations. The completion report records which gate each consuming chunk entered on and states the resulting limit on its verification claims.
 
 ## CLI commands reference
 
@@ -223,6 +227,7 @@ expose-outputs <id>                  — expose verified chunk outputs
 ### Contract archive / replay
 ```
 contract-hash [id]          — semantic hash(es); no id = all contracts
+verify-hashes               — recompute all hashes, compare against stored contract_hash fields
 archive-save <id>           — store fulfilled contract (--impl-ref, --work-order)
 archive-lookup <id>         — replay check: exact → near-miss → hierarchical children
 replay-report               — batch lookup across the whole DAG (use in build briefing)
