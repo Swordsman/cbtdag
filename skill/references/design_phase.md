@@ -33,6 +33,23 @@ Phase 1 reads documents 1 and 2. Documents 3–5 exist to catch what 1 and 2 got
 
 Ask the user to describe what they want to build. Accept whatever level of detail they provide — a paragraph, a detailed spec, a vague idea. Don't refuse vague input; refine it.
 
+Once you have the project in hand, establish what sources are available. Ask
+what the user is open to using — external packages, public repositories, their
+own prior work, internet search for prior art, or nothing (greenfield). The
+answer may be nuanced: "packages for utilities, core from scratch" is as valid
+as a blanket yes or no.
+
+This is not a checklist. Ask in whatever form fits the conversation. The answer
+shapes everything downstream — during decision exhaustion, when evaluating
+component choices, and during recursive decomposition if the project is complex
+enough to need it.
+
+If the user wants the AI to search proactively for prior art during design, do
+so — surface candidates as components are identified, not in a batch at the end.
+The manifest key `design.sources` provides a default policy when the user is
+unavailable or has said they do not care; interpret it in context, not as a
+mechanical rule.
+
 ### 2. Exhaust all decisions
 
 Work through the project systematically. For each area of the project:
@@ -46,7 +63,7 @@ Categories to cover (adapt to the specific project):
 - Core architecture: what components exist, how they relate, what patterns are used
 - Data model: what entities, what relationships, what storage
 - APIs / interfaces: what talks to what, in what format, with what guarantees
-- External dependencies: what third-party services, libraries, APIs are involved. Stack choices made during design are assumptions until verified against the installed library — the cost of checking is lowest before anything freezes. Record the library and version in the contract (see `contracts.md` → freeze requirements).
+- External dependencies and prior art: what third-party services, libraries, APIs, and existing implementations are involved. For each component, consider whether existing prior art — a package, a public repo, a local project — already satisfies the contract. A public repository with clear interfaces is effectively a contract: it has interfaces, invariants, and guarantees, and can be used without understanding its internals. Stack choices made during design are assumptions until verified against the installed library — the cost of checking is lowest before anything freezes. Record the library and version in the contract (see `contracts.md` → freeze requirements).
 - Error handling: what fails, how it's detected, how it's recovered
 - Security: authentication, authorization, data protection, trust boundaries
 - Configuration: what's configurable, what's hardcoded, what varies by environment
@@ -185,7 +202,115 @@ aimpack pack --timestamps --checksum sha256 --author "<names>" \
 
 **This versioning convention is scoped to the project's own design suite and nothing else.** It is unrelated to how taskdagger itself is packaged and released — that uses content identity, where an unchanged tree rebuilds byte-identical and no version number is involved. Do not conflate the two, and do not route this step through taskdagger's own packager.
 
-### 4. Cross-document consistency
+### 4. Recursive decomposition
+
+After the suite is written, the spec names components and their contracts. For
+systems beyond a certain complexity, some of those contracts are too large for a
+single worker to implement without further breakdown. This step makes that
+breakdown explicit rather than leaving it to the worker.
+
+#### The project as the starting contract
+
+The project itself is the first contract — the mission defines its external
+interface, the spec describes what is inside the box. The design conversation
+that produced the suite was the first decomposition: it opened the project-level
+black box and named its components.
+
+Now examine each component contract and ask two questions:
+
+1. Does something already exist that satisfies this contract? (A package, a
+   public repo, a local project, a library — any existing implementation whose
+   interfaces and invariants match.)
+2. If not, is this contract simple enough for a worker to implement directly?
+
+If the answer to both is no, the contract needs sub-decomposition.
+
+#### Sub-decomposition
+
+Treat the contract as a project. Produce an abbreviated design suite for it —
+at minimum a spec (internal architecture) and sub-contracts (internal
+interfaces). A contract whose internals fit in a few hundred lines does not need
+scenarios and walkthroughs; one with significant internal complexity does.
+
+Then apply the same two questions to each sub-contract, and recurse.
+
+#### Termination
+
+A contract is terminal when it meets either condition:
+
+**Axiomatic.** A competent worker can implement it from the specification alone
+without internally decomposing it into sub-problems. Two tests:
+- *Single-responsibility.* It describes one thing, not several things composed.
+- *Bounded scope.* A worker can hold the entire problem in working memory
+  without planning an internal architecture.
+
+**Satisfied by prior art.** An existing implementation matches the contract's
+interfaces and invariants, and the user (or the default policy) has approved its
+use.
+
+**Depth bound.** Configurable via `design.recursion_depth_limit` (default 3).
+Hitting it is diagnostic: a contract needing four levels of decomposition is
+probably misspecified at the parent level. The bound flags for human review
+rather than silently continuing. The operator can also halt recursion at any
+point — a contract the operator considers terminal is terminal.
+
+#### What it emits
+
+At each level:
+- A **sub-spec**: the contract's internal architecture.
+- **Sub-contracts**: the interfaces between its internal components.
+- An **axiom inventory**: terminal contracts to implement from scratch, with why
+  each is terminal.
+- A **prior-art inventory**: terminal contracts satisfied by existing
+  implementations, naming the dependency and what it provides.
+
+These feed directly into DAG assembly: sub-contracts become tasks with their own
+chunks, axioms map to leaf tasks for workers, and prior-art matches map to
+integration tasks.
+
+#### Verification
+
+At each level, the parent contract's specification must be satisfiable by the
+composition of its sub-contracts — whether those sub-contracts are implemented
+from scratch, by prior art, or by further decomposition. This is a structural
+check: does the union of sub-contract interfaces cover every capability the
+parent promises?
+
+#### Inline vs. delegated
+
+**Inline.** The design thread handles each contract's sub-decomposition
+sequentially. Simpler, lower coordination cost, suitable when the contract count
+is manageable.
+
+**Delegated.** Sub-agents each handle one contract independently. The main
+thread verifies consistency across sub-decompositions. Higher throughput, but
+requires checking that independent decompositions are compatible with each other
+and with the parent design.
+
+The choice is a project-level decision recorded in the manifest.
+
+#### Reusability
+
+Components being designed should be shaped for potential reuse in future
+projects, where doing so costs nothing or nearly nothing. This is a side-goal,
+not a constraint — it should not distort the design to serve a hypothetical
+future.
+
+#### The AI's role in decomposition
+
+The protocol describes what to accomplish, not a procedure to execute step by
+step. If a procedural process would suffice for the decomposition, a procedural
+process would be used instead of an AI. The AI is present as a competent human
+colleague — exercising judgment about where to decompose, when to stop, what
+prior art fits, and how to shape components for reuse.
+
+When the user is unavailable: align with the underlying intent of the
+instructions already given, and be intelligent. Make the call a competent
+colleague would make with the same information. The manifest's `design.sources`
+and `design.recursion_depth_limit` provide guardrails for the mechanical edge
+cases; everything else is judgment.
+
+### 5. Cross-document consistency
 
 After any change to any document, check every other document for staleness.
 
@@ -198,9 +323,9 @@ After any change to any document, check every other document for staleness.
 
 Two things about that grep, both learned the hard way. **It needs multiple passes** — stale text hides in cross-references, examples and section openers, which is exactly where a first pass aimed at the changed mechanism does not look. And **every fix round includes a stale-text sweep, not just the targeted edit** — a fix that is correct in its own paragraph and contradicted three sections later has made the document worse, not better.
 
-### 5. Validate mechanically — before the wash, not during it
+### 6. Validate mechanically — before the wash, not during it
 
-Everything in step 4 is deterministic: a grep is a grep, a coverage check is a set difference, and the CHL integrity report is four counts that must be zero. Run those checks as checks. They are not what a wash is for.
+Everything in step 5 is deterministic: a grep is a grep, a coverage check is a set difference, and the CHL integrity report is four counts that must be zero. Run those checks as checks. They are not what a wash is for.
 
 This matters more than it looks. A wash aims attention away from what is already surfaced, so feeding it mechanically detectable defects both wastes the sweep and suppresses it exactly where it was meant to sharpen. Documentary defects die before the gate, by machine. What the wash is for is what no check can enumerate — the decision nobody made, the assumption nobody stated, the case nobody thought of.
 
@@ -214,7 +339,7 @@ It reports unsafe references, orphaned definitions, circular dependencies, unmar
 
 So: fix everything the checks find, get them clean, and only then run the wash.
 
-### 6. Multi-model QA — optional
+### 7. Multi-model QA — optional
 
 **Strictly optional, and not for most projects.** Raise it only where the project is high-priority or complex enough to be worth the cost. Do not offer it by default, and do not treat a project's ordinary importance to its owner as meeting the bar — every project matters to whoever asked for it, which is exactly why that cannot be the test.
 
@@ -227,11 +352,12 @@ Review → fix → re-review, until findings converge toward zero.
 
 External review is more token-efficient than self-review in a long context window, which is the practical argument as much as the correctness one: a fresh reader with the suite and nothing else costs less and sees more than the same context re-reading itself. taskdagger has no built-in multi-model dispatch — the `deepseek-api` skill and the drone/pilot pattern are the usual plumbing.
 
-### 7. Exit gate
+### 8. Exit gate
 
 When you believe the suite is complete, don't take your own word for it and don't hand the job to the user either.
 
-Run a wash cycle — inward, over the whole suite against the decision checklist in step 2, until the machine says the window ran clean. See `wash.md`. Address what it surfaces. (Governed by `wash.design`, default on; there is rarely a good reason to turn it off, since nothing mechanical checks a design decision that was never made.)
+Run a wash — inward, over the whole suite against the decision checklist in step 2, until it runs clean. See `wash.md`. Address what it surfaces. (Governed by `wash.design`, default on; there is rarely a good reason to turn it off, since nothing mechanical checks a design decision that was never made.)
+
 
 Only then turn to the user, and bring them the specific decisions that genuinely need a human — not an open-ended sweep. Being asked "anything else?" over and over is the machine's job offloaded onto a person, and a person will answer "no, looks good" long before the question stops being productive. Where nothing specific remains, ask once:
 
@@ -267,7 +393,7 @@ If the user arrives with design documents already written:
 3. Check what exists against its Contains / Does-NOT / Rules above, and against Rule 1 and Rule 2 below
 4. Look for: ambiguities, missing decisions, contradictions, implicit assumptions, incomplete interface definitions, unaddressed error cases
 5. Write the missing documents. The mission is written first even when the spec already exists — if the spec turns out not to implement what the mission describes, that mismatch is the most valuable thing this phase will find
-6. Run steps 4 through 7 in full
+6. Run steps 4 through 8 in full
 
 Do not proceed to DAG assembly on a flawed, incomplete, or absent design suite. This is not optional.
 
@@ -284,6 +410,8 @@ The design phase is complete when:
 - The suite satisfies Rule 1 (zero semantic loss) and Rule 2 (standalone reconstructability)
 - Cross-document consistency checks and every CHL integrity report are clean
 - Multi-model QA, if it was used at all, has converged
+- Recursive decomposition has been applied where needed, with all leaf contracts either axiomatic or satisfied by approved prior art
+- Prior-art dependencies are recorded in the spec with versions and what each provides
 - The wash has run clean
 - The user has confirmed it's complete
 

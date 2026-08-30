@@ -94,43 +94,24 @@ when this task appears in `wash.per_task_overrides`. Omit it entirely otherwise;
 a work order that mentions washing without enabling it teaches workers to skim
 the section.}
 
-Passing tests doesn't mean you're finished — it means nothing you thought to
-check is broken. Before you report anything, have a proper look for what you
-missed, and keep looking for as long as the machine keeps asking.
+Passing tests does not mean you are finished — it means nothing you thought to
+check is broken. Before you report anything, run the wash prompt from `wash.md`
+and look for what you missed.
 
-    {washing_machine_path} start --phase worker --about "{task_id}" \
-      --confidence {closure_confidence} \
-      --skepticism-after {skepticism_after} --emphasis-after {emphasis_after} \
-      --escalate-after-stalled {escalate_after_stalled}
-
-It asks you a question. You answer honestly and hand the answers back, and it
-tells you what happens next. Don't spend any thought on whether you're finished —
-that isn't your call to make here, and thinking about it is thinking you could
-have spent looking.
-
-Three slots, all JSON:
+Read the prompt, let the generation run, then categorize your findings:
 
 - **A — stuff you actually found.** Real things only; inventing findings just
-  sends you chasing ghosts next pass. But *unsure* isn't the same as *made up*:
-  if you can't tell whether something counts, put it in C. Never drop it on the
-  floor. Leaving things out is how a sweep ends early and a bug ships.
-- **B — stuff you looked at and ruled out.** An actual decision. Binning it means
-  you won't chase it twice. If a later pass shows you were wrong about one, move
-  it to A — that's the record fixing itself, not you breaking a rule.
-- **C — stuff you couldn't settle**, and anything else worth recording. Open
+  sends you chasing ghosts. But *unsure* is not the same as *made up*: if you
+  cannot tell whether something counts, put it in C. Never drop it on the floor.
+- **B — stuff you looked at and ruled out.** An actual decision — you will not
+  chase it twice.
+- **C — stuff you could not settle**, and anything else worth recording. Open
   questions go here, not in B: B says "I decided no", C says "somebody should
-  look at this properly". It survives into the results either way.
+  look at this properly".
 
-Stick to your own patch. You can't see the rest of the project from here, so
-nothing out there can be an A of yours. A hunch about it that genuinely worries
-you is a C — someone with wider sight will read those. B is only for what you
-actually examined and ruled out.
+Stick to your own patch. You cannot see the rest of the project, so nothing out
+there can be an A of yours. A hunch that genuinely worries you is a C.
 
-Machine: `{washing_machine_path}` (absolute path — you may not be on the same
-machine as whoever wrote this order)
-Records to: `{wash_dir}`
-Run with `TASKDAGGER_WASH_ID={task_id}` set, so your cycle does not share a
-current-cycle pointer with whatever else is washing in this project right now.
 
 ## Chunk Context
 **Chunk**: {chunk_id} ({chunk_name})
@@ -159,7 +140,8 @@ The executor generates work orders by:
 8. If replay hit with passing fixtures → skip implementation; the replayed artifact still enters chunk verification and integration testing like any freshly built one (see caution below)
 9. If near-match → include warm start section
 10. If no match → generate standard work order
-11. Including the Wash section only when `wash.worker` is enabled or the task is listed in `wash.per_task_overrides`, rendered with the machine's resolved absolute path, the project's wash record directory, the manifest's `wash.*` threshold values, and `TASKDAGGER_WASH_ID` set to the task id — the worker may be on another machine, cannot resolve skill-relative paths, and never sees the manifest
+11. Including the Wash section only when `wash.worker` is enabled or the task is listed in `wash.per_task_overrides` — include the wash prompt from `wash.md` in the section so the worker has it without needing to load the skill
+
 12. Writing the .md file to the work orders directory
 
 When a work order names files for the worker to read, say how to read them — see `executor.md` → Orchestration discipline. A bare list of paths produces one tool call per path.
@@ -182,14 +164,10 @@ The worker's job is simple:
 4. Write unit tests per the testing requirements; include contract fixtures in the suite
 5. Task is done only when the full test suite passes (fixtures + unit tests)
 6. If mode is `enforced`: include test results in the completion report
-7. If the order has a Wash section, wash before reporting — run a cycle over your
-   own implementation against this work order and let it run clean, using the
-   machine at the path given there. If there is no Wash section, skip this step;
-   its absence is deliberate.
-   Your fixtures prove interface compliance, not semantic alignment, and the gap
-   between those two is what the wash is for. Scope it to what you built and what
-   you were asked to build — you cannot see the rest of the project, so
-   speculation about it goes in slot B, not slot A.
+7. If the order has a Wash section, wash before reporting — run the prompt and
+   categorize findings. If there is no Wash section, skip this step; its absence
+   is deliberate.
+
 8. Report completion: "done" with a summary of what was built and test results, or "stuck" with what's blocking
 
 A `stuck` report is washed too. It spends executor attention, so it should be the

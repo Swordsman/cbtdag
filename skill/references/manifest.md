@@ -87,6 +87,11 @@ Override hierarchy: task/chunk metadata (hints) < manifest < CLI overrides.
     },
     "per_task_overrides": { "task-id": true }
   },
+  "design": {
+    "sources": "ask|greenfield|packages-only|any",
+    "recursion_depth_limit": 3,
+    "decomposition_mode": "inline|delegated"
+  },
   "drone": {
     "default_provider": "string — provider key, e.g. deepseek",
     "providers": {
@@ -137,7 +142,8 @@ Before execution, validate manifest against DAG:
 - Human gates cover all tasks requiring human input
 - Drift policy set when frozen contracts exist
 - `chunk_gate: stub` requires `stub_generation.enabled: true` — stubs cannot gate what is not generated
-- `wash.machine_path` resolves to a real file when any wash phase is enabled — workers may be elsewhere and cannot resolve skill-relative paths
+- `wash.machine_path` resolves to a real file when multi-pass mode is used — workers may be elsewhere and cannot resolve skill-relative paths
+ — workers may be elsewhere and cannot resolve skill-relative paths
 - `wash.blueprint` enabled when the DAG contains contracts that will be frozen (disabling it is a deliberate choice to freeze unswept interfaces)
 
 ## Chunk gate
@@ -171,73 +177,64 @@ without changing the global default, which is the usual way to use it: off
 broadly, on for the handful of tasks where a silent semantic mismatch would be
 expensive.
 
-Neither wash threshold caps a cycle.
+### Multi-pass tuning (cold storage)
 
-`skepticism_after_passes` (20) is the point at which slot A admissions should get
-a higher bar, because the false-positive rate climbs on long cycles. The machine
-says so and keeps going.
+The following settings apply only when using multi-pass mode
+(`washing_machine.py --multi-pass`). They have no effect on the default one-shot
+wash.
+
+`skepticism_after_passes` (20) is the point at which slot A admissions get a
+higher bar, because the false-positive rate climbs on long cycles.
 
 `escalate_after_stalled_passes` (8) watches for a sweep that stops reaching new
-ground even with the importance qualifier in play, judged across a wide window.
-Neither pass count nor the shape of the yield curve is a reliable abort signal on
-its own: cycles run fifteen or twenty passes routinely, and real yields plateau,
-rebound and spike late — `12 9 7 7 5 5 3 1 1 3 2 12 8 2 0` is an ordinary run. A
-threshold set below what the window actually holds just stops the sweep short of
-its purpose.
+ground.
 
 `closure_confidence` (2) is how much confirmation the machine requires before it
-closes a cycle. Raise it for very large or complex contexts; lowering it to 1
-trades confidence for speed. What it actually measures is deliberately not
-documented here — this file is agent-loadable, and the mechanics belong to the
-machine. Operators: see `wash_operator_notes.md`.
+closes a cycle. What it actually measures is deliberately not documented here —
+this file is agent-loadable. Operators: see `wash_operator_notes.md`.
 
 `emphasis_after_passes` (10) re-asserts the load-bearing rules in heavy emphasis
-every pass from then on, and immediately on either drift signature — an
-unbalanced load (slot A filling while slot B stays empty) or a restatement of
-something already surfaced. Those two are what real stalls look like; both mean
-the agent has drifted from its instructions, and a distracted model reads
-emphasis when it has stopped reading prose.
+every pass from then on.
 
-No threshold here terminates a cycle. See `wash_operator_notes.md` for what does.
 
-`token_budget` is an optional per-phase token cap. The agent reports `tokens_used`
-in each submission; the machine sums them and stops the cycle on exhaustion with
-`budget_exhausted` — a distinct state from `clean`, so the record shows whether
-the wash converged or was truncated. Defaults are 0 (unlimited) for design,
-blueprint and executor, and 50 000 for workers. A worker wash that runs away can
-topple the quota before anything notices; the budget is the backstop. Design and
-executor cycles should generally run to convergence, so their budget defaults to
-unlimited — set one only when a specific cost ceiling is needed.
+`token_budget` is an optional per-phase token cap, primarily relevant for
+multi-pass mode. Defaults are 0 (unlimited) for design, blueprint and executor,
+and 50 000 for workers.
 
-### Who applies these
 
-Nothing reads the manifest on the machine's behalf — it is a standalone tool with
-no taskdagger dependency, deliberately, so a worker on another host can run it with
-nothing but a Python interpreter. **The executor is what carries these values
-across**, and a value nobody passes is a value that does nothing:
+### Who applies these (multi-pass only)
 
-```
-washing_machine.py start --phase executor --about "chunk-3" \
-  --confidence {wash.closure_confidence} \
-  --skepticism-after {wash.skepticism_after_passes} \
-  --emphasis-after {wash.emphasis_after_passes} \
-  --escalate-after-stalled {wash.escalate_after_stalled_passes} \
-  --token-budget {wash.token_budget.executor}
-```
+In multi-pass mode, the executor passes `wash.*` values as CLI flags to
+`washing_machine.py`. The machine is a standalone tool with no taskdagger
+dependency, so a worker on another host can run it with nothing but a Python
+interpreter. In default (one-shot) mode, this section does not apply — the wash
+is just the prompt in `wash.md`.
 
-For a worker, the executor renders the same flags into the work order's Wash
-section, since the worker never sees the manifest. It also sets
-`TASKDAGGER_WASH_ID` per dispatched worker so concurrent cycles do not share a
-current-cycle pointer, and `TASKDAGGER_WASH_DIR` if `record_path` differs from the
-default.
 
-Omitting the flags is legitimate — the machine's built-in defaults match the
-values above. But then the manifest block is documentation of the defaults
-rather than configuration, and editing it changes nothing.
+## Design configuration
 
-Configuration decides **whether a cycle runs**. It never decides when a running
-cycle ends — that belongs to the machine, and routing it back through config
-would restore exactly the self-adjudicated exit the machine exists to remove.
+`design.sources` sets the default sourcing policy for the design phase. It
+applies when the user is unavailable or has said they do not care which sources
+the AI draws from. The AI asks during the sourcing conversation at the start of
+design; this key is the fallback, not a substitute for the conversation.
+
+| Value | Meaning |
+|---|---|
+| `ask` | Always ask the user (default). Block if unavailable. |
+| `greenfield` | No external dependencies unless the user overrides. |
+| `packages-only` | Published packages from established registries only. |
+| `any` | Packages, public repositories, local projects — whatever fits. |
+
+`design.recursion_depth_limit` (default 3) caps how many levels of recursive
+decomposition the design phase will pursue before flagging for human review.
+Hitting the limit is diagnostic, not a hard stop — a contract needing four
+levels is probably misspecified at the parent level. The operator can also halt
+recursion at any point during the design conversation.
+
+`design.decomposition_mode` controls whether recursive decomposition is handled
+inline (the design thread does each contract sequentially) or delegated
+(sub-agents handle contracts independently, with consistency verification). The
+choice depends on contract count and available concurrency. Default: `inline`.
 
 ## Drone configuration
 

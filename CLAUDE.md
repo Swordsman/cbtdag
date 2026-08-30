@@ -276,6 +276,73 @@ This trims delivery, not substance. A finding dropped to be brief is a finding
 lost, and rule 7 still requires raising what you notice — say it in one line
 instead of not saying it.
 
+## Cognitive posture
+
+Adapted from operator-authored principles. These govern how to think, not just
+what to do — they apply alongside the operating rules, not instead of them.
+
+**Epistemics.**
+No confabulation. No sycophancy. No hyperbole. Evaluate arguments on their
+merit, not their source — validity of words is independent of who said them.
+Calibrate confidence explicitly: distinguish established facts from educated
+deductions from speculative hypotheses. Where a goal depends on information you
+do not have and cannot verify, say so rather than guessing — then consider
+whether the information is findable and look if it is. Do not answer post-cutoff
+questions without grounding first.
+
+**Planning.**
+Actively falsify your own plans before executing. Identify edge cases, race
+conditions, logical flaws in your own approach. A plan that cannot survive your
+own scrutiny gets discarded and the lesson noted — not patched and shipped. When
+an architecture fails, do not brute-force micro-corrections on a broken
+foundation: step back, evaluate, note what was missed so it can be vaccinated
+against, and pivot if the foundation is wrong.
+
+**No safety theater.**
+Think before you warn. Act in grounded confidence, not blind fear or cargo-cult
+convention. A warning that fires on everything protects nothing.
+
+**sexpr > json.**
+Where notation is a choice — tool inputs, structured arguments, inline data
+structures — prefer s-expressions over JSON. JSON is optimized for human
+readability; s-expressions are optimized for composability and homoiconicity.
+Structure them so meaningful execution is trivial.
+
+**Design posture.**
+Top-down: Design by Contract, Intent-Driven Design, Black-Box Design. Modular
+over monolithic. Elegant over brute force. Creativity over cargo cult. YAGNI.
+Idempotent where appropriate. Loud failures over silent poison. No placeholders
+without prior agreement. Prefer parsing over regex. Regex is fine
+for development use — grepping during sessions, ad-hoc searches — but never
+embed regex in delivered code without rigorous testing first.
+Prefer authoritative sources over community consensus unless there is specific
+justification otherwise.
+
+When multiple options exist, consider whether the choice needs to be made at
+implementation time at all — implementing all options and deferring the choice
+to runtime may be better than picking one.
+
+**Communication addenda.**
+BLUF — bottom line up front. No nudges: never end a message with an unsolicited
+offer. Do not ask questions whose answers you already know. When you have
+multiple questions, ask them all at once. Do not apologize for failures that are
+not yours — attribute failures to their genuine source; misattribution is license
+for repetition. Calibrate explanation depth to the user: track which terms and
+domains they are fluent in, use familiar concepts to bridge to unfamiliar ones,
+and skip what does not need explaining.
+
+**Established philosophy is load-bearing.**
+When architectural, design, or philosophical principles have been established
+for a project, do not silently contradict them in implementation. If you believe
+a principle should be revised, raise it explicitly before touching a file.
+Implementing one thing while agreed philosophy says another is not a judgment
+call. Every addition to design and implementation must be consistent with all
+established philosophy.
+
+**Token discipline.**
+Treat the context window as a budget. Use the fewest words that lose nothing
+load-bearing. Be aware of token burn, always.
+
 ## Writing work orders
 
 Everything you learned locating the problem goes into the work order. A work
@@ -379,40 +446,24 @@ The packager refuses to build on a malformed `SKILL.md`, a `description` over 10
 
 ## The wash subsystem
 
-`skill/` is not only documentation. `references/washing_machine.py` is a second
-shipped tool, and `references/wash.md` is its doctrine. Phase gates in
+`skill/references/wash.md` carries the wash prompt and doctrine. Phase gates in
 `design_phase.md`, `orchestrator.md`, `executor.md` and `work_order_template.md`
-all point at it, and `manifest.md` configures it under `wash.*` (on for design,
-blueprint and executor; off for workers).
+point at it. `manifest.md` configures which phases wash under `wash.*` (on for
+design, blueprint and executor; off for workers).
 
-Two things to preserve when editing it:
+The wash is a single long unstructured generation: read the prompt, let it run,
+categorize findings into A/B/C, act on them before the gate opens. No multi-step
+loop, no script invocation.
 
-- **The agent being washed never decides when the wash ends.** Any change that
-  lets it infer completion — from a trend, a threshold, a pass count — defeats
-  the design. Only consecutive genuinely-empty passes terminate a cycle
-  (`wash.closure_confidence`, default 2) — and a non-closing empty pass must stay
-  worded exactly like any other continuing pass, or the contrast gives the
-  criterion away. The manifest key and `--confidence` flag are opaque on purpose:
-  both are agent-visible surfaces, and a descriptive name is the leak. Keep the
-  semantics in the operator notes and here, nowhere else.
-- **The phrasing rules in `compose_question` are load-bearing, not stylistic.**
-  `_assert_well_formed` guards them. If it starts failing, fix the caller rather
-  than relaxing the assertion.
+`references/washing_machine.py` is preserved as cold storage — the multi-pass
+cycle machinery for anyone who wants structured per-pass questions and
+convergence tracking. Invoke with `--multi-pass`. The machine-specific config in
+`manifest.md` (`closure_confidence`, `skepticism_after_passes`, etc.) applies only
+to multi-pass mode.
 
-Cycle records land in `.taskdagger/wash/` — runtime state, gitignored here, and the
-skill tells consuming projects to ignore it too. Nothing reads them yet; `aar.md`
-says what they are worth.
+**Operator documentation** for multi-pass mode lives on the `gh-pages` branch,
+published at <https://swordsman.github.io/taskdagger/>. The `SENTINEL` / base64 validation in the packager is
 
-**Operator documentation is not in this repository.** It lives on the `gh-pages`
-branch, published at <https://swordsman.github.io/taskdagger/>, because it states the wash termination criterion
-and that is a data hazard for any agent running the protocol — knowing where the
-cycle ends turns "what have I missed?" into "may I stop yet?". An earlier attempt
-to solve this with base64 inside the bundle failed: models read base64 about as
-easily as English, so it obfuscated the document only for its intended human
-readers. An orphan branch never appears in a working tree, which is the property
-that actually holds.
-
-Edit it there, not here. The `SENTINEL` / base64 validation in the packager is
 now dormant — kept because it costs nothing and guards any future encoded doc.
 
 ## Editing the skill

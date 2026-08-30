@@ -244,11 +244,8 @@ export TASKDAGGER_FILE=/path/to/dag.json    # default dag path
 
 ## Wash gates
 
-Enabled by `wash.executor` in the manifest (default on). The machine has no
-taskdagger dependency and does not read the manifest, so you pass the `wash.*`
-threshold values to it as flags — see `manifest.md` → Who applies these. Set
-`TASKDAGGER_WASH_ID` per washer, yours and each worker's, or concurrent cycles share
-a current-cycle pointer and load into each other's records. The executor's phases
+Enabled by `wash.executor` in the manifest (default on). The executor's phases
+
 are long-running and interleaved, so "end of phase" is anchored to artifact
 boundaries rather than to the clock:
 
@@ -268,6 +265,7 @@ tests already gate them objectively. Where it is on, the worker's wash is theirs
 re-washing a worker's task on their behalf is the interference
 `worker_autonomy.md` prohibits, and where it is off, do not compensate by
 washing their work yourself.
+
 
 ## Session handoff
 

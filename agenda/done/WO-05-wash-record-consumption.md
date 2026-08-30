@@ -1,7 +1,14 @@
 # WO-05 — Consume wash records; trigger AARs at milestones
 
 **Priority:** P2
+**Status:** Shelved 2026-08-30
+**Reason:** Washing machine put on ice. The reader script (items 1-2 below) is
+machine-specific and shelved with it. Two parts survive the shelving and remain
+worth doing as separate items when the time comes:
+- AAR trigger in `executor.md` — making emission a gate rather than an intention
+- Recording the Dragonglass numbers in `aar.md` as the first real data point
 **Source:** `design/11-dragonglass-execution-findings.md` F1, F13
+
 
 ## Type 0's stated intent — the cross-session knowledgebase
 
