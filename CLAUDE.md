@@ -23,20 +23,21 @@ paragraph is evidence you have stopped reading it.
 3. **Use `multiedit.py` for ALL file reads and writes — not just batches.**
    `skill/references/multiedit.py` replaces the Read tool and the Edit tool
    together, even for a single file. A "batch of one" is still multiedit, not
-   the built-in Read/Edit. The reason is architectural: the Edit tool requires
-   its own prior Read-tool call per file before it accepts a write. If you read
-   via multiedit (or Bash, or anything else) and then try to use Edit, it
-   rejects the write because Edit has not "seen" the file — forcing you to
-   re-read every file through Read just to satisfy Edit's precondition, doubling
-   the token cost. Multiedit has no such precondition; it reads and writes in
-   one pipeline. The same applies to the Write tool (which overwrites entire
-   files and also requires a prior Read). Do not use Read, Edit, or Write for
-   files in this repo. Do not use Bash file I/O (`cat`, `sed`, `awk`, `echo >`,
-   heredocs writing to files) as a workaround — that is the exact circumvention
-   path that makes the rule necessary. Multiedit now has CLI subcommands for
-   file management (`mv`, `cp`, `rm`, `mkdir`) and inspection (`grep`, `hash`,
-   `wc`), so those no longer require Bash either. See the "Multi-file edits"
-   section below for the full CLI and API.
+   the built-in Read/Edit. The primary reason is **token burn**: every tool call
+   is a full inference round trip re-sending the entire context window. With 10
+   calls/turn, tool overhead is 110× the tool-free baseline; batching 20 calls
+   into 1 saves 10.5×. A secondary reason is architectural: the Edit tool
+   requires a prior Read-tool call per file before it accepts a write, creating
+   invisible coupling between reads and writes. Multiedit has neither problem —
+   it reads and writes atomically in one pipeline, and batching N operations
+   into one Bash call means one round trip instead of N. Do not use Read, Edit,
+   or Write for files in this repo. Do not use Bash file I/O (`cat`, `sed`,
+   `awk`, `echo >`, heredocs writing to files) as a workaround — that is the
+   exact circumvention path that makes the rule necessary. Multiedit now has CLI
+   subcommands for file management (`mv`, `cp`, `rm`, `mkdir`) and inspection
+   (`grep`, `hash`, `wc`), so those no longer require Bash either. See the
+   "Multi-file edits" section below for the full CLI and API.
+   See `references/tool_call_economics.md` for the full cost model.
 
 4. **Maintain `agenda/` throughout development.** Work items live in `agenda/`
    and their directory is their state. When you start a task, move it to
@@ -54,16 +55,20 @@ paragraph is evidence you have stopped reading it.
 
 6. **Confirm you understand why multiedit is mandatory, not optional.** This is
    separate from item 3 because knowing the rule and understanding the reason
-   are different failure modes. The reason: your built-in Read/Edit/Write tools
-   each carry hidden per-file state tracking that creates coupling between
-   reads and writes. Multiedit has no such coupling — it reads the file from
-   disk, holds it in memory, applies edits atomically, and writes back. That
-   means it cannot silently drop a write because a precondition was not met by
-   a different tool, which is the failure mode that has burned multiple sessions.
-   If multiedit itself fails (an import error, a non-unique marker, an ambiguous
-   block), fix the multiedit invocation — do not fall back to Edit/Write as a
-   workaround, because that reintroduces the coupling. The failsafe for a
-   genuinely broken multiedit is to tell Type 0.
+   are different failure modes. The primary reason: every tool call re-sends the
+   entire context window, and session burn grows quadratically with turn count.
+   Batching N file operations into one multiedit call eliminates N−1 round trips
+   worth of full-context retransmission. At 10 calls/turn the tool tax is 110×;
+   this is the dominant cost in any session and the primary reason sessions
+   exhaust their token quota. The secondary reason: the built-in Edit tool
+   requires a prior Read-tool call per file, creating coupling that silently
+   drops writes when the read came from a different source. Multiedit has
+   neither problem — it reads from disk, applies edits atomically, and writes
+   back in one pipeline. If multiedit itself fails (an import error, a
+   non-unique marker, an ambiguous block), fix the multiedit invocation — do not
+   fall back to Edit/Write as a workaround, because that reintroduces both
+   problems. The failsafe for a genuinely broken multiedit is to tell Type 0.
+   See `references/tool_call_economics.md` for the math.
 
 ## Where to start (session orientation)
 
@@ -479,17 +484,23 @@ used; see session-start item 3 for why.
 
 ### Why multiedit exists
 
-The built-in Edit tool carries hidden state: it requires a prior Read-tool call
-on the same file before it accepts a write. This creates an invisible coupling
-between reads and writes that fails silently when they come from different
-sources. If you read a file via multiedit or Bash and then call Edit, Edit
-rejects the write — "File has not been read yet" — because its internal tracker
-never saw the read. The only recovery is re-reading the file through the Read
-tool, which doubles the token cost of every change.
+**Primary reason: minimizing tool-call round trips.**
+Every tool call is a full inference round trip re-sending the entire context
+window. Context grows each turn; total session burn is the cumulative sum of
+context sent across all calls — a triangular sum that grows **quadratically**
+with turn count. With 10 tool calls/turn, tool overhead is 110× the tool-free
+baseline. Batching 20 calls into 1 saves 10.5×. Message content is 0.9% of
+context; 99% is overhead being re-sent every call for the rest of the session.
+Token quota is finite — unnecessary round trips shorten the session.
 
-Multiedit has no such coupling. It reads from disk, holds content in memory,
-validates edits against what it read, and writes atomically. All edits in a
-batch succeed together or none write — no half-changed tree to reconstruct.
+**Secondary reason: Edit-tool coupling.** The built-in Edit tool requires a
+prior Read-tool call on the same file before it accepts a write, creating
+invisible coupling between reads and writes. Multiedit has no such precondition —
+it reads from disk, edits, and writes atomically in one pipeline. All edits in a
+batch succeed together or none write.
+
+**Full cost model with computed proof:** `references/tool_call_economics.md`
+**Brief reference:** `references/tool_call_discipline.md`
 
 ### Reading files
 
