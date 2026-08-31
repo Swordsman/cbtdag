@@ -102,6 +102,13 @@ Greenfield Phase 0 produces a design for something that doesn't exist. Brownfiel
 - The `design/08` action items (EBC seed) — still need a keep-or-retire decision from Type 0
 - The dependency manifest gap (no `requirements.txt` or equivalent)
 
+## Outcome — 2026-08-31
+
+**Resolved.** Handoff fully consumed by `design/12-contract-hierarchy-and-sexprs.md`
+(scoping) and `design/13-contract-sexpr-spec.md` (full specification). All proposed
+next steps from this document are now either specified (items 1-2) or captured as
+work items A-D in Design 12 §8 (items 3-4).
+
 ## Agenda state at session end
 
 - **Moved:** nothing (discussion session, no implementation)
