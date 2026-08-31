@@ -776,3 +776,32 @@ def test_import_without_sys_modules_hack():
     assert hasattr(m, "read")
     assert hasattr(m, "edit")
     assert hasattr(m, "apply")
+
+
+# ---------------------------------------------------- auto-create on edit
+
+
+def test_cli_edit_autocreates_missing_file(tmp_path):
+    """edit subcommand auto-creates missing files and parent dirs."""
+    target = tmp_path / "nested" / "dir" / "new.md"
+    edits = json.dumps([{"block": 0, "start": "", "text": "# Hello\n"}])
+    result = subprocess.run(
+        [sys.executable, MULTIEDIT, "edit", "--granularity", "10000", str(target)],
+        input=edits, capture_output=True, text=True,
+    )
+    assert result.returncode == 0
+    assert "created" in result.stdout
+    assert target.read_text() == "# Hello\n"
+
+
+def test_cli_edit_autocreate_warning_on_stdout(tmp_path):
+    """Auto-create warning goes to stdout, not stderr."""
+    target = tmp_path / "new.md"
+    edits = json.dumps([{"block": 0, "start": "", "text": "content\n"}])
+    result = subprocess.run(
+        [sys.executable, MULTIEDIT, "edit", "--granularity", "10000", str(target)],
+        input=edits, capture_output=True, text=True,
+    )
+    assert result.returncode == 0
+    assert f"created {target}" in result.stdout
+    assert "created" not in result.stderr

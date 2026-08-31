@@ -390,6 +390,14 @@ def _cmd_edit(args) -> int:
         return 1
 
     m = MultiEdit(granularity=args.granularity)
+    for p in args.paths:
+        if not os.path.exists(p):
+            parent = os.path.dirname(p)
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+            with open(p, "w", encoding="utf-8") as fh:
+                fh.write("")
+            print(f"multiedit edit: created {p}")
     try:
         m.read(*args.paths)
     except (OSError, MultiEditError) as exc:
