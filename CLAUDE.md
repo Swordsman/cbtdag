@@ -20,8 +20,9 @@ paragraph is evidence you have stopped reading it.
    a colleague here, not an educated toaster, and these rules only work if you
    are the kind of reader who notices when one of them is wrong.
 
-3. **Use `multiedit.py` for ALL file reads and writes — not just batches.**
-   `skill/references/multiedit.py` replaces the Read tool and the Edit tool
+3. **Use `multiedit` for ALL file reads and writes — not just batches.**
+   `./multiedit` (a symlink at the repo root to `skill/references/multiedit.py`)
+   replaces the Read tool and the Edit tool
    together, even for a single file. A "batch of one" is still multiedit, not
    the built-in Read/Edit. The primary reason is **token burn**: every tool call
    is a full inference round trip re-sending the entire context window. With 10
@@ -413,6 +414,7 @@ Communication section's no-tables rule governs answers to Type 0, not artifacts.
 |---|---|
 | `skill/` | **The deliverable.** Complete, ready-to-install skill directory. Source of truth for everything that ships. |
 | `taskdagger-cli.py` | The CLI. Canonical copy; `skill/references/taskdagger-cli.py` symlinks to it. |
+| `multiedit` | Symlink to `skill/references/multiedit.py`. Invoke as `./multiedit` from the repo root. |
 | `skill/references/washing_machine.py` | Ships with the skill. Owns wash-cycle termination so the agent doing the washing never decides when it may stop. Lives only under `skill/` — no root copy, no symlink. |
 | `scripts/package_skill.py` | Packager. Turns `skill/` into `dist/` bundles. |
 | `dist/taskdagger.skill` | **Committed.** The installable bundle is this repo's deliverable and there is no release pipeline, so it has to be obtainable without cloning and building. Deterministic, so an unchanged tree produces no diff. |
@@ -477,8 +479,9 @@ Change `skill/`. Adding a reference doc means creating it under `skill/reference
 ## Multi-file edits
 
 `skill/references/multiedit.py` is a block-addressed batch read/write tool that
-ships with the skill. **Use it for ALL file reads and writes in this repo** —
-not just multi-file batches. A single-file read is a batch of one. A single-file
+ships with the skill. A symlink at the repo root (`./multiedit`) allows short
+invocation. **Use it for ALL file reads and writes in this repo** — not just
+multi-file batches. A single-file read is a batch of one. A single-file
 edit is a batch of one. The built-in Read, Edit, and Write tools are not to be
 used; see session-start item 3 for why.
 
@@ -506,17 +509,17 @@ batch succeed together or none write.
 
 **Read one file** (whole-file granularity — one block, any unique string is a marker):
 ```
-python3 skill/references/multiedit.py read --granularity 10000 path/to/file.md
+./multiedit read --granularity 10000 path/to/file.md
 ```
 
 **Read several files at once** (saves N−1 round trips vs. reading individually):
 ```
-python3 skill/references/multiedit.py read --granularity 10 file1.md file2.md file3.md
+./multiedit read --granularity 10 file1.md file2.md file3.md
 ```
 
 **Replace a section between two headings:**
 ```
-python3 skill/references/multiedit.py edit --granularity 10000 doc.md <<'JSON'
+./multiedit edit --granularity 10000 doc.md <<'JSON'
 [{"block": 0, "start": "## Old Section\n", "end": "## Next Section",
   "text": "## New Section\n\nNew content.\n\n## Next Section", "mode": "consume"}]
 JSON
@@ -524,21 +527,21 @@ JSON
 
 **Replace a single line** (include the newline in the marker for precision):
 ```
-python3 skill/references/multiedit.py edit --granularity 10000 file.py <<'JSON'
+./multiedit edit --granularity 10000 file.py <<'JSON'
 [{"block": 0, "start": "old_value = 42\n", "text": "old_value = 99\n"}]
 JSON
 ```
 
 **Delete a line:**
 ```
-python3 skill/references/multiedit.py edit --granularity 10000 file.py <<'JSON'
+./multiedit edit --granularity 10000 file.py <<'JSON'
 [{"block": 0, "start": "remove_this_line\n", "text": ""}]
 JSON
 ```
 
 **Edit multiple files in one call:**
 ```
-python3 skill/references/multiedit.py edit --granularity 10000 a.md b.md <<'JSON'
+./multiedit edit --granularity 10000 a.md b.md <<'JSON'
 [{"file": 0, "block": 0, "start": "old in a", "text": "new in a"},
  {"file": 1, "block": 0, "start": "old in b", "text": "new in b"}]
 JSON
@@ -547,14 +550,14 @@ JSON
 **Write content to an empty file** (use `start: ""` — the empty string matches
 once in an empty block):
 ```
-python3 skill/references/multiedit.py edit --granularity 10000 new_file.md <<'JSON'
+./multiedit edit --granularity 10000 new_file.md <<'JSON'
 [{"block": 0, "start": "", "text": "# New Document\n\nContent here.\n"}]
 JSON
 ```
 
 **Conditional edit** (only apply if a string is/isn't present in the block):
 ```
-python3 skill/references/multiedit.py edit --granularity 10000 config.md <<'JSON'
+./multiedit edit --granularity 10000 config.md <<'JSON'
 [{"block": 0, "start": "enabled = false\n", "text": "enabled = true\n",
   "if_contains": "enabled = false"}]
 JSON
@@ -564,7 +567,7 @@ JSON
 
 One Bash call, prints block-addressed content with `idx:subidx` headers:
 ```
-python3 skill/references/multiedit.py read --granularity 10 file1.md file2.md
+./multiedit read --granularity 10 file1.md file2.md
 ```
 
 `--granularity N` controls how many lines per block. Each block gets a header
@@ -575,7 +578,7 @@ batch — inserting into block 3 does not renumber block 7, unlike line numbers.
 
 **CLI (preferred).** One Bash call, JSON edit spec on stdin:
 ```
-python3 skill/references/multiedit.py edit --granularity 10 file1.md file2.md <<'EDITS'
+./multiedit edit --granularity 10 file1.md file2.md <<'EDITS'
 [
   {"file": 0, "block": 3, "start": "## Old heading", "end": "## Next heading",
    "text": "## New section\nContent here.\n"},
@@ -638,18 +641,18 @@ me.apply()
 ### File management subcommands
 
 ```
-python3 skill/references/multiedit.py mv  SRC DST
-python3 skill/references/multiedit.py cp  SRC DST       # copies directories recursively
-python3 skill/references/multiedit.py rm  PATH [PATH...] # removes directories recursively
-python3 skill/references/multiedit.py mkdir PATH [PATH...]  # always -p
+./multiedit mv  SRC DST
+./multiedit cp  SRC DST       # copies directories recursively
+./multiedit rm  PATH [PATH...] # removes directories recursively
+./multiedit mkdir PATH [PATH...]  # always -p
 ```
 
 ### Inspection subcommands
 
 ```
-python3 skill/references/multiedit.py grep PATTERN [PATH...] [-C N]
-python3 skill/references/multiedit.py hash PATH [PATH...]   # sha256, 12-char short hash
-python3 skill/references/multiedit.py wc   PATH [PATH...]   # lines / words / bytes
+./multiedit grep PATTERN [PATH...] [-C N]
+./multiedit hash PATH [PATH...]   # sha256, 12-char short hash
+./multiedit wc   PATH [PATH...]   # lines / words / bytes
 ```
 
 `grep` walks directories, supports regex, and returns `filepath:line:content`.

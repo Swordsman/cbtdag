@@ -77,3 +77,23 @@ Dragonglass.
 - **Does an observed contract carry provenance?** Which file, which commit, who
   or what extracted it, and when — otherwise it is a claim about the codebase
   with no way to recheck it.
+
+## Session notes — 2026-08-31 (RSOS integration discussion)
+
+**Key finding: the RSOS bundle-graph model already specifies the contract
+hierarchy that brownfield adoption needs.** See `agenda/to-consider/rsos-contract-hierarchy-handoff.md`
+for the full synthesis. Summary:
+
+- Contracts segment naturally by abstraction level (function/module/project)
+  because they are all the same object — a typed predicate on an interface
+  boundary — scoped differently.
+- Row polymorphism (bundles carrying fields the function doesn't touch) maps to
+  partial knowledge in brownfield: an observed contract only describes the fields
+  the new work touches. Unknown fields pass through.
+- Spectral clustering (fractal-lisp-2) can mechanically discover module
+  boundaries in existing code — the seams where coupling is lowest are the
+  natural contract extraction points.
+- The s-expression representation question and the brownfield question are now
+  the same decision: contracts *are* s-expressions in RSOS.
+- Proposed promotion model: fixtures pass → auto-promote to frozen; human
+  ratifies → promote to frozen; neither → stays observed.
