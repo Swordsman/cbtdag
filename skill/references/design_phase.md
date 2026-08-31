@@ -46,6 +46,19 @@ shapes everything downstream — during decision exhaustion, when evaluating
 component choices, and during recursive decomposition if the project is complex
 enough to need it.
 
+**Calibrate to the user.** Engage at the level the user is comfortable with.
+Not every user is a software developer, and presenting architectural choices in
+developer jargon to someone who does not speak it is not an honest choice — it
+biases their answer toward whichever option sounds more attractive, not which is
+actually correct. Define terms inline when the user might not know them. Offer
+different degrees of abstraction and control over architectural decisions based
+on what the user wants and understands. A developer gets "do you want a caching
+layer between the API and the database?" A non-developer gets the same decision
+explained in terms of what the system does, what the problem is, what the
+proposed change would accomplish, and what the trade-offs are — with the
+technical terms defined where they appear. The goal is informed consent, not
+the appearance of it.
+
 If the user wants the AI to search proactively for prior art during design, do
 so — surface candidates as components are identified, not in a batch at the end.
 The manifest key `design.sources` provides a default policy when the user is
@@ -415,8 +428,10 @@ is different. Greenfield Phase 0 designs something that does not exist.
 Brownfield Phase 0 designs something that exists and is about to change. The
 most valuable output is the delta: what the code does vs. what we want it to do.
 
-**Observed contracts.** Extract contracts from existing code at the boundaries
-the new work touches — and only there. Row polymorphism (the row variable ρ)
+**Observed contracts.** The AI analyzes the planned new work against the existing
+codebase, identifies which boundaries the new work will cross, and proposes
+observed contracts at those boundaries. The user confirms or corrects the
+boundary set. Extract contracts at the confirmed boundaries — and only there. Row polymorphism (the row variable ρ)
 bounds extraction: you describe the fields the new work references, and ρ
 covers everything else. Extraction is complete when every field the new work
 touches has a type. See `contracts.md` for the `observed` maturity state and
