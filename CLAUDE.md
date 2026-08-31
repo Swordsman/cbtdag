@@ -462,9 +462,8 @@ convergence tracking. Invoke with `--multi-pass`. The machine-specific config in
 to multi-pass mode.
 
 **Operator documentation** for multi-pass mode lives on the `gh-pages` branch,
-published at <https://swordsman.github.io/taskdagger/>. The `SENTINEL` / base64 validation in the packager is
-
-now dormant — kept because it costs nothing and guards any future encoded doc.
+published at <https://swordsman.github.io/taskdagger/>. The `SENTINEL` / base64
+validation in the packager is now dormant — kept because it costs nothing and guards any future encoded doc.
 
 ## Editing the skill
 

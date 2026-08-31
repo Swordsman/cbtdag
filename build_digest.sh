@@ -8,6 +8,11 @@ OUT_DIR="${1:?Usage: build_digest.sh <output_dir> [interval] [digest_out]}"
 INTERVAL="${2:-60}"
 DIGEST_OUT="${3:-${OUT_DIR}/digest.out}"
 
+if ! command -v ds >/dev/null 2>&1; then
+    echo >&2 "ERROR: 'ds' command not found. Install it or add it to PATH."
+    exit 1
+fi
+
 declare -A OLD_COUNT
 
 while true; do

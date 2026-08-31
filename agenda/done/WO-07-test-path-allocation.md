@@ -1,6 +1,7 @@
 # WO-07 — Work orders allocate test paths; scaffold tests stay in scope
 
-**Status:** Done — 2025-08-25
+**Status:** Done — 2026-08-25
+
 **Outcome:** Work order template carries `{test_artifact_path}` allocated by executor, plus test scoping rule (assert own artifacts, not the repository). `orchestrator.md` Phase 3.5 adds test path allocation with collision checking and the scoping rule, with G1/G2 as worked example. Phase 6 validation table adds artifact collision check. Generation process step 4a allocates the test path. Package check and 108 tests pass.
 
 **Priority:** P2
