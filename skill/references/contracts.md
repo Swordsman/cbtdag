@@ -16,10 +16,11 @@ A contract lives on a DAG edge (A→B). It specifies what A promises to give B a
 | `definition.signature` | string | opt | Code-level signature. Not required when language is `natural`. |
 | `definition.invariants` | string[] | opt | Behavioral guarantees on every value crossing this edge. |
 | `definition.side_effects` | string[] | ✓ | Side effects provider commits to. Use `["none"]` explicitly when none. Required for parallelism analysis (shared resource writes block parallel execution). |
-| `contract_maturity` | enum | ✓ | `provisional`, `frozen`, `broken`. Controls `parallel_ready`. |
+| `contract_maturity` | enum | ✓ | `observed`, `provisional`, `frozen`, `broken`. Controls `parallel_ready`. |
 | `scope` | enum | derived | `internal` (both endpoints same chunk), `boundary` (different chunks). Computed during chunking. |
 | `fixtures` | array | ✓ when frozen | ≥1 happy-path + ≥1 error-case required before freezing. |
 | `stub` | object | opt | `{ generated: bool, path?: string, language?: string }`. Populated by executor after freezing. |
+| `provenance` | object | opt | Where this contract came from. Required when `contract_maturity` is `observed`. See provenance schema below. |
 | `verification_strategy` | enum | ✓ | `type_check`, `schema_validation`, `test_assertion`, `human_review` |
 | `blocking` | bool | ✓ | If true, consumers blocked until contract verified. Always true for boundary contracts in `enforced` mode. |
 
@@ -45,12 +46,44 @@ Boundary: must be `frozen` before any consuming chunk begins building. This is t
 
 | From | Condition | To |
 |---|---|---|
+| `observed` | Fixtures pass (auto-promote) | `frozen` |
+| `observed` | Human ratifies with rationale | `frozen` |
+| `observed` | Observation contradicts implementation | `broken` |
 | `provisional` | All fixtures pass + stub generated + both parties agree | `frozen` |
 | `provisional` | Consistency check fails or spec error discovered | `broken` |
 | `frozen` | Integration verification reveals gap | `broken` |
 | `broken` | Contract renegotiated | `provisional` |
 
 Frozen contracts are immutable. Any change requires explicit renegotiation → `broken` → renegotiate → `provisional` → re-freeze.
+
+### Observed contracts
+
+`observed` is for brownfield — contracts extracted from existing code. An observed contract describes what the code does, not what it should do. It carries mandatory provenance and cannot be silently promoted to `frozen`.
+
+Promotion to `frozen` requires one of:
+- **Fixtures pass.** The contract's fixtures run against the real implementation and all pass. This is the mechanical path — the contract is verified to match the code.
+- **Human ratification.** A human asserts "this is what I want, not just what the code does." This is the intent path — the contract becomes prescriptive.
+
+Both paths require a rationale (`promote-contract <id> <rationale>`). The rationale is recorded in `verification_history` and is not optional — it says *why* someone judged this contract ready to freeze, which is the information that matters when a frozen contract breaks six months later.
+
+Fixtures without ratification freeze bugs that happen to have tests. Ratification without fixtures freezes intent that may be wrong. Neither alone is sufficient for critical boundaries; for non-critical boundaries either is acceptable.
+
+Observed contracts participate in `parallel_ready` the same way provisional ones do: consumers can build against them (the existing code works), but observed status signals that the contract may change as understanding improves.
+
+### Provenance schema
+
+```json
+{
+  "source_file": "path/to/file.py",
+  "source_commit": "abc123def456",
+  "extracted_by": "agent|human",
+  "extracted_at": "2026-08-31T12:00:00Z",
+  "extraction_method": "static_analysis|runtime_observation|manual",
+  "rationale": "optional — why this boundary was chosen for extraction"
+}
+```
+
+Provenance is optional on `provisional` and `frozen` contracts (greenfield contracts have no prior source). It is required on `observed` contracts — an observation without provenance is a claim about the codebase with no way to recheck it.
 
 ## Fixture schema
 

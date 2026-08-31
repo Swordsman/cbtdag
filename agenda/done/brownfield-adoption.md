@@ -78,6 +78,19 @@ Dragonglass.
   or what extracted it, and when — otherwise it is a claim about the codebase
   with no way to recheck it.
 
+## Outcome — 2026-08-31
+
+**Resolved.** All five open questions answered by `design/12-contract-hierarchy-and-sexprs.md`
+and `design/13-contract-sexpr-spec.md`:
+
+- Observed→frozen promotion: fixtures pass (auto) or human ratification (manual)
+- Phase 0 in brownfield: integrated into `skill/references/design_phase.md`
+- Observed contradicting mission: a finding, tracked with provenance
+- How much extraction: row polymorphism — extract only at the boundary the new work touches
+- Provenance: mandatory on observed contracts (Design 13 §5)
+
+Remaining implementation captured as work items C-D in Design 12 §8.
+
 ## Session notes — 2026-08-31 (RSOS integration discussion)
 
 **Key finding: the RSOS bundle-graph model already specifies the contract

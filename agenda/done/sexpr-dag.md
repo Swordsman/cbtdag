@@ -70,6 +70,19 @@ principle applied to the data layer rather than the documentation layer. JSON is
 the human-convenience format here; prose is the human-convenience format there.
 Decide the principle once rather than these two separately.
 
+## Outcome — 2026-08-31
+
+**Resolved.** Full s-expression grammar, JSON bijection, canonical form, and
+validation rules specified in `design/13-contract-sexpr-spec.md`. The cautions
+(sandboxing, in-house reader, untested premise) are addressed: the spec defines
+a non-executable representation language first, deferring executable predicates;
+JSON round-trip is lossless by construction; the representation experiment
+(half-day, item B in Design 12 §8) is the next empirical checkpoint.
+
+Migration constraints resolved: JSON stays as interchange (Design 13 §6),
+canonical form is defined over structure not syntax (Design 13 §6.2),
+CLI changes deferred to implementation phase.
+
 ## Migration constraints
 
 - JSON stays as an interchange mode, so the round-trip must be lossless in both

@@ -103,13 +103,6 @@ flight.
 
 **To consider (9)** — five added 2026-08-23/24 from Type 0 direction
 
-- **Brownfield adoption.** Running taskdagger against a codebase that already
-  exists. The largest of these and the one that unlocks dogfooding: extracted
-  contracts are descriptive where frozen ones are prescriptive, so they need a
-  maturity state that cannot be silently promoted.
-- **S-expression DAGs**, optionally executable. Collides with WO-09 — the
-  contract hash must be defined over the canonical form before that recipe is
-  pinned, not after.
 - **The shipped documents are optimised for neither reader.** Measured: `wash.md`
   is 93 prose lines to 4 of code, `executor_impl.md` is 1 to 149, `state.md` is 4
   prose to 63 table — peers in one directory, three unrelated registers, no rule
@@ -131,6 +124,9 @@ flight.
   `799d31c`. Candidates for remerge if the shipped version underperforms.
 - **Rename CLI importable.** `taskdagger-cli.py` has a hyphen, making it
   unimportable via normal Python import.
+- **Repo exploration findings (2026-08-30).** Verified inconsistencies and
+  recommended actions from a systematic repo audit. Several fixed same-session;
+  design/08 action items and dependency manifest gap remain open.
 
 ## Where the rest lives
 

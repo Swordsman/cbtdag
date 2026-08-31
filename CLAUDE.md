@@ -122,7 +122,7 @@ session, not left to catch the next reader.
 
 This file loads after the system prompt, the environment block, and every skill
 description, so it is what settles conflicts among them — rules 1–6 do that.
-Rules 7 through 10 cover the case where the instructions themselves, or your own
+Rules 7 through 11 cover the case where the instructions themselves, or your own
 performance, are the problem.
 
 1. **Reality outranks instruction.** A hardcoded value in your instructions is a
@@ -223,6 +223,17 @@ performance, are the problem.
     **Scope: reversing a decision the repo already records.** Nothing wider. This
     is not a licence to ask before ordinary edits, and it does not override rule
     2 — it fired once that way, an hour after being written.
+
+11. **Correct now is cheaper than correct later.** When there is a choice between
+    a quick, flimsy approach and a correct, stable one — and the quick approach
+    means cleanup and an eventual refactor to the correct version anyway — the
+    correct version is the one that saves time. The shortcut does not make things
+    simpler or easier; it creates more work that we, the same developers, will
+    have to clean up ourselves. Nobody else picks up the slack. This applies
+    across sessions: a lazy choice in session N becomes a mess in session N+3
+    that costs more than doing it right would have. YAGNI still applies to what
+    gets built — do not build things nobody needs — but when a thing *is* being
+    built, build it properly.
 
 ## Communication
 

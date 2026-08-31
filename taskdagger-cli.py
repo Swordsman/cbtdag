@@ -674,7 +674,7 @@ def cmd_contracts(dag: dict, state: Optional[dict], verbose: bool) -> None:
         fixtures = cs.get("fixture_count", len(dag_contracts.get(cid, {}).get("fixtures", [])))
         stub = " stub" if cs.get("stub_generated") else ""
 
-        mat_indicator = {"frozen": "\u2744", "provisional": "\u25cc", "broken": "\u2717"}.get(mat, "?")
+        mat_indicator = {"frozen": "\u2744", "provisional": "\u25cc", "broken": "\u2717", "observed": "\u25ce"}.get(mat, "?")
         print(f"  {mat_indicator} [{mat}] {cid}")
         if verbose:
             print(f"      scope={scope} fixtures={fixtures}{stub}")
@@ -947,6 +947,7 @@ def cmd_contract_status(dag: dict, state: Optional[dict], verbose: bool) -> None
 
     frozen = sum(1 for c in contracts.values() if c.get("maturity") == "frozen")
     provisional = sum(1 for c in contracts.values() if c.get("maturity") == "provisional")
+    observed = sum(1 for c in contracts.values() if c.get("maturity") == "observed")
     broken = sum(1 for c in contracts.values() if c.get("maturity") == "broken")
 
     boundary_total = sum(1 for c in contracts.values() if c.get("is_boundary_contract"))
@@ -965,6 +966,7 @@ def cmd_contract_status(dag: dict, state: Optional[dict], verbose: bool) -> None
     print(f"Total:       {total}")
     print(f"Frozen:      {frozen}")
     print(f"Provisional: {provisional}")
+    print(f"Observed:    {observed}")
     print(f"Broken:      {broken}")
     print(f"")
     print(f"Boundary contracts: {boundary_total}")
@@ -1531,6 +1533,102 @@ def cmd_break_contract(dag: dict, state: Optional[dict], state_path: Path,
         print(f"Blocked tasks: {', '.join(blocked_tasks)}")
 
 
+def cmd_promote_contract(dag: dict, state: Optional[dict], state_path: Path,
+                         contract_id: str, rationale: str) -> None:
+    """Promote an observed contract to frozen with mandatory rationale."""
+    require_taskdagger_state(state)
+
+    if contract_id not in state["contracts"]:
+        sys.exit(f"Error: Contract not found: {contract_id}")
+
+    cs = state["contracts"][contract_id]
+
+    if cs.get("maturity") != "observed":
+        sys.exit(f"Error: Contract {contract_id} maturity is '{cs.get('maturity')}', "
+                 f"not 'observed'. Only observed contracts can be promoted.")
+
+    if not rationale or not rationale.strip():
+        sys.exit("Error: promote-contract requires a rationale. "
+                 "Usage: promote-contract <id> <rationale>")
+
+    gate_errors = validate_freeze_gate(dag, contract_id)
+    if gate_errors:
+        print(f"Freeze gate FAILED for {contract_id} — {len(gate_errors)} error(s):", file=sys.stderr)
+        for err in gate_errors:
+            print(f"  [{err['check']}] {err['message']}", file=sys.stderr)
+        sys.exit(1)
+
+    now = now_iso()
+    cs["maturity"] = "frozen"
+    cs["frozen_at"] = now
+    cs["promoted_at"] = now
+    cs["promoted_rationale"] = rationale.strip()
+    cs["fixtures_passed"] = True
+
+    cs["verification_history"].append({
+        "timestamp": now,
+        "result": "passed",
+        "strategy": "promotion",
+        "details": f"Observed contract promoted to frozen: {rationale.strip()}"
+    })
+
+    unblocked_tasks = []
+    for tid in cs.get("consumer_task_ids", []):
+        ts = state["tasks"].get(tid)
+        if not ts:
+            continue
+        if (ts.get("status") == "blocked"
+                and ts.get("blocked_by") == contract_id
+                and ts.get("blocked_reason") == "contract_broken"):
+            dag_task = next((t for t in dag["tasks"] if t["id"] == tid), {})
+            other_broken = [
+                cid for cid in dag_task.get("contract_ids", [])
+                if cid != contract_id
+                and state["contracts"].get(cid, {}).get("maturity") == "broken"
+            ]
+            if other_broken:
+                ts["blocked_by"] = other_broken[0]
+            else:
+                ts["status"] = "pending"
+                ts["blocked_by"] = None
+                ts["blocked_reason"] = None
+                unblocked_tasks.append(tid)
+
+        dag_task = next((t for t in dag["tasks"] if t["id"] == tid), {})
+        contract_ids = dag_task.get("contract_ids", [])
+        if contract_ids:
+            ts["parallel_ready"] = all(
+                state["contracts"].get(cid2, {}).get("maturity") == "frozen"
+                for cid2 in contract_ids
+            )
+
+    if unblocked_tasks:
+        update_ready_status(state, dag)
+
+    state["execution_log"].append({
+        "timestamp": now,
+        "event_type": "contract_promoted",
+        "task_id": None,
+        "contract_id": contract_id,
+        "chunk_id": cs.get("chunk_id"),
+        "details": f"Observed contract {contract_id} promoted to frozen: {rationale.strip()}"
+    })
+
+    state["metrics"] = calculate_metrics(state)
+    save_state(state, state_path)
+
+    newly_parallel = [
+        tid for tid in cs.get("consumer_task_ids", [])
+        if state["tasks"].get(tid, {}).get("parallel_ready")
+    ]
+    print(f"Promoted: {contract_id} (observed -> frozen)")
+    print(f"Rationale: {rationale.strip()}")
+    if unblocked_tasks:
+        print(f"Unblocked: {', '.join(unblocked_tasks)}")
+    if newly_parallel:
+        print(f"Newly parallel_ready: {', '.join(newly_parallel)}")
+
+
 def cmd_chunk_start(dag: dict, state: Optional[dict], state_path: Path, chunk_id: str) -> None:
     """Mark a chunk as building."""
     require_taskdagger_state(state)
@@ -1709,8 +1807,11 @@ def cmd_init(dag: dict, state: Optional[dict], state_path: Path, dag_path: Path,
         # Support both explicit scope field and derivation from chunks
         scope = contract.get("scope", "boundary" if cid in boundary_contract_ids else "internal")
         parties = contract.get("parties", {})
+        initial_maturity = contract.get("contract_maturity", "provisional")
+        if initial_maturity not in ("observed", "provisional", "frozen", "broken"):
+            initial_maturity = "provisional"
         contracts[cid] = {
-            "maturity": "provisional",
+            "maturity": initial_maturity,
             "is_boundary_contract": scope == "boundary",
             "frozen_at": None,
             "broken_at": None,
@@ -1721,6 +1822,9 @@ def cmd_init(dag: dict, state: Optional[dict], state_path: Path, dag_path: Path,
             "stub_path": None,
             "provider_task_id": parties.get("provider", contract.get("provider_task_id")),
             "consumer_task_ids": parties.get("consumers", contract.get("consumer_task_ids", [])),
+            "provenance": contract.get("provenance"),
+            "promoted_at": None,
+            "promoted_rationale": None,
             "verification_history": []
         }
 
@@ -2030,7 +2134,7 @@ def calculate_metrics(state: dict) -> dict:
     task_pct = (completed_tasks / total_tasks * 100) if total_tasks else 0
 
     # Contract metrics
-    contract_by_maturity = {"provisional": 0, "frozen": 0, "broken": 0}
+    contract_by_maturity = {"observed": 0, "provisional": 0, "frozen": 0, "broken": 0}
     boundary_total = 0
     boundary_frozen = 0
     for cs in contracts.values():
@@ -2801,6 +2905,7 @@ Commands (taskdagger new):
           chunk-ready, contract-status, frozen-boundary, broken,
           verify-state
   Mutate: freeze-contract <id>, break-contract <id> <reason>,
+          promote-contract <id> <rationale>,
           chunk-start <id>, chunk-verify <id>, chunk-fail <id> <reason>,
           expose-outputs <chunk-id>
 
@@ -2959,6 +3064,10 @@ Examples:
         if len(args.args) < 2:
             sys.exit("Error: break-contract command requires contract_id and reason")
         cmd_break_contract(dag, state, state_path, args.args[0], " ".join(args.args[1:]))
+    elif cmd in ("promote-contract", "promote_contract"):
+        if len(args.args) < 2:
+            sys.exit("Error: promote-contract requires contract_id and rationale")
+        cmd_promote_contract(dag, state, state_path, args.args[0], " ".join(args.args[1:]))
     elif cmd in ("chunk-start", "chunk_start"):
         if not args.args:
             sys.exit("Error: chunk-start command requires chunk_id")

@@ -8,6 +8,8 @@ One document cannot do this job. A single prose spec carries four different load
 
 This phase is mandatory. Skipping it or rushing it virtually guarantees failure downstream. An hour of thorough design saves weeks or months of debugging, rework, and abandoned projects.
 
+**Design documents the territory, not just the path through it.** Implementation is the positive space — what gets built. The design suite covers both the positive space (what is built and why) and the negative space (what was considered and rejected, and why). It also captures the journey: the originating motivations, the factors weighed, the ground covered to reach each decision. YAGNI governs what gets built, not what gets considered or recorded. A rejected alternative costs nothing in the implementation, but an unrecorded rejection costs a full re-derivation every time the same idea is re-proposed — and it will be, because nothing in the record says it was already evaluated.
+
 ## Role
 
 This phase requires a Type 1 (user-facing) AI. The AI talks through the entire project with the user. The harness doesn't matter — this conversation can happen in any AI system, and the output (text files on disk) is portable to any other system for subsequent phases.
@@ -44,6 +46,19 @@ shapes everything downstream — during decision exhaustion, when evaluating
 component choices, and during recursive decomposition if the project is complex
 enough to need it.
 
+**Calibrate to the user.** Engage at the level the user is comfortable with.
+Not every user is a software developer, and presenting architectural choices in
+developer jargon to someone who does not speak it is not an honest choice — it
+biases their answer toward whichever option sounds more attractive, not which is
+actually correct. Define terms inline when the user might not know them. Offer
+different degrees of abstraction and control over architectural decisions based
+on what the user wants and understands. A developer gets "do you want a caching
+layer between the API and the database?" A non-developer gets the same decision
+explained in terms of what the system does, what the problem is, what the
+proposed change would accomplish, and what the trade-offs are — with the
+technical terms defined where they appear. The goal is informed consent, not
+the appearance of it.
+
 If the user wants the AI to search proactively for prior art during design, do
 so — surface candidates as components are identified, not in a batch at the end.
 The manifest key `design.sources` provides a default policy when the user is
@@ -71,6 +86,7 @@ Categories to cover (adapt to the specific project):
 - Deployment: where it runs, how it's deployed, what infrastructure
 - Scope boundaries: what's explicitly out of scope for this project
 - **Semantic conventions**: explicit declarations of every domain interpretation that could plausibly be read two ways. Units and their bases. Sign conventions, polarity, orientation (which way is north/up/positive/clockwise). Coordinate systems and origins. Index bases (0 vs 1). Timezone and encoding assumptions. Null/empty/missing distinctions. Ordering guarantees. Any term of art whose meaning varies by field or context. These are the most dangerous decisions to leave implicit: two workers can each build something internally valid and mutually incompatible, with every interface check passing, because both interpretations are self-consistent. Ambiguity that survives the design phase becomes stealth anti-symmetry at integration. When in doubt whether a convention needs declaring: declare it.
+- **Contract hierarchy**: contracts exist at every abstraction level — function, method, class, module, project — and the form is the same at every level: a typed predicate on the boundary between an inside and an outside. Each contract carries four structures: its interface (typed boundary), its hierarchy (what sub-contracts it contains), its ordering (the execution sequence of those sub-contracts — non-commutative, a DAG), and its references (state-transfer bindings saying which output of one sub-contract becomes which input of the next). All four must be explicit by the end of design. A contract that describes what is inside but not in what order, or in what order but not what flows between them, is incomplete. See `design/13-contract-sexpr-spec.md` for the grammar.
 
 Work token-efficiently while you do it. Propose changes in summary, get confirmation, then execute. Ask before large outputs. Prefer targeted edits over full regeneration — but regenerate when the edits cascade widely enough that a diff would be harder to verify than a rewrite.
 
@@ -127,7 +143,7 @@ Every architectural and functional decision. The document that gets used to buil
 - **Self-contained**: a cold reader with no context from any conversation can build the system from this document alone
 - Cross-references use section numbers (§3.2, §4.4)
 - Forward references permitted but marked
-- Every decision stated, not implied — if two options existed and one was chosen, the spec says which and why
+- Every decision stated, not implied — if options existed, the spec names them, says which was chosen and why, and says what was rejected and why. The rejected alternatives are part of the design: they prevent re-derivation and they document the boundaries of the chosen approach
 - No stale text — after any architectural change, grep for text assuming the old model and fix it in the same pass
 - Mechanism descriptions precise enough that two independent implementers would build compatible systems
 - Subsection numbering correct and consistent throughout
@@ -215,6 +231,14 @@ The project itself is the first contract — the mission defines its external
 interface, the spec describes what is inside the box. The design conversation
 that produced the suite was the first decomposition: it opened the project-level
 black box and named its components.
+
+This decomposition produces a contract with all four structures: an interface
+(the project's external boundary), a hierarchy (the components it contains), an
+ordering (the execution sequence of those components — which depends on which),
+and references (the state-transfer bindings between components — which output of
+one becomes which input of the next). Every subsequent decomposition does the
+same at a finer level, recursively, because the contract form is the same at
+every abstraction level.
 
 Now examine each component contract and ask two questions:
 
@@ -396,6 +420,141 @@ If the user arrives with design documents already written:
 6. Run steps 4 through 8 in full
 
 Do not proceed to DAG assembly on a flawed, incomplete, or absent design suite. This is not optional.
+
+## Brownfield: designing against existing code
+
+When the user arrives with an existing codebase and wants to extend it, Phase 0
+is different. Greenfield Phase 0 designs something that does not exist.
+Brownfield Phase 0 designs something that exists and is about to change. The
+most valuable output is the delta: what the code does vs. what we want it to do.
+
+**Observed contracts.** The AI analyzes the planned new work against the existing
+codebase, identifies which boundaries the new work will cross, and proposes
+observed contracts at those boundaries. The user confirms or corrects the
+boundary set. Extract contracts at the confirmed boundaries — and only there. Row polymorphism (the row variable ρ)
+bounds extraction: you describe the fields the new work references, and ρ
+covers everything else. Extraction is complete when every field the new work
+touches has a type. See `contracts.md` for the `observed` maturity state and
+`design/13-contract-sexpr-spec.md` §3 for the full lifecycle.
+
+**The ordering matters even in extraction.** An observed contract that captures
+only what a module contains, without capturing the execution order of its
+components, has lost essential structural information. If the existing code calls
+open, then write, then close, the observed contract's ordering must say so — a
+bag of {open, write, close} is an incomplete observation.
+
+**The DAG is for new work, not reconstruction.** You cannot extract a DAG from
+finished code — finished code has no remaining work. The brownfield DAG is an
+ordinary taskdagger DAG for the work to be done next, whose leaf dependencies
+resolve to observed contracts instead of to tasks.
+
+**Phase 0 brownfield produces:** the design suite for the new work, plus
+observed contracts at every boundary the new work touches. The suite's recursive
+decomposition (step 4) terminates at observed contracts the same way it
+terminates at prior-art matches — the existing implementation satisfies the
+contract, modulo the uncertainty that `observed` carries.
+
+### Extraction protocol
+
+This is the mechanical procedure. The principles above govern it.
+
+**Step 1 — Survey the substrate.** Before proposing boundaries, understand what
+exists at the level needed to identify where the new work meets the old code.
+For each module or component the new work will touch: what files comprise it,
+what its external interface looks like (exports, public API, data shapes), and
+what depends on it. This is not a full codebase index — it is the minimum survey
+that makes boundary identification possible. If a file index exists (see
+`modularity-and-file-index.md`), start from it; otherwise construct the relevant
+slice.
+
+**Step 2 — Propose boundaries.** Given the user's description of the new work,
+identify which boundaries the new work will cross. A boundary is where new code
+will call existing code, or where existing code will need to call new code, or
+where new code will read or write data that existing code also touches.
+
+Present the boundary set to the user with:
+- The module or file on each side of the boundary
+- What the new work needs from or provides to the existing code at this point
+- Why this is a boundary (what crosses it)
+
+Calibrate the explanation to the user's level (see step 1's calibration
+principle). The user confirms, corrects, or extends the boundary set.
+
+**Step 3 — Extract observed contracts.** For each confirmed boundary, read the
+relevant source code and write an observed contract capturing four structures:
+
+- **Interface.** The typed boundary — function signatures, data shapes,
+  behavioral guarantees visible at this seam. Use row polymorphism: describe
+  only the fields the new work touches. The row variable ρ covers everything
+  else. A function that takes a config dict with 30 keys, of which the new
+  work uses 3, gets a contract typing those 3 keys plus ρ.
+
+- **Hierarchy.** If the boundary module contains sub-components the new work
+  needs to know about (not all of them — only the ones relevant to the
+  boundary), name them.
+
+- **Ordering.** If the boundary involves a sequence of operations, capture
+  the execution order as `(seq ...)` / `(par ...)` combinators. This is where
+  most information is lost in casual extraction — "this module does open,
+  write, close" is not the same as "this module does open then write then
+  close." Get the order right.
+
+- **References.** If state transfers across the boundary (a handle returned
+  by one call used as input to the next, a shared data structure, a config
+  object passed through), capture the bindings as `(bind (from ...) (to ...))`.
+
+Every observed contract carries mandatory provenance:
+```
+(provenance
+  :source-file "path/to/file.py"
+  :source-commit "abc123"
+  :extracted-by agent
+  :extracted-at "2026-08-31T12:00:00Z"
+  :method static-analysis)
+```
+
+See `contracts.md` for the provenance schema and `design/13-contract-sexpr-spec.md`
+§2 for the s-expression grammar.
+
+**Step 4 — Validate.** For each observed contract, check:
+- Does it describe everything the new work needs from this boundary? If a field
+  or operation is missing, extraction is incomplete.
+- Does it contradict what the code actually does? At this stage the contract is
+  descriptive — if it contradicts the code, the contract is wrong, not the code.
+- Is the ordering complete? If the boundary involves sequenced operations, are
+  they all captured in the right order?
+- Are the references complete? If state transfers across the boundary, are all
+  the bindings captured?
+
+If a contradiction is found between the observed behavior and what the user
+expects, that is a finding — document it in the design suite. It may be a bug,
+or it may be intended behavior the user forgot about. Either way it shapes the
+new work.
+
+**Step 5 — Integrate with the design suite.** The observed contracts are now
+inputs to the normal Phase 0 process. Write the design suite for the new work
+(mission, spec, scenarios, walkthrough, CHL companions, package) using the
+observed contracts as the substrate the new work builds on.
+
+In the design spec, observed contracts appear in the dependencies/prior-art
+section — they are what already exists. In recursive decomposition (step 4 of
+the main protocol), an observed contract is a terminal node: the existing
+implementation satisfies it, so no further decomposition is needed.
+
+In the DAG, leaf dependencies resolve to observed contracts instead of to tasks.
+An observed contract in a DAG means "this already exists and works; build
+against it."
+
+**Step 6 — Completion.** Extraction is complete when:
+- Every field the new work references in existing code has a typed contract
+- Every operation sequence the new work depends on is captured in ordering
+- Every state transfer across a boundary is captured in references
+- Every observed contract carries provenance
+- The user has confirmed the boundary set
+
+After extraction, proceed with the rest of Phase 0 for the new work. The
+observed contracts may later be promoted to frozen via `promote-contract`
+(see `contracts.md`) as understanding solidifies.
 
 ## The two rules
 
