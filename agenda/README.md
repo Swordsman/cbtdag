@@ -44,13 +44,19 @@ flight.
 
 ## Current state
 
-**Updated 2026-08-30.** All work orders complete or shelved. No active work.
+**Updated 2026-08-31.** Dogfooding round queued.
 
 **Doing (0)** — nothing claimed.
 
 **Blocked (0)**
 
-**Todo (0)**
+**Todo (1)**
+
+- `dogfood-v2-design-suite` — P1. Use taskdagger's brownfield protocol on
+  itself. Phase 0 design suite for the next version. Key new feature:
+  context-cache / session-bootstrap mechanism (every managed project produces a
+  pre-computed context artifact for zero-exploration session startup). 9
+  to-consider items plus the context-cache feature are the raw input.
 
 **Done (24)** — 22 work orders plus 2 helpers
 
