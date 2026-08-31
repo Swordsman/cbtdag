@@ -627,27 +627,40 @@ the contract validator extends the same machinery.
 
 ---
 
-## 8. Open questions retained from Design 12
+## 8. Resolved and open questions
 
-1. **Exact syntax weight.** The examples above use a keyword-argument style
-   matching CHL companions. Whether this is light enough for function-level
-   contracts (which are the majority) or needs a terser shorthand is an empirical
-   question — the representation experiment (Design 12, work item B) settles it.
+### Resolved
 
-2. **Level taxonomy completeness.** The five levels (function, method, class,
-   module, project) cover most codebases. Whether additional levels are needed
-   (package, service, system) or whether the existing five compose to cover those
-   cases is to be determined by use.
+**Level taxonomy completeness.** The five levels (function, method, class, module,
+project) compose to cover all cases. A "service" is a project-level contract. A
+"package" is a module-level contract. Adding levels violates YAGNI and the
+principle that level determines scope, not shape.
 
-3. **Gate conditions in ordering.** The `(gate COND ...)` form's condition
-   language is not specified here. It needs to be expressive enough to capture
-   feature flags, runtime checks, and contract maturity states, but constrained
-   enough to be evaluable at DAG construction time.
+**Fixture format.** Inline for small fixtures (as shown in §2.2). External file
+reference for large ones: `(fixture-file "path/to/fixture.json")`. Same
+pattern as CHL companions switching between inline matrices and edge lists.
 
-4. **Fixture format in s-expressions.** The examples use inline s-expression
-   data for fixture inputs/outputs. For large fixtures, an external file
-   reference may be needed. The form is not specified here.
+**Fan-in merge strategy.** Conflict-is-error by default — two values arriving at
+the same input port with no declared merge form is a structural error. Explicit
+merge required: `(merge-into TARGET-PORT :strategy union|concat|pick-latest)`.
+Loud failure over silent poison.
 
-5. **Merge strategy for fan-in bindings.** When multiple output ports bind to one
-   input port, the merge semantics (concatenation, union, conflict-is-error) need
-   a declaration. Not specified here.
+**Gate conditions.** The `(gate COND ...)` condition references contract maturity
+states and manifest keys. Evaluable at DAG construction time, not runtime — the
+DAG is a plan, not a program. The deferred "executable DAG" work may revisit
+this, but for now:
+
+```lisp
+(gate (:maturity cache-module frozen) setup-cache)
+(gate (:manifest :feature-flags :caching) setup-cache)
+(gate (:all (:maturity X frozen) (:manifest :flag Y)) Z)
+```
+
+Conditions compose with `:all` (and) and `:any` (or).
+
+### Open
+
+1. **Exact syntax weight.** The keyword-argument style matches CHL companions
+   but may be verbose for function-level contracts (the majority). The
+   representation experiment (Design 12, work item B) settles whether a terser
+   shorthand is needed.

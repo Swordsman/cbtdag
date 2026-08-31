@@ -71,6 +71,7 @@ Categories to cover (adapt to the specific project):
 - Deployment: where it runs, how it's deployed, what infrastructure
 - Scope boundaries: what's explicitly out of scope for this project
 - **Semantic conventions**: explicit declarations of every domain interpretation that could plausibly be read two ways. Units and their bases. Sign conventions, polarity, orientation (which way is north/up/positive/clockwise). Coordinate systems and origins. Index bases (0 vs 1). Timezone and encoding assumptions. Null/empty/missing distinctions. Ordering guarantees. Any term of art whose meaning varies by field or context. These are the most dangerous decisions to leave implicit: two workers can each build something internally valid and mutually incompatible, with every interface check passing, because both interpretations are self-consistent. Ambiguity that survives the design phase becomes stealth anti-symmetry at integration. When in doubt whether a convention needs declaring: declare it.
+- **Contract hierarchy**: contracts exist at every abstraction level — function, method, class, module, project — and the form is the same at every level: a typed predicate on the boundary between an inside and an outside. Each contract carries four structures: its interface (typed boundary), its hierarchy (what sub-contracts it contains), its ordering (the execution sequence of those sub-contracts — non-commutative, a DAG), and its references (state-transfer bindings saying which output of one sub-contract becomes which input of the next). All four must be explicit by the end of design. A contract that describes what is inside but not in what order, or in what order but not what flows between them, is incomplete. See `design/13-contract-sexpr-spec.md` for the grammar.
 
 Work token-efficiently while you do it. Propose changes in summary, get confirmation, then execute. Ask before large outputs. Prefer targeted edits over full regeneration — but regenerate when the edits cascade widely enough that a diff would be harder to verify than a rewrite.
 
@@ -215,6 +216,14 @@ The project itself is the first contract — the mission defines its external
 interface, the spec describes what is inside the box. The design conversation
 that produced the suite was the first decomposition: it opened the project-level
 black box and named its components.
+
+This decomposition produces a contract with all four structures: an interface
+(the project's external boundary), a hierarchy (the components it contains), an
+ordering (the execution sequence of those components — which depends on which),
+and references (the state-transfer bindings between components — which output of
+one becomes which input of the next). Every subsequent decomposition does the
+same at a finer level, recursively, because the contract form is the same at
+every abstraction level.
 
 Now examine each component contract and ask two questions:
 
@@ -396,6 +405,37 @@ If the user arrives with design documents already written:
 6. Run steps 4 through 8 in full
 
 Do not proceed to DAG assembly on a flawed, incomplete, or absent design suite. This is not optional.
+
+## Brownfield: designing against existing code
+
+When the user arrives with an existing codebase and wants to extend it, Phase 0
+is different. Greenfield Phase 0 designs something that does not exist.
+Brownfield Phase 0 designs something that exists and is about to change. The
+most valuable output is the delta: what the code does vs. what we want it to do.
+
+**Observed contracts.** Extract contracts from existing code at the boundaries
+the new work touches — and only there. Row polymorphism (the row variable ρ)
+bounds extraction: you describe the fields the new work references, and ρ
+covers everything else. Extraction is complete when every field the new work
+touches has a type. See `contracts.md` for the `observed` maturity state and
+`design/13-contract-sexpr-spec.md` §3 for the full lifecycle.
+
+**The ordering matters even in extraction.** An observed contract that captures
+only what a module contains, without capturing the execution order of its
+components, has lost essential structural information. If the existing code calls
+open, then write, then close, the observed contract's ordering must say so — a
+bag of {open, write, close} is an incomplete observation.
+
+**The DAG is for new work, not reconstruction.** You cannot extract a DAG from
+finished code — finished code has no remaining work. The brownfield DAG is an
+ordinary taskdagger DAG for the work to be done next, whose leaf dependencies
+resolve to observed contracts instead of to tasks.
+
+**Phase 0 brownfield produces:** the design suite for the new work, plus
+observed contracts at every boundary the new work touches. The suite's recursive
+decomposition (step 4) terminates at observed contracts the same way it
+terminates at prior-art matches — the existing implementation satisfies the
+contract, modulo the uncertainty that `observed` carries.
 
 ## The two rules
 
