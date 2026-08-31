@@ -1,6 +1,7 @@
 # WO-19 — Session handoff: where next-session instructions live
 
-**Status:** Done — 2025-08-25
+**Status:** Done — 2026-08-25
+
 **Outcome:** Session handoff section added to `executor.md` — seven conventions: single live-state location (directory-as-state recommended), README not status, declared assumptions, retirement on completion, precedence footers, artifacts must be reachable (AAR emission includes linking), cross-session references need resolvable targets. No new file needed; executor.md already owns phase transitions. Package check and 108 tests pass.
 
 **Priority:** P2

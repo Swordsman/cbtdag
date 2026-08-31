@@ -222,6 +222,14 @@ class MultiEdit:
             )
 
             offset = 0
+            if not lines:
+                self.blocks[(idx, 0)] = _Block(
+                    idx=idx, subidx=0, path=path,
+                    start_line=1, end_line=0,
+                    char_start=0, char_end=0,
+                )
+                out.append(f"{s}|idx:{idx}|subidx:0|lines:1-->0|{s}")
+                out.append("")
             for subidx, first in enumerate(range(0, len(lines), self.granularity)):
                 chunk = lines[first:first + self.granularity]
                 char_start = offset
@@ -339,10 +347,16 @@ class MultiEdit:
 
 def _atomic_write(path: str, body: str) -> None:
     directory = os.path.dirname(os.path.abspath(path))
+    try:
+        orig_mode = os.stat(path).st_mode
+    except OSError:
+        orig_mode = None
     fd, tmp = tempfile.mkstemp(dir=directory, suffix=".multiedit")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(body)
+        if orig_mode is not None:
+            os.chmod(tmp, orig_mode)
         os.replace(tmp, path)
     except BaseException:
         if os.path.exists(tmp):

@@ -44,23 +44,33 @@ flight.
 
 ## Current state
 
-**Blocked (1)** — needs Type 0
-
-- `WO-17` recursive black-box design to axioms. **Specification missing**; it was
-  described in a session that was not recovered. `CLAUDE.md` nags about this every
-  session. Do not implement it from its title.
+**Updated 2026-08-30.** All work orders complete or shelved. No active work.
 
 **Doing (0)** — nothing claimed.
 
-**Done (12)**
+**Blocked (0)**
 
+**Todo (0)**
+
+**Done (24)** — 22 work orders plus 2 helpers
+
+- `WO-01` freeze gate consistency. Six checks added to `freeze-contract` in CLI.
+- `WO-02` external library contracts. Freeze requirement in `contracts.md`;
+  `orchestrator.md` 4.6a covers verify-now vs provisional-pending-verification.
 - `WO-03` precedence between conventions and contracts. Frozen contract wins;
   conventions govern where no contract speaks; labels constrain nothing.
+- `WO-04` wash cycle interruption. **Shelved 2026-08-30** — one-shot prompt
+  replaces multi-pass cycles; machine preserved as cold storage under `--multi-pass`.
+- `WO-05` wash record consumption. **Shelved 2026-08-30** — same reason as WO-04.
+  Two sub-items survive: AAR trigger gate, Dragonglass numbers as first data point.
 - `WO-06` worker loss and executor durability. Checkpoint commits, unreported-worker
   recovery, compaction guidance in `executor.md`; ephemeral strategy in `state.md`;
   lost-worker detection in `distributed_execution.md`.
+- `WO-07` test path allocation. Work order template carries `{test_artifact_path}`;
+  `orchestrator.md` Phase 3.5 adds collision checking and scoping rule.
 - `WO-08` runtime dependency closure gets an owner. Phase 1.5 is optional for
   planning and not optional before a build.
+- `WO-09` contract hash reproducibility. Canonical form defined.
 - `WO-10` sanctioned executor intervention. Four conjunctive conditions plus
   mandatory recording of executor authorship.
 - `WO-11` wash budget, scope injection, washer identity, pool widening. All six
@@ -68,24 +78,30 @@ flight.
 - `WO-12` adversarial verification. No-peeking split between implementer and test
   author documented in `executor.md`, test-authoring brief in
   `work_order_template.md`, authorship distinction in `SKILL.md`.
-- `WO-13` six orchestration rules in `executor.md`. See its outcome note before
-  starting WO-06 — the harness-status rule expects WO-06's durability protocol
-  to sit beside it.
+- `WO-13` six orchestration rules in `executor.md`.
 - `WO-14` rescue and preserve the AAR corpus. Both halves complete 2026-08-08.
 - `WO-15` three CLI state-machine bugs. Freeze/break symmetry, chunk rollup
   cross-reference, tier filtering on `ready`. `verify-state` command added.
   16 regression tests.
 - `WO-16` drone/pilot pattern. `drone_execution.md` added to the bundle; wired
   into `SKILL.md`, `work_order_template.md`, `manifest.md`, `executor.md`.
+- `WO-17` recursive black-box decomposition to axioms. Done 2026-08-30. Integrated
+  into `design_phase.md`, `manifest.md`, `CLAUDE.md`.
 - `WO-18` integration must gate completion. Integration gate in `executor.md`,
   per-pool verification in `chunks.md`, integration placement in `orchestrator.md`,
   `verification_coverage` in `aar.md`.
+- `WO-19` session handoff policy. Seven conventions added to `executor.md`.
+- `WO-20` chunk gate in spec-only mode. Chose option 3 (frozen boundary contracts
+  satisfy the gate). Done 2026-08-25.
 - `WO-21` multi-document design suite. Shipped 2026-08-23. Phase 0 now produces
   six documents; `design_suite_chl.md` and `design_suite_check.py` are new in the
-  bundle. Type 0 corrected the specification in session — read the done file's
-  header before assuming the work order below it is current.
+  bundle.
+- `WO-22` multiedit full CLI. Done 2026-08-30. `mv/cp/rm/mkdir`, `grep/hash/wc`,
+  conditional routing.
+- `batch-read-write-helper` — built as `skill/references/multiedit.py`.
+- `oneshot-wash-primary` — one-shot is now default, multi-pass available via flag.
 
-**To consider (8)** — five added 2026-08-23/24 from Type 0 direction
+**To consider (9)** — five added 2026-08-23/24 from Type 0 direction
 
 - **Brownfield adoption.** Running taskdagger against a codebase that already
   exists. The largest of these and the one that unlocks dogfooding: extracted
@@ -103,31 +119,18 @@ flight.
 - **Modularity principle + a tracked file index.** The modularity half largely
   restates existing doctrine less precisely; the index half is new, and is the
   bridge between greenfield and brownfield.
-- **A batch read/write helper.** Both halves already work as one-call idioms; what
-  is missing is atomicity, dry-run, drift detection and failure reporting. The
-  strong version consumes the work-order Files table directly — hashes, ranges,
-  anchors — which makes a work order executable rather than hand-read.
-- Cross-session knowledgebase mechanism. Intent settled, mechanism open; the
+- **Cross-session knowledgebase mechanism.** Intent settled, mechanism open; the
   obvious implementation is known to be wrong.
-- A general repo-state convention + workspace setup check. Generalises this
+- **A general repo-state convention + workspace setup check.** Generalises this
   directory beyond taskdagger. Blocked on two cheap decisions — the bucket set,
   and where the convention lives — both expensive to change later.
-- Work orders that cite the spec by section. Now possible because WO-21 gave the
+- **Work orders that cite the spec by section.** Now possible because WO-21 gave the
   spec addressable section numbers; whether it is worth doing turns on a
   worker-autonomy question, not a formatting one.
-
-**Todo (8)** — start here. Suggested order:
-
-1. **WO-01 + WO-02 together** — they overlap at the freeze gate. WO-01 checks the
-   contract as written; WO-02 adds the one check that requires reaching outside
-   it.
-2. **WO-05** before the next real build — it is what makes the *next* corpus
-   readable.
-
-The rest are prioritised in-file. WO-04 (wash interruption) is the remaining P1
-carrying operator direction. WO-20 asks a doctrine question the Dragonglass build
-side-stepped and the completion report flagged: whether `spec-only` mode waives
-the chunk gate.
+- **Prewash redactions.** Redactions from the original wash prompt committed in
+  `799d31c`. Candidates for remerge if the shipped version underperforms.
+- **Rename CLI importable.** `taskdagger-cli.py` has a hyphen, making it
+  unimportable via normal Python import.
 
 ## Where the rest lives
 

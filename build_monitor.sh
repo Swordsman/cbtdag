@@ -28,5 +28,6 @@ fi
 other_pidfile="/tmp/build_monitor_${other_delay}.pid"
 if ! ([ -f "$other_pidfile" ] && kill -0 "$(cat "$other_pidfile")" 2>/dev/null); then
     echo "WARNING: No ${other_delay}s monitor running. Start one with:"
-    echo "  ./taskdagger/build_monitor.sh $DIR $other_delay"
+    echo "  $(dirname "$0")/build_monitor.sh $DIR $other_delay"
 fi
+
