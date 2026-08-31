@@ -8,6 +8,8 @@ One document cannot do this job. A single prose spec carries four different load
 
 This phase is mandatory. Skipping it or rushing it virtually guarantees failure downstream. An hour of thorough design saves weeks or months of debugging, rework, and abandoned projects.
 
+**Design documents the territory, not just the path through it.** Implementation is the positive space — what gets built. The design suite covers both the positive space (what is built and why) and the negative space (what was considered and rejected, and why). It also captures the journey: the originating motivations, the factors weighed, the ground covered to reach each decision. YAGNI governs what gets built, not what gets considered or recorded. A rejected alternative costs nothing in the implementation, but an unrecorded rejection costs a full re-derivation every time the same idea is re-proposed — and it will be, because nothing in the record says it was already evaluated.
+
 ## Role
 
 This phase requires a Type 1 (user-facing) AI. The AI talks through the entire project with the user. The harness doesn't matter — this conversation can happen in any AI system, and the output (text files on disk) is portable to any other system for subsequent phases.
@@ -128,7 +130,7 @@ Every architectural and functional decision. The document that gets used to buil
 - **Self-contained**: a cold reader with no context from any conversation can build the system from this document alone
 - Cross-references use section numbers (§3.2, §4.4)
 - Forward references permitted but marked
-- Every decision stated, not implied — if two options existed and one was chosen, the spec says which and why
+- Every decision stated, not implied — if options existed, the spec names them, says which was chosen and why, and says what was rejected and why. The rejected alternatives are part of the design: they prevent re-derivation and they document the boundaries of the chosen approach
 - No stale text — after any architectural change, grep for text assuming the old model and fix it in the same pass
 - Mechanism descriptions precise enough that two independent implementers would build compatible systems
 - Subsection numbering correct and consistent throughout
