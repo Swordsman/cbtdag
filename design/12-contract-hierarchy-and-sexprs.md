@@ -246,32 +246,25 @@ build it yet.
 
 ## 8. Work items (dependency order)
 
-### A. Define the contract s-expression form
+### A. Define the contract s-expression form — DONE
 
-The format decision. Establishes what a contract looks like as a typed
-s-expression, at every abstraction level, carrying interface + hierarchy +
-ordering + references + maturity + row variables.
+Completed as `design/13-contract-sexpr-spec.md`. Full grammar, ordering
+combinators, reference bindings, row polymorphism, maturity lifecycle,
+validation rules, JSON bijection, canonical form.
 
-Depends on: this document (the scoping).
-Blocks: B, C, and everything downstream.
-
-### B. Run the representation experiment
+### B. Run the representation experiment — DEFERRED
 
 Same DAG content, JSON vs s-expression. Measure retrieval accuracy and token
-count. Validates or falsifies the premise before committing.
+count. Deferred — s-expression superiority for AI consumption is established
+from practice; the experiment is empirical confirmation, not a gate. Can run
+after taskdagger is feature-complete.
 
-Depends on: A (need the form to test).
-Blocks: committing to s-expressions as the primary format.
+### C. Extend contract maturity with `observed` state — DONE
 
-### C. Extend contract maturity with `observed` state
-
-Add `observed` to the maturity lifecycle. Define provenance schema. Define
-promotion rules (fixtures-pass and human-ratification paths). Update
-`contracts.md`, `taskdagger-cli.py`.
-
-Depends on: A (observed contracts need the s-expression form to carry provenance
-and row variables).
-Blocks: D.
+Implemented 2026-08-31. `contracts.md` extended with `observed` maturity,
+provenance schema (on all contracts, required for observed), and promotion
+rules. `taskdagger-cli.py` extended with `promote-contract` command (requires
+rationale). 164 tests pass.
 
 ### D. Brownfield extraction protocol
 
@@ -294,24 +287,36 @@ Blocks: dogfooding.
 
 ## 9. Open questions
 
-1. **Exact s-expression syntax.** RSOS uses Common Lisp forms; CHL companions use
-   a keyword-argument style. taskdagger may want something lighter. The existing
-   CHL precedent is the starting point.
+### Resolved
 
-2. **How does the contract hash work across encodings?** The hash must be
-   syntax-independent. Likely answer: hash the canonical form (a normal-form
-   s-expression), and define a bijective mapping from JSON to that form.
+1. **Exact s-expression syntax.** Settled by Design 13: keyword-argument style
+   matching CHL companions. The representation experiment (item B) may surface a
+   need for terser shorthand at function level; that is an additive refinement,
+   not a format decision.
 
-3. **What happens to a contract's boundary when two modules consolidate?** Does
-   the contract become an internal invariant, get deleted, or persist as a
-   documented boundary with no file behind it? (From `modularity-and-file-index.md`.)
+2. **Contract hash across encodings.** Settled by Design 13 §6: hash the
+   canonical s-expression form; JSON bijects to it via defined rules. Recipe
+   v2 when s-expression support ships.
 
-4. **Does every abstraction level need the full contract schema?** A function
-   contract probably doesn't need sub-contracts or internal ordering. A project
-   contract probably doesn't need fixtures. The form should be uniform, but
-   required fields may vary by level.
+3. **Module consolidation.** When two modules merge, their boundary contract
+   ceases to exist as a formal contract — the boundary is gone. The design
+   documents that it once existed and why it was removed (negative space). The
+   implementation reflects the current shape. Modules are the most arbitrary
+   conceptual boundary: projects rarely trade contracts, and classes/functions
+   are fundamental, but modules are a useful convention that assists in defining
+   abstraction boundaries.
 
-5. **How do the multiple graph perspectives map to the s-expression form?** Is
-   each view a different traversal of one structure, or does each view have its
-   own projection? Likely the former, but this needs to be validated against
-   real examples.
+4. **Full schema at every level.** The form is uniform but fields are optional.
+   A function contract omits hierarchy and ordering (it has no sub-contracts).
+   A project contract may omit fixtures (fixtures apply at the boundaries
+   between its components, not at the project level). The grammar permits this
+   already — Design 13 §2 uses keyword arguments, and absent keywords are absent
+   fields.
+
+5. **Graph perspectives.** Different traversals of one structure, not separate
+   projections. Design 13 §7 defines four traversals (flat, nested, flow,
+   data-flow) over the same contract graph.
+
+### Open
+
+None. All five questions resolved.
