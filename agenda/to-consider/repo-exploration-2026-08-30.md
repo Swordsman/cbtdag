@@ -4,6 +4,16 @@
 **Commit:** `3db6eec` on `claude/repo-exploration-assessment-l0diqk`
 **Packager status:** `check passed` (26 files, 391 KiB)
 
+> **Staleness note (2026-08-31).** Findings 3A, 3B (year typos), 3C, 3E, 3F,
+> and 3G were fixed in the same session that produced this document. The hashes
+> and line numbers below reflect the pre-fix state. Current hashes:
+> `agenda/README.md` `f3aeb5a8e7c0`, `CLAUDE.md` `ed2315eed837`,
+> `build_digest.sh` `0e27a5de0281`, `build_monitor.sh` `f4150ba0546f`,
+> `WO-02` `e13fd946d4cd`, `WO-07` `ee2a1a8734df`, `WO-19` `43e5a3a9511b`,
+> `multiedit.py` `51e1fd04009a` (empty-file + permission fix added).
+> Findings 3D (design/08 action items) and 3G (no dependency manifest) remain
+> open. Section 4 (to-consider items) and sections 5–8 are still current.
+
 ---
 
 ## 1. What taskdagger is
@@ -56,9 +66,9 @@ All 22 work orders (WO-01 through WO-22) plus `batch-read-write-helper` and
 
 ## 3. Inconsistencies found
 
-### 3A. `agenda/README.md` is stale — the primary inconsistency
+### 3A. `agenda/README.md` was stale — **FIXED**
 
-**File:** `agenda/README.md` (hash `a61a856cc0bf`)
+**File:** `agenda/README.md` (was `a61a856cc0bf`, now `f3aeb5a8e7c0`)
 
 The README claims three states that no longer match the filesystem:
 
@@ -89,7 +99,7 @@ Both are now in `done/`.
 CLAUDE.md) will see 8 todo items that are already complete, 1 blocked item that is
 done, and will miss 12 done items. It may redo work.
 
-### 3B. Done items with missing or inconsistent metadata
+### 3B. Done items with missing or inconsistent metadata — year typos **FIXED**
 
 **15 of 24 `done/` files lack a `**Status:**` line.** The agenda protocol
 (rule 4) says done files record the outcome. All 24 do record outcomes somewhere
@@ -104,9 +114,9 @@ them.
 - `WO-07-test-path-allocation.md` line 3: `**Status:** Done — 2025-08-25`
 - `WO-19-session-handoff-policy.md` line 3: `**Status:** Done — 2025-08-25`
 
-### 3C. CLAUDE.md broken sentence
+### 3C. CLAUDE.md broken sentence — **FIXED**
 
-**File:** `CLAUDE.md` (hash `aa3180834eb0`), lines 465–467
+**File:** `CLAUDE.md` (was `aa3180834eb0`, now `ed2315eed837`)
 
 ```
 published at <https://swordsman.github.io/taskdagger/>. The `SENTINEL` / base64 validation in the packager is
@@ -142,9 +152,9 @@ These action items target the *seed's* SKILL.md, not taskdagger's. They may be
 obsolete if the seed's role has been settled — but that judgment is Type 0's, not
 mine.
 
-### 3E. `build_digest.sh` — unguarded external command
+### 3E. `build_digest.sh` — unguarded external command — **FIXED**
 
-**File:** `build_digest.sh` (hash `bb7e506a599c`), lines 29–31
+**File:** `build_digest.sh` (was `bb7e506a599c`, now `0e27a5de0281`)
 
 ```bash
 echo "$batch" | ds -m flash --persist off \
@@ -156,9 +166,9 @@ echo "$batch" | ds -m flash --persist off \
 The script runs under `set -euo pipefail` so a missing `ds` will crash it with a
 command-not-found error, which is visible but not helpful.
 
-### 3F. `build_monitor.sh` — misleading path in user-facing message
+### 3F. `build_monitor.sh` — misleading path in user-facing message — **FIXED**
 
-**File:** `build_monitor.sh` (hash `b0488b012ba5`), line 31
+**File:** `build_monitor.sh` (was `b0488b012ba5`, now `f4150ba0546f`)
 
 ```bash
 echo "  ./taskdagger/build_monitor.sh $DIR $other_delay"
@@ -171,13 +181,13 @@ correct only if the script were invoked from a parent directory containing a
 `"$(dirname "$0")/build_check.sh"` correctly — it's only the user-facing hint
 that's wrong.
 
-### 3G. No dependency manifest and no pytest
+### 3G. No dependency manifest and no pytest — pytest note **FIXED** in CLAUDE.md
 
 The repo has no `requirements.txt`, `pyproject.toml`, or `setup.py`. The test
 suite (`tests/`) requires pytest, but `python3 -m pytest` fails in a fresh
 environment with `No module named pytest`. Any session that needs to run tests
-must `pip install pytest` first. CLAUDE.md's "Tests" section (line ~530) says
-`python3 -m pytest tests/` without mentioning this prerequisite.
+must `pip install pytest` first. CLAUDE.md's Tests section now documents this.
+The dependency manifest gap remains — no `requirements.txt` or equivalent.
 
 ---
 

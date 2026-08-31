@@ -693,7 +693,9 @@ file is one block, making any unique string a valid marker.
 
 ## Tests
 
+pytest is required but not bundled. In a fresh environment:
 ```
+pip install pytest
 python3 -m pytest tests/
 ```
 
