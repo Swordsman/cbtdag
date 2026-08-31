@@ -347,10 +347,16 @@ class MultiEdit:
 
 def _atomic_write(path: str, body: str) -> None:
     directory = os.path.dirname(os.path.abspath(path))
+    try:
+        orig_mode = os.stat(path).st_mode
+    except OSError:
+        orig_mode = None
     fd, tmp = tempfile.mkstemp(dir=directory, suffix=".multiedit")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(body)
+        if orig_mode is not None:
+            os.chmod(tmp, orig_mode)
         os.replace(tmp, path)
     except BaseException:
         if os.path.exists(tmp):

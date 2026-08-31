@@ -738,6 +738,28 @@ def test_apply_clears_pending(tmp_path):
     assert result == {}
 
 
+def test_atomic_write_preserves_permissions(tmp_path):
+    f = tmp_path / "exec.sh"
+    f.write_text("#!/bin/sh\necho hello\n")
+    f.chmod(0o755)
+    m = MultiEdit(granularity=10)
+    m.read(str(f))
+    m.edit(0, 0, start="echo hello", text="echo world")
+    m.apply()
+    assert f.stat().st_mode & 0o777 == 0o755
+    assert "echo world" in f.read_text()
+
+
+def test_atomic_write_new_file_gets_default_perms(tmp_path):
+    f = tmp_path / "new.txt"
+    f.write_text("")
+    m = MultiEdit(granularity=10)
+    m.read(str(f))
+    m.edit(0, 0, start="", text="content\n")
+    m.apply()
+    assert f.read_text() == "content\n"
+
+
 # ---------------------------------------------------- sys.modules fix
 
 
