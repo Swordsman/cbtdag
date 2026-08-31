@@ -454,6 +454,108 @@ decomposition (step 4) terminates at observed contracts the same way it
 terminates at prior-art matches — the existing implementation satisfies the
 contract, modulo the uncertainty that `observed` carries.
 
+### Extraction protocol
+
+This is the mechanical procedure. The principles above govern it.
+
+**Step 1 — Survey the substrate.** Before proposing boundaries, understand what
+exists at the level needed to identify where the new work meets the old code.
+For each module or component the new work will touch: what files comprise it,
+what its external interface looks like (exports, public API, data shapes), and
+what depends on it. This is not a full codebase index — it is the minimum survey
+that makes boundary identification possible. If a file index exists (see
+`modularity-and-file-index.md`), start from it; otherwise construct the relevant
+slice.
+
+**Step 2 — Propose boundaries.** Given the user's description of the new work,
+identify which boundaries the new work will cross. A boundary is where new code
+will call existing code, or where existing code will need to call new code, or
+where new code will read or write data that existing code also touches.
+
+Present the boundary set to the user with:
+- The module or file on each side of the boundary
+- What the new work needs from or provides to the existing code at this point
+- Why this is a boundary (what crosses it)
+
+Calibrate the explanation to the user's level (see step 1's calibration
+principle). The user confirms, corrects, or extends the boundary set.
+
+**Step 3 — Extract observed contracts.** For each confirmed boundary, read the
+relevant source code and write an observed contract capturing four structures:
+
+- **Interface.** The typed boundary — function signatures, data shapes,
+  behavioral guarantees visible at this seam. Use row polymorphism: describe
+  only the fields the new work touches. The row variable ρ covers everything
+  else. A function that takes a config dict with 30 keys, of which the new
+  work uses 3, gets a contract typing those 3 keys plus ρ.
+
+- **Hierarchy.** If the boundary module contains sub-components the new work
+  needs to know about (not all of them — only the ones relevant to the
+  boundary), name them.
+
+- **Ordering.** If the boundary involves a sequence of operations, capture
+  the execution order as `(seq ...)` / `(par ...)` combinators. This is where
+  most information is lost in casual extraction — "this module does open,
+  write, close" is not the same as "this module does open then write then
+  close." Get the order right.
+
+- **References.** If state transfers across the boundary (a handle returned
+  by one call used as input to the next, a shared data structure, a config
+  object passed through), capture the bindings as `(bind (from ...) (to ...))`.
+
+Every observed contract carries mandatory provenance:
+```
+(provenance
+  :source-file "path/to/file.py"
+  :source-commit "abc123"
+  :extracted-by agent
+  :extracted-at "2026-08-31T12:00:00Z"
+  :method static-analysis)
+```
+
+See `contracts.md` for the provenance schema and `design/13-contract-sexpr-spec.md`
+§2 for the s-expression grammar.
+
+**Step 4 — Validate.** For each observed contract, check:
+- Does it describe everything the new work needs from this boundary? If a field
+  or operation is missing, extraction is incomplete.
+- Does it contradict what the code actually does? At this stage the contract is
+  descriptive — if it contradicts the code, the contract is wrong, not the code.
+- Is the ordering complete? If the boundary involves sequenced operations, are
+  they all captured in the right order?
+- Are the references complete? If state transfers across the boundary, are all
+  the bindings captured?
+
+If a contradiction is found between the observed behavior and what the user
+expects, that is a finding — document it in the design suite. It may be a bug,
+or it may be intended behavior the user forgot about. Either way it shapes the
+new work.
+
+**Step 5 — Integrate with the design suite.** The observed contracts are now
+inputs to the normal Phase 0 process. Write the design suite for the new work
+(mission, spec, scenarios, walkthrough, CHL companions, package) using the
+observed contracts as the substrate the new work builds on.
+
+In the design spec, observed contracts appear in the dependencies/prior-art
+section — they are what already exists. In recursive decomposition (step 4 of
+the main protocol), an observed contract is a terminal node: the existing
+implementation satisfies it, so no further decomposition is needed.
+
+In the DAG, leaf dependencies resolve to observed contracts instead of to tasks.
+An observed contract in a DAG means "this already exists and works; build
+against it."
+
+**Step 6 — Completion.** Extraction is complete when:
+- Every field the new work references in existing code has a typed contract
+- Every operation sequence the new work depends on is captured in ordering
+- Every state transfer across a boundary is captured in references
+- Every observed contract carries provenance
+- The user has confirmed the boundary set
+
+After extraction, proceed with the rest of Phase 0 for the new work. The
+observed contracts may later be promoted to frozen via `promote-contract`
+(see `contracts.md`) as understanding solidifies.
+
 ## The two rules
 
 **Rule 1: Zero semantic loss.** Every decision made during the conversation must be present in the suite — primarily in the spec. No detail discussed and agreed upon may be omitted or summarised away. This applies suite-wide.

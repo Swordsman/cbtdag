@@ -266,13 +266,13 @@ provenance schema (on all contracts, required for observed), and promotion
 rules. `taskdagger-cli.py` extended with `promote-contract` command (requires
 rationale). 164 tests pass.
 
-### D. Brownfield extraction protocol
+### D. Brownfield extraction protocol — DONE
 
-Define what "extract observed contracts at the boundary" means mechanically.
-Integrate with Phase 0 for existing codebases. Connect to the file index.
-
-Depends on: C (extraction produces observed contracts).
-Blocks: dogfooding.
+Implemented 2026-08-31 in `skill/references/design_phase.md` brownfield
+section. Six-step mechanical protocol: survey substrate, propose boundaries
+(AI proposes, user confirms), extract observed contracts with all four
+structures and provenance, validate, integrate with Phase 0, completion
+criteria. Connected to file index via step 1.
 
 ### Not yet
 
