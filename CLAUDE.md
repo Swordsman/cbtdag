@@ -502,6 +502,64 @@ batch succeed together or none write.
 **Full cost model with computed proof:** `references/tool_call_economics.md`
 **Brief reference:** `references/tool_call_discipline.md`
 
+### Quick reference: common patterns
+
+**Read one file** (whole-file granularity — one block, any unique string is a marker):
+```
+python3 skill/references/multiedit.py read --granularity 10000 path/to/file.md
+```
+
+**Read several files at once** (saves N−1 round trips vs. reading individually):
+```
+python3 skill/references/multiedit.py read --granularity 10 file1.md file2.md file3.md
+```
+
+**Replace a section between two headings:**
+```
+python3 skill/references/multiedit.py edit --granularity 10000 doc.md <<'JSON'
+[{"block": 0, "start": "## Old Section\n", "end": "## Next Section",
+  "text": "## New Section\n\nNew content.\n\n## Next Section", "mode": "consume"}]
+JSON
+```
+
+**Replace a single line** (include the newline in the marker for precision):
+```
+python3 skill/references/multiedit.py edit --granularity 10000 file.py <<'JSON'
+[{"block": 0, "start": "old_value = 42\n", "text": "old_value = 99\n"}]
+JSON
+```
+
+**Delete a line:**
+```
+python3 skill/references/multiedit.py edit --granularity 10000 file.py <<'JSON'
+[{"block": 0, "start": "remove_this_line\n", "text": ""}]
+JSON
+```
+
+**Edit multiple files in one call:**
+```
+python3 skill/references/multiedit.py edit --granularity 10000 a.md b.md <<'JSON'
+[{"file": 0, "block": 0, "start": "old in a", "text": "new in a"},
+ {"file": 1, "block": 0, "start": "old in b", "text": "new in b"}]
+JSON
+```
+
+**Write content to an empty file** (use `start: ""` — the empty string matches
+once in an empty block):
+```
+python3 skill/references/multiedit.py edit --granularity 10000 new_file.md <<'JSON'
+[{"block": 0, "start": "", "text": "# New Document\n\nContent here.\n"}]
+JSON
+```
+
+**Conditional edit** (only apply if a string is/isn't present in the block):
+```
+python3 skill/references/multiedit.py edit --granularity 10000 config.md <<'JSON'
+[{"block": 0, "start": "enabled = false\n", "text": "enabled = true\n",
+  "if_contains": "enabled = false"}]
+JSON
+```
+
 ### Reading files
 
 One Bash call, prints block-addressed content with `idx:subidx` headers:

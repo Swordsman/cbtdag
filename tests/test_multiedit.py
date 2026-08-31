@@ -605,7 +605,141 @@ def test_cli_wc(tree):
     assert "3" in r.stdout
 
 
+# --------------------------------------------------------- empty files
+
+def test_empty_file_produces_a_block(tmp_path):
+    f = tmp_path / "empty.txt"
+    f.write_text("")
+    m = MultiEdit(granularity=10)
+    m.read(str(f))
+    assert (0, 0) in m.blocks
+    b = m.blocks[(0, 0)]
+    assert b.char_start == 0 and b.char_end == 0
+
+
+def test_empty_file_edit_with_empty_start_marker(tmp_path):
+    f = tmp_path / "empty.txt"
+    f.write_text("")
+    m = MultiEdit(granularity=10)
+    m.read(str(f))
+    m.edit(0, 0, start="", text="new content\n")
+    m.apply()
+    assert f.read_text() == "new content\n"
+
+
+def test_cli_edit_empty_file(tmp_path):
+    f = tmp_path / "empty.txt"
+    f.write_text("")
+    spec = json.dumps([{"block": 0, "start": "", "text": "hello\n"}])
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "edit", "--granularity", "10", str(f)],
+        input=spec, capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    assert f.read_text() == "hello\n"
+
+
+def test_empty_file_read_output_shows_block(tmp_path):
+    f = tmp_path / "empty.txt"
+    f.write_text("")
+    m = MultiEdit(granularity=10)
+    out = m.read(str(f))
+    assert "|subidx:0|" in out
+    assert "count:0" in out
+
+
+# -------------------------------------------------------- Python API workflow
+
+def test_python_api_full_workflow(tmp_path):
+    """Read, edit, apply, verify — the complete Python API path."""
+    f = tmp_path / "doc.md"
+    f.write_text("# Title\n\nParagraph one.\n\nParagraph two.\n")
+    m = MultiEdit(granularity=10)
+    m.read(str(f))
+    m.edit(0, 0, start="Paragraph one.", text="Replaced paragraph.")
+    result = m.apply()
+    assert result == {str(f): 1}
+    assert "Replaced paragraph." in f.read_text()
+    assert "Paragraph one." not in f.read_text()
+
+
+def test_sequential_read_edit_apply_cycles(tmp_path):
+    """Two apply() cycles with a re-read in between."""
+    f = tmp_path / "seq.txt"
+    f.write_text("aaa\nbbb\nccc\n")
+    m = MultiEdit(granularity=10)
+    m.read(str(f))
+    m.edit(0, 0, start="bbb", text="BBB")
+    m.apply()
+    assert "BBB" in f.read_text()
+    m.read(str(f))
+    m.edit(0, 0, start="BBB", text="XXX")
+    m.apply()
+    assert "XXX" in f.read_text()
+    assert "BBB" not in f.read_text()
+
+
+def test_unicode_round_trip(tmp_path):
+    f = tmp_path / "uni.txt"
+    content = "日本語\nrésumé\n🎉 emoji line\n"
+    f.write_text(content, encoding="utf-8")
+    m = MultiEdit(granularity=10)
+    m.read(str(f))
+    m.edit(0, 0, start="résumé", text="café")
+    m.apply()
+    text = f.read_text(encoding="utf-8")
+    assert "café" in text
+    assert "日本語" in text
+    assert "🎉" in text
+
+
+def test_deletion_via_empty_text(tmp_path):
+    f = tmp_path / "del.txt"
+    f.write_text("keep\nremove this\nkeep too\n")
+    m = MultiEdit(granularity=10)
+    m.read(str(f))
+    m.edit(0, 0, start="remove this\n", text="")
+    m.apply()
+    assert f.read_text() == "keep\nkeep too\n"
+
+
+def test_whole_file_granularity_single_block(tmp_path):
+    f = tmp_path / "big.txt"
+    f.write_text("\n".join(f"line {i}" for i in range(100)) + "\n")
+    m = MultiEdit(granularity=10000)
+    m.read(str(f))
+    assert len([k for k in m.blocks if k[0] == 0]) == 1
+    m.edit(0, 0, start="line 50", text="REPLACED")
+    m.apply()
+    assert "REPLACED" in f.read_text()
+
+
+def test_cli_read_subprocess(tree):
+    a, _ = tree
+    r = subprocess.run(
+        [sys.executable, MULTIEDIT, "read", "--granularity", "10", str(a)],
+        capture_output=True, text=True,
+    )
+    assert r.returncode == 0
+    assert "|multiread|done|" in r.stdout
+    assert "|file:a.txt|" in r.stdout
+    assert "line 01" in r.stdout
+
+
+def test_apply_clears_pending(tmp_path):
+    f = tmp_path / "clear.txt"
+    f.write_text("aaa\nbbb\n")
+    m = MultiEdit(granularity=10)
+    m.read(str(f))
+    m.edit(0, 0, start="aaa", text="AAA")
+    m.apply()
+    assert len(m.pending) == 0
+    result = m.apply()
+    assert result == {}
+
+
 # ---------------------------------------------------- sys.modules fix
+
 
 def test_import_without_sys_modules_hack():
     """NamedTuple version must not require sys.modules pre-registration."""

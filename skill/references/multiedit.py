@@ -222,6 +222,14 @@ class MultiEdit:
             )
 
             offset = 0
+            if not lines:
+                self.blocks[(idx, 0)] = _Block(
+                    idx=idx, subidx=0, path=path,
+                    start_line=1, end_line=0,
+                    char_start=0, char_end=0,
+                )
+                out.append(f"{s}|idx:{idx}|subidx:0|lines:1-->0|{s}")
+                out.append("")
             for subidx, first in enumerate(range(0, len(lines), self.granularity)):
                 chunk = lines[first:first + self.granularity]
                 char_start = offset
