@@ -84,6 +84,15 @@ This connects:
 The design question: how does taskdagger's lifecycle automatically produce and
 maintain this artifact? Not a one-off compression — a durable maintained output.
 
+**Important context from Type 0.** Taskdagger has been used across ~100 projects
+over approximately a year in earlier incarnations (tdag, cbtdag). v2.0 is
+substantially enhanced with untested features. The dogfood is testing the new
+features, not the concept — expect something to break.
+
+**This session also shipped:** multiedit auto-create on edit (missing files and
+parent dirs created automatically, warning on stdout not stderr). Bundle rebuilt.
+72 tests pass. PR #21 carries both this handoff and the multiedit fix.
+
 Compression techniques mentioned (evaluate during design):
 - Structured progressive disclosure (load what phase needs, nothing else)
 - Caveman compression / Minimal-Simplified-Chinese-RoundTrip-Semantic-Distillation
