@@ -18,9 +18,22 @@ json/entry/version/help), `generate_entries.hy` skeleton generator, 18
 `__init__.hy` directory files, 139 skeleton entries. Staleness checker works:
 `hy .tdagger/manifest/__init__.hy status` reports all 139 entries.
 
-**Entries are stubs.** All 139 have correct identity (hash, type, lines) but
-TODO summaries, empty connections, empty tags. One exemplar entry exists:
-`skill/references/taskd_ZXhlY3V0b3IubWQ.hy` (executor.md) with full schema.
+**15 entries populated** (as of 2026-09-01) with full content: structure index,
+connections with binding rationale, invariants, tags, notes. Written only from
+files whose full text was in context — no summaries from memory.
+
+Populated entries:
+- `CLAUDE.md`
+- `agenda/to-consider/knowledgebase-mechanism.md`
+- `agenda/to-consider/modularity-and-file-index.md`
+- `agenda/to-consider/repo-state-convention.md`
+- `skill/README.md`, `skill/contributing.md`, `skill/resilience.md`
+- `skill/references/executor.md` (exemplar), `executor_impl.md`,
+  `design_suite_chl.md`, `parallelism.md`, `build_briefing.md`,
+  `worker_autonomy.md`, `drone_execution.md`, `dependency_analysis.md`,
+  `distributed_execution.md`, `aar.md`
+
+**124 entries remain as skeletons** with TODO summaries, empty connections.
 
 ## Remaining
 
