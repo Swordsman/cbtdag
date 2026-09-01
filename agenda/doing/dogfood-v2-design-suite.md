@@ -1,5 +1,7 @@
 # Dogfood taskdagger v2 on itself — Phase 0 design suite
 
+**Claimed:** 2026-09-01 by session claude/dogfood-investigation-7f5uej
+
 **Priority:** P1
 **Created:** 2026-08-31
 **Source:** Type 0 direction, this session
@@ -89,13 +91,20 @@ over approximately a year in earlier incarnations (tdag, cbtdag). v2.0 is
 substantially enhanced with untested features. The dogfood is testing the new
 features, not the concept — expect something to break.
 
-**This session also shipped:** multiedit auto-create on edit (missing files and
-parent dirs created automatically, warning on stdout not stderr). Bundle rebuilt.
-72 tests pass. PR #21 carries both this handoff and the multiedit fix.
+**2026-09-01 session also built:** the `.tdagger/manifest/` system (see
+`agenda/doing/manifest-system.md`). This was a detour from the dogfood — Type 0
+identified the need during the substrate survey and prioritized it immediately.
+The manifest is now infrastructure for the dogfood itself.
+
+**Dogfood progress as of 2026-09-01:**
+- Substrate survey: complete (all components documented)
+- Boundary identification: 9 boundaries proposed (B1-B9)
+- Contract extraction: not started (next step)
+- The brownfield protocol resumes at step 3 (extract observed contracts at
+  boundaries the new work touches)
 
 Compression techniques mentioned (evaluate during design):
 - Structured progressive disclosure (load what phase needs, nothing else)
-- Caveman compression / Minimal-Simplified-Chinese-RoundTrip-Semantic-Distillation
 - The counter-argument: plain English at high density survives human audit;
   exotic compression doesn't. The real lever may be *less content loaded* not
   *same content compressed*. Resolve during design.
