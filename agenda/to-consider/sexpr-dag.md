@@ -70,7 +70,14 @@ principle applied to the data layer rather than the documentation layer. JSON is
 the human-convenience format here; prose is the human-convenience format there.
 Decide the principle once rather than these two separately.
 
-## Outcome — 2026-08-31
+## Outcome — 2026-08-31 (design questions only)
+
+**Moved back from `done/` 2026-09-01.** The design questions were resolved by
+design/13, but the implementation (CLI migration, DAG format, representation
+experiment) is all unbuilt. Filing a specified-but-unimplemented item as done
+means it disappears from every future session's view. The questions graduating
+does not make the work done.
+
 
 **Resolved.** Full s-expression grammar, JSON bijection, canonical form, and
 validation rules specified in `design/13-contract-sexpr-spec.md`. The cautions
