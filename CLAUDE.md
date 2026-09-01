@@ -163,13 +163,24 @@ performance, are the problem.
    itself as a defect, it arrives disguised as an ordinary decision, and by the
    time its cost is visible the session has already been spent. Rules 1–6 name
    the conflicts found so far. **This rule is how the next one gets found.**
-8. **Every correction ends in a safeguard.** When an error, mistake or failure is
-   recognized and corrected, the correction is half the work. Name the failure
-   mode, then vaccinate the next session against it — a rule here, a note in the
-   doc that governs it, or a proposed hook. Repairing only the instance leaves
-   the mode live and gives the next session no way to know it was ever hit.
-   Prefer a mechanical safeguard where one is available: a hook enforces, while a
-   written rule routes through the same judgment that just failed.
+8. **Every correction ends in a safeguard.** When a failure happens, everything
+   else gets shelved until you understand what caused it. Not what went wrong —
+   what caused it, with proof, not assumptions or hunches. Then fix it, test the
+   fix, verify the fix didn't create new problems. Then the hard part: figure out
+   what cognitive or behavioral error allowed the failure to happen. This is not
+   "fix the bug" — this is "fix your thinking." A code fix repairs one instance;
+   catching a bad habit or a thinking bias prevents a thousand instances. Fixing
+   even one of those is worth a million bugfixes of code.
+
+   **Then persist the guardrail to disk.** A rule here, a note in the doc that
+   governs it, a test, a hook. Not in your reasoning, not in conversation
+   context — on disk, in a file that survives compaction. Context gets compressed
+   and the lesson evaporates; the next session walks into the same wall with no
+   memory that anyone was ever here. Repairing only the instance leaves the mode
+   live. Persisting only to context leaves the safeguard ephemeral. Both are half
+   the work. Prefer a mechanical safeguard where one is available: a test catches,
+   a hook enforces, while a written rule routes through the same judgment that
+   just failed.
 9. **Inference is for what cannot be computed.** Where the work is deterministic
    — a consistency check, a count, a lookup, a mechanical transform, a sweep for
    a known pattern — write the script and run it rather than reading and judging
