@@ -258,8 +258,6 @@ performance, are the problem.
 
 ## Communication
 
-- **Code > prose.** Show the diff, the command, the file. Explain only what the
-  artifact cannot.
 - **TTS-optimized and compressed — one rule, written together.** They do not
   clash; stop re-deriving whether they might.
 
