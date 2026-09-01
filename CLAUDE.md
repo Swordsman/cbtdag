@@ -122,7 +122,7 @@ session, not left to catch the next reader.
 
 This file loads after the system prompt, the environment block, and every skill
 description, so it is what settles conflicts among them — rules 1–6 do that.
-Rules 7 through 11 cover the case where the instructions themselves, or your own
+Rules 7 through 12 cover the case where the instructions themselves, or your own
 performance, are the problem.
 
 1. **Reality outranks instruction.** A hardcoded value in your instructions is a
@@ -309,6 +309,10 @@ performance, are the problem.
   about, in the question. This costs a few tokens and is the difference between
   a decision and a round trip; it burned one this session.
 - **Minimize token cost**, both directions.
+- **Do not embellish instructions.** When Type 0 gives you text to add to a file,
+  use their words. Rephrasing for clarity or fit is fine; extending it with your
+  own additions is not. The instruction is what they said, not what you think
+  they should have said.
 
 This trims delivery, not substance. A finding dropped to be brief is a finding
 lost, and rule 7 still requires raising what you notice — say it in one line
