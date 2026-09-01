@@ -1,5 +1,7 @@
 # Dogfood taskdagger v2 on itself — Phase 0 design suite
 
+**Claimed:** 2026-09-01 by session claude/dogfood-investigation-7f5uej
+
 **Priority:** P1
 **Created:** 2026-08-31
 **Source:** Type 0 direction, this session
