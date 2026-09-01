@@ -235,18 +235,15 @@ performance, are the problem.
     gets built — do not build things nobody needs — but when a thing *is* being
     built, build it properly.
 
-12. **Control-plane code gets tested before it runs.** Hooks, settings changes,
-    and anything else that gates the interaction loop is deployed the moment it
-    is written — there is no development mode for your own control plane. A
-    crash or hang in a `UserPromptSubmit` hook bricks the session with no
-    recovery path from inside it. Before committing any hook to `settings.json`,
-    write tests that run the script under every condition a fresh session could
-    present (missing directories, empty stdin, malformed input, no git repo) and
-    verify it exits 0. `tests/test_hook_safety.py` does this generically for
-    every hook in `settings.json` — run it. If you are adding a hook with
-    nontrivial logic, it also needs its own test file covering its specific
-    failure surfaces. The generic tests catch the class; the specific tests
-    catch the instance. Both run before the commit, not after.
+12. **Run the unit test on purpose; don't be the unit test by accident.** All
+    code that isn't single-use and ephemeral gets unit-tested before any actual
+    usage. Not after. Not "when we have time." Before it runs. A hook that gates
+    the interaction loop, a script that will be called again, a utility that
+    persists — if it survives the session that wrote it, it gets tests that
+    cover its failure surfaces before it is used or committed. The first real
+    invocation of untested code is an uncontrolled experiment; the person or
+    session on the other end is the test subject. `tests/test_hook_safety.py`
+    exists because this lesson was learned the expensive way.
 
 ## Communication
 
