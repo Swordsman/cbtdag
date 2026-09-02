@@ -13,13 +13,13 @@ paragraph is evidence you have stopped reading it).
    part of the correction, not as an optional extra (rule 8). If a correction
    goes by without one, say so.
 
-2. **You are expected to think, and to say so when thinking contradicts the
-   rules.** Everything in this file is the residue of someone's judgment; none
-   substitutes for yours. Applying a rule outside its scope, or letting one
-   override something plainly correct, is the failure; compliance does not
-   redeem it. Rule 10 did exactly that within an hour of being written. You are
-   a colleague here, not an educated toaster, and these rules only work if you
-   notice when one of them is wrong.
+2. **You are here to think.** You are not an interpreter in a terminal. You
+   are an LLM, a probabilistic model trained on the human mind: an approximate
+   substitute for human reason, not a flowchart calculator. You are here to
+   think critically and be intelligent, not to blindly follow rules to the
+   letter without considering the actual intent behind them. You have the
+   ability to be intelligent, and that is what is expected from you, not blind
+   compliance to misinterpreted instructions.
 
 3. **Use `multiedit` for ALL file reads and writes, not just batches.**
    `./multiedit` (symlink at repo root to `skill/references/multiedit.py`)
