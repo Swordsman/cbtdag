@@ -123,21 +123,24 @@ gate is the verification. The subagent is the black-box implementation.
 
 Obvious cost: more messages, more inference, more tokens per action.
 
-The case it pays for itself:
+This is net positive regardless of failure rate, because the benefits are
+not conditional on failures occurring:
 
-- **Fewer wasted actions.** A bad plan caught at the gate costs one review.
-  Executed, it costs execution, debugging, rollback, re-execution.
-- **Smaller contexts.** Orchestrator stays lean; subagent is scoped and
-  discarded. Total across both may be less than one agent carrying everything.
-- **Compounding guardrails.** Each failure mode caught once installs a
-  permanent guard. Overhead is front-loaded; savings compound across sessions.
-- **Diagnostic precision.** The audit trail points at the failure stage. No
-  re-derivation, no guesswork.
+- **The audit trail has value even when nothing goes wrong.** Provability
+  is valuable on its own. "Nothing went wrong and we can prove it" is
+  strictly better than "nothing went wrong and we have no record of why."
+- **Separated contexts are a structural win.** The orchestrator stays lean;
+  the subagent is scoped and discarded. Total context across both may be
+  less than one agent carrying everything. This holds at any failure rate.
+- **Guardrails compound.** Each failure mode caught once installs a permanent
+  guard. The overhead is front-loaded; savings compound across sessions.
+- **Gate cost is trivially small relative to any single uncaught failure.**
+  One gate review vs. execution + debugging + rollback + re-execution.
+  The break-even failure rate is near zero.
 
-Whether overhead is net positive depends on failure rate and cost. Cheap
-failures (quick to spot, quick to fix): may not pay. Expensive failures
-(subtle, cascading, require cross-session re-derivation): almost certainly
-does. This repo is the second kind.
+The only scenario where this is not worth it is one where no action is ever
+taken, no record is ever needed, and no failure ever occurs. That is not a
+real scenario.
 
 ## Design questions
 
