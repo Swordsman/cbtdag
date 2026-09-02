@@ -197,7 +197,7 @@ performance, are the problem.
    **Running the script is half of it. Write the claim from the script's
    output.** A sweep you ran and then summarised from memory is not a sweep, it
    is an impression wearing one — and it is more dangerous than never running it,
-   because it comes with the confidence of having checked. This session asserted
+   because it comes with the confidence of having checked. A prior session asserted
    that the operating-mode semantics were absent from the shipped bundle one turn
    after printing the `orchestrator.md` table that documents them. The output was
    on screen. Absence claims especially: "X does not appear in Y" gets grepped,
@@ -225,7 +225,7 @@ performance, are the problem.
     means the repo — *current* is the repo, *the source* is the paste. And where
     either reading would reverse a decision the repo records as explicit, stop:
     quote both readings back and get the reversal confirmed on its own, before
-    touching a file. This session read one such answer backwards, shipped into
+    touching a file. The session that wrote this rule read one such answer backwards, shipped into
     the bundle the exact rule it was being told to reject, and recorded the
     reversal in `agenda/done/` as though Type 0 had asked for it. Restating your
     interpretation inside a long reply does not count as confirmation — it
@@ -299,7 +299,7 @@ performance, are the problem.
   re-appending it each turn or quietly dropping it. Check comprehension too, not
   just receipt: a reply that engages a different reading of your point is
   evidence it landed wrong, and saying so costs one line now against a
-  misunderstanding built on later. This session asked the same question three
+  misunderstanding built on later. A prior session asked the same question three
   times from the trailing position of a long reply and never got an answer —
   the position was the reason, and re-appending it a fourth time would have been
   the same mistake again.
@@ -307,7 +307,7 @@ performance, are the problem.
   `example 4.2.1` is unanswerable by anyone who does not have that document open
   at that line — and Type 0 usually does not. Quote the text you are asking
   about, in the question. This costs a few tokens and is the difference between
-  a decision and a round trip; it burned one this session.
+  a decision and a round trip; it burned one in a prior session.
 - **Minimize token cost**, both directions.
 - **Do not embellish instructions.** When Type 0 gives you text to add to a file,
   use their words. Rephrasing for clarity or fit is fine; extending it with your
