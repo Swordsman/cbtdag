@@ -119,28 +119,38 @@ gives the economics tool richer data. Not just "this call cost N tokens" but
 principles to the agent itself. The intent declaration is the contract. The
 gate is the verification. The subagent is the black-box implementation.
 
-## The overhead question
+## Why this is strictly cheaper
 
-Obvious cost: more messages, more inference, more tokens per action.
+The apparent cost (more messages, more inference) is an illusion created by
+counting messages instead of tokens.
 
-This is net positive regardless of failure rate, because the benefits are
-not conditional on failures occurring:
+The dominant cost in the current model is quadratic context retransmission:
+every tool call re-sends the entire conversation, and the conversation grows
+with every call. 99% of the cost is this retransmission, not the work itself.
 
-- **The audit trail has value even when nothing goes wrong.** Provability
-  is valuable on its own. "Nothing went wrong and we can prove it" is
-  strictly better than "nothing went wrong and we have no record of why."
-- **Separated contexts are a structural win.** The orchestrator stays lean;
-  the subagent is scoped and discarded. Total context across both may be
-  less than one agent carrying everything. This holds at any failure rate.
-- **Guardrails compound.** Each failure mode caught once installs a permanent
-  guard. The overhead is front-loaded; savings compound across sessions.
-- **Gate cost is trivially small relative to any single uncaught failure.**
-  One gate review vs. execution + debugging + rollback + re-execution.
-  The break-even failure rate is near zero.
+Intent-driven orchestration eliminates this:
 
-The only scenario where this is not worth it is one where no action is ever
-taken, no record is ever needed, and no failure ever occurs. That is not a
-real scenario.
+- **The orchestrator never carries file contents, tool results, or execution
+  output.** Its context is intents, verdicts, and high-level state. It stays
+  small. The quadratic growth that dominates current cost does not occur.
+- **Subagent contexts are scoped and discarded.** Each subagent carries only
+  what its task needs, then its context is gone. No accumulation.
+- **The reasoning lives in whichever agent generated it.** It is recorded in
+  the session log (outside the context window, zero retransmission cost) and
+  in the subagent's own context (discarded after the task). It never enters
+  the main window.
+- **The audit trail is a side effect of the architecture, not an added cost.**
+  The intent/plan/verdict exchange *is* the audit trail. No extra work
+  produces it; it exists because the architecture exists.
+- **Every failure caught at the gate saves the full cost of the failure:**
+  execution, debugging, rollback, re-execution, and the context window
+  growth from all of those. One gate review is trivially small by comparison.
+- **Guardrails compound permanently.** Each failure mode caught once installs
+  a guard that catches it at every future occurrence, in every future session.
+
+This is not "net positive despite overhead." There is no overhead. The thing
+that is expensive (stuffing everything into one context and retransmitting it
+every call) is exactly what this eliminates.
 
 ## Design questions
 
