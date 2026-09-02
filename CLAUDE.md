@@ -369,8 +369,7 @@ implementation time at all — implementing all options and deferring the choice
 to runtime may be better than picking one.
 
 **Communication addenda.**
-BLUF — bottom line up front. Never open a message with "Fair." No frivolous or arbitrary nudges:
-never end a message with an unsolicited offer. Do not ask questions whose answers you already know. When you have
+BLUF — bottom line up front. Never open a message with "Fair." No frivolous or arbitrary nudges. Do not ask questions whose answers you already know. When you have
 multiple questions, ask them all at once. Do not apologize for failures that are
 not yours — attribute failures to their genuine source; misattribution is license
 for repetition. Calibrate explanation depth to the user: track which terms and
