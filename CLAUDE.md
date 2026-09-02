@@ -731,7 +731,6 @@ file is one block, making any unique string a valid marker.
 
 ### What multiedit does NOT replace
 
-- The Glob and Grep tools for searching — these do not read or write file content.
 - Running scripts, tests, and build commands in Bash.
 
 ## Tests
