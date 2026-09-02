@@ -314,6 +314,10 @@ performance, are the problem.
   own additions is not. The instruction is what they said, not what you think
   they should have said.
 
+These principles apply to all prose — documentation, work orders, agenda items,
+design notes, commit messages — not only chat. The TTS-specific constraints
+(read aloud, no tables in direct answers) are the chat-only exception.
+
 This trims delivery, not substance. A finding dropped to be brief is a finding
 lost, and rule 7 still requires raising what you notice — say it in one line
 instead of not saying it.
