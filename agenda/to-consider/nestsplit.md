@@ -1,15 +1,17 @@
-# nestsplit — section-addressed markdown tool
+# nestsplit: section-addressed markdown tool
 
 **Source:** Type 0, 2026-09-02. Planning session on branch
 `claude/hook-hardlock-investigation-qi501v`.
 
+**No emdashes.** Use commas, semicolons, colons, parens, or line breaks.
+
 ## The problem
 
 Markdown documents in this repo are structured by headers, but no tool treats
-headers as what they are: nested containers. Reading a section means knowing its
-line range and passing that to multiedit. Grepping a document returns flat
-line hits with no structural context. There is no way to ask "what sections does
-this document have" without reading the whole file and parsing visually.
+headers as what they are: nested containers. Reading a section means knowing
+its line range and passing that to multiedit. Grepping returns flat line hits
+with no structural context. No way to ask "what sections does this document
+have" without reading the whole file.
 
 Headers already define a tree. The tool makes the tree addressable.
 
@@ -18,15 +20,15 @@ Headers already define a tree. The tool makes the tree addressable.
 `nestsplit.py`, symlinked at the repo root as `nestsplit`, treating markdown
 headers as a nested directory-like structure. Operations:
 
-- **`tree`** — print the header hierarchy as a tree, like `tree` prints
-  directories. Shows nesting depth, header text, line ranges.
-- **`ls`** — list immediate children of a section (or the document root).
-- **`read`** — extract a section's content by header path. A section includes
-  everything from its header to the next header at the same or higher level.
-- **`write`** — replace a section's content, addressed by header path.
-- **`grep`** — search within a section (or the whole document), returning
+- **`tree`**: print the header hierarchy like `tree` prints directories.
+  Shows nesting depth, header text, line ranges.
+- **`ls`**: list immediate children of a section (or the document root).
+- **`read`**: extract a section's content by header path. Includes everything
+  from its header to the next header at the same or higher level.
+- **`write`**: replace a section's content, addressed by header path.
+- **`grep`**: search within a section (or the whole document), returning
   matches with their section path as context.
-- **`check`** — validate structural conventions: no skipped heading levels,
+- **`check`**: validate structural conventions. No skipped heading levels,
   no duplicate siblings, consistent nesting.
 
 ## Addressing syntax
@@ -41,56 +43,53 @@ Sections addressed by slash-separated header text, mirroring directory paths:
 ./nestsplit write doc.md "## Tests" --text "New content here.\n"
 ```
 
-The leading `##` in the path segment is optional shorthand — matching is by
-text, and level is inferred from the document structure.
+The leading `##` is optional shorthand; matching is by text, level is inferred
+from the document structure.
 
 ## Relationship to multiedit
 
-nestsplit is an adjunct, not a replacement. Multiedit addresses content by
-block index and marker strings. nestsplit addresses content by semantic
-structure — header paths. They solve different problems:
+Adjunct, not replacement. Different addressing schemes for different problems:
 
-- multiedit: "replace this specific text in this block" — surgical, precise,
-  works on any file format.
-- nestsplit: "read the Tests section" — structural, markdown-specific, treats
+- multiedit: "replace this specific text in this block." Surgical, precise,
+  format-agnostic.
+- nestsplit: "read the Tests section." Structural, markdown-specific, treats
   headers as the addressing scheme they already are.
 
-nestsplit could be called from multiedit (as a subcommand), or standalone.
-The integration question is open.
+Can be called from multiedit (as a subcommand) or standalone. Integration
+question is open.
 
 ## Convention-as-code
 
 The `check` subcommand codifies markdown conventions mechanically:
 
-- No skipped heading levels (h1 → h3 with no h2)
+- No skipped heading levels (h1 to h3 with no h2)
 - No duplicate sibling headings at the same level
 - Consistent nesting depth
 - Custom rules per-repo (configurable)
 
-This makes well-structuredness a property that can be verified, not just
-hoped for. A document that passes `check` is one nestsplit can address
-unambiguously.
+Well-structuredness becomes verifiable, not hoped for. A document passing
+`check` is one nestsplit can address unambiguously.
 
 ## Design questions
 
-1. **Content boundaries.** A section's content runs from its header to the next
-   header at the same or higher level. What about trailing content after the
-   last subsection? Include it in the parent, or treat it as orphaned?
+1. **Content boundaries.** A section runs from its header to the next header
+   at the same or higher level. Trailing content after the last subsection:
+   include in the parent, or treat as orphaned?
 
-2. **Write semantics.** Does writing a section replace everything under that
-   header (including subsections)? Or just the content before the first
-   subsection? Both are useful — needs a flag or convention.
+2. **Write semantics.** Replace everything under the header (including
+   subsections), or just content before the first subsection? Both useful;
+   needs a flag or convention.
 
-3. **Frontmatter.** YAML frontmatter (if present) is not a section. The tool
-   needs to handle it without treating `---` as a header.
+3. **Frontmatter.** YAML frontmatter is not a section. Must handle `---`
+   without treating it as a header.
 
-4. **ATX only.** Setext-style headers (underlined with `===` or `---`) are
-   valid markdown but rare in this repo. Support them or require ATX (`#`)?
-   Recommendation: ATX only, `check` flags setext as a convention violation.
+4. **ATX only.** Setext-style headers (underlined with `===`/`---`) are valid
+   markdown but rare here. Recommendation: ATX only, `check` flags setext
+   as a convention violation.
 
-## What this does NOT cover
+## Out of scope
 
 - Implementation (planning only this session)
-- The daemon integration (context-window-daemon.md covers that)
+- Daemon integration (`context-window-daemon.md` covers that)
 - Non-markdown file formats
 

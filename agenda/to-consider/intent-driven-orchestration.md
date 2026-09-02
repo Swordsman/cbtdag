@@ -3,199 +3,167 @@
 **Source:** Type 0, 2026-09-02. Planning session on branch
 `claude/hook-hardlock-investigation-qi501v`.
 
+**No emdashes.** Use commas, semicolons, colons, parens, or line breaks.
+
 ## The problem
 
-The current agent model conflates orchestration with execution. The same
-inference context that decides *what* to do also *does* it — reads files,
-writes edits, runs commands. This collapses three distinct concerns into one:
+The current agent model fuses orchestration with execution. The same context
+that decides *what* to do also *does* it: reads files, writes edits, runs
+commands. Three concerns collapsed into one:
 
-1. **Intent** — what should happen and why
-2. **Plan** — how to accomplish it, concretely
-3. **Execution** — the actual tool calls
+1. **Intent**: what should happen and why
+2. **Plan**: how to accomplish it
+3. **Execution**: the actual tool calls
 
-When these are fused, reasoning is invisible. A tool call in a session log
-records *what* was done but not *why it was done*, *what alternatives were
-considered*, or *what was expected to happen*. Failures are discoverable only
-after the fact, by reading the damage. There is no checkpoint before an action
-where a bad plan could be caught, and no structured record of the reasoning
-that produced it.
+When fused, reasoning is invisible. A session log records what was done, not
+why, not what alternatives existed, not what was expected. Failures surface
+only after the damage. No checkpoint exists where a bad plan could be caught.
 
 ## The proposal
 
-Separate orchestration from execution entirely. The orchestrator never makes
-tool calls. Instead:
+The orchestrator never makes tool calls. It emits **intent declarations**.
 
 ### The orchestrator's role
 
-The orchestrator emits **intent declarations** — structured statements of:
+Intent declarations are structured statements carrying:
 
-- **What** should happen (read, write, execute, investigate, etc.)
-- **Why** — the motivation, the goal this serves
-- **Desired outcome** — what success looks like
-- **Invariants** — what must remain true before, during, and after
-- **Expectations** — what the orchestrator believes about the current state
-- **Assumptions** — what the orchestrator has not verified but is relying on
-- **Context** — surrounding state relevant to the decision
+- **What** should happen (read, write, execute, investigate)
+- **Why**: the motivation and goal
+- **Desired outcome**: what success looks like
+- **Invariants**: what must hold before, during, and after
+- **Expectations**: believed current state
+- **Assumptions**: unverified dependencies
+- **Context**: surrounding state relevant to the decision
 
-The orchestrator does not know or care *how* the intent is fulfilled. It
-operates at the level of purpose, not mechanism.
+The orchestrator operates at purpose, not mechanism.
 
 ### The subagent's role
 
-A subagent receives an intent declaration and:
+Receives an intent declaration and:
 
-1. Formulates a concrete plan — the exact tool calls, code, or actions
-2. States the reasoning behind each step
-3. Proposes the plan back to the orchestrator with:
-   - The actions to be taken (verbatim, inspectable)
-   - The reasoning for each
+1. Formulates a concrete plan (exact tool calls, code, actions)
+2. States reasoning behind each step
+3. Proposes the plan back with:
+   - Actions to be taken (verbatim, inspectable)
+   - Reasoning for each
    - Expected effects and side effects
    - Risks identified
 
 ### The gate
 
-The orchestrator reviews the proposal and issues one of three verdicts:
+The orchestrator reviews and issues one of three verdicts:
 
-- **Greenlight** — execute as proposed
-- **Reject** — with revision guidance, back to the subagent
-- **Escalate** — defer to the user (ambiguity, risk, policy decision)
+- **Greenlight**: execute as proposed
+- **Reject**: with revision guidance, back to the subagent
+- **Escalate**: defer to the user (ambiguity, risk, policy decision)
 
 No action executes without passing through this gate.
 
-## What this buys — and why it matters
+## What this buys
 
 ### 1. Complete reasoning audit trail
 
-Every action has a recorded chain: intent → plan → review → verdict →
-execution → result. The *reasoning* behind every decision is inspectable,
-not just the outcome. This is not logging — it is structured accountability
-where the justification for each action is a first-class artifact.
+Every action has a recorded chain: intent, plan, review, verdict, execution,
+result. The reasoning behind every decision is inspectable. Not logging:
+structured accountability where justification is a first-class artifact.
 
-Post-hoc analysis can answer not just "what went wrong" but "what was the
-reasoning that led to the wrong action, and at which stage did it fail" —
-was the intent wrong, the plan wrong, the review wrong, or the execution
-wrong? These are different failure modes with different fixes.
+Post-hoc analysis answers not just "what went wrong" but "at which stage did
+the reasoning fail": wrong intent, wrong plan, wrong review, wrong execution.
+Different failure modes, different fixes.
 
 ### 2. Pre-execution checkpoints
 
-The gate before every action is a natural injection point for guardrails.
-Each failure mode, once identified, can have a guard installed at the gate
-that catches it *right before it would recur*. This is rule 8 (every
-correction ends in a safeguard) implemented architecturally rather than
-as a written rule: the guard fires JIT, at the moment of maximum relevance,
-with the full intent and plan visible.
+The gate is a natural injection point for guardrails. Each failure mode, once
+identified, gets a guard that catches it right before recurrence. Rule 8
+implemented architecturally: the guard fires JIT, at maximum relevance, with
+full intent and plan visible.
 
-This also means guardrails can be *specific* — not "never do X" (which
-over-fires) but "when the intent is Y and the plan includes X, flag it"
-(which fires exactly when the failure mode is about to recur).
+Guardrails can be specific. Not "never do X" (over-fires) but "when intent is
+Y and plan includes X, flag it" (fires exactly at the failure mode).
 
 ### 3. Memory injection precision
 
-The structured passage of intent declarations creates natural trigger points
-for memory systems. An intent declaration carries:
+Intent declarations carry domain, motivation, and expected state. Far better
+memory-retrieval signals than raw tool calls. A memory system watching intents
+can:
 
-- The domain (what kind of work)
-- The motivation (why)
-- The expected state (what the orchestrator believes)
+- Inject knowledge *before* the subagent plans (informed planning)
+- Detect assumption/knowledge contradictions (assumption correction)
+- Identify execution results worth storing (memory acquisition)
+- Know what triggers each memory should activate on (the intent structure
+  reveals when the memory would have been useful)
 
-These are substantially better signals for memory retrieval than raw tool
-calls. A memory system watching intent declarations can:
+### 4. Separated inference budgets
 
-- Inject relevant knowledge *before* the subagent plans (informed planning)
-- Detect when the orchestrator's assumptions contradict stored knowledge
-  (assumption correction)
-- Identify when new information from execution results should be stored
-  (memory acquisition)
-- Know what kind of triggers each memory should activate on (because the
-  intent structure tells you when the memory would have been useful)
+Orchestrator context: intents and high-level state.
+Subagent context: file contents, tool results, execution output.
 
-### 4. Separation of inference budgets
+Separate windows, separate budgets. The orchestrator never fills its context
+with raw file contents; the subagent never carries project history.
 
-The orchestrator's context carries intent and high-level state. The subagent's
-context carries the concrete details — file contents, tool results, execution
-output. These are separate context windows with separate budgets. The
-orchestrator never fills its context with raw file contents; the subagent
-never carries the full project history.
-
-This directly addresses the context window problem from a different angle
-than the daemon proposal — the daemon controls *what* enters the window, this
-architecture controls *whose* window it enters.
+Addresses the context window problem from a different angle than the daemon:
+the daemon controls *what* enters the window; this controls *whose* window.
 
 ## Relationship to existing proposals
 
-- **Context window daemon** (`context-window-daemon.md`): the daemon optimizes
-  the execution layer. Intent-driven orchestration restructures the layer
-  *above* execution. They are complementary — the daemon makes subagent
-  execution cheaper; intent-driven orchestration makes the orchestrator's
-  decisions auditable and gateable.
+**Context window daemon** (`context-window-daemon.md`): optimizes the
+execution layer. Intent-driven orchestration restructures the layer above.
+Complementary: the daemon makes subagent execution cheaper; this makes
+orchestrator decisions auditable and gateable.
 
-- **Token economics tooling** (`token-economics-tooling.md`): the audit trail
-  from intent-driven orchestration gives the economics tool much richer data —
-  not just "this call cost N tokens" but "this intent required M planning
-  tokens and K execution tokens, and the gate added G tokens of overhead."
+**Token economics tooling** (`token-economics-tooling.md`): the audit trail
+gives the economics tool richer data. Not just "this call cost N tokens" but
+"this intent required M planning tokens, K execution tokens, G gate overhead."
 
-- **DbC and black-box design**: intent-driven orchestration is the
-  application of these principles to the agent itself. The intent declaration
-  is the contract. The gate is the verification. The subagent is the
-  black-box implementation.
+**DbC and black-box design**: intent-driven orchestration applies these
+principles to the agent itself. The intent declaration is the contract. The
+gate is the verification. The subagent is the black-box implementation.
 
 ## The overhead question
 
-The obvious cost: more messages, more inference, more tokens per action.
+Obvious cost: more messages, more inference, more tokens per action.
 
-The case that it pays for itself:
+The case it pays for itself:
 
-- **Fewer wasted actions.** A bad plan caught at the gate costs one gate
-  review. A bad plan executed costs the execution, the debugging, the
-  rollback, and the re-execution. The gate review is cheaper than any of
-  those.
-- **Smaller contexts.** The orchestrator's context stays lean (intents and
-  verdicts, not file contents). The subagent's context is scoped to one
-  task and discarded. Total context across both may be less than a single
-  agent carrying everything.
-- **Compounding guardrails.** Each failure mode caught once installs a guard
-  that catches it forever after. The overhead is front-loaded; the savings
-  compound across sessions.
-- **Diagnostic precision.** When something goes wrong, the audit trail
-  points directly at the failure stage. No re-derivation, no guesswork.
-  The fix targets the actual cause, not a symptom.
+- **Fewer wasted actions.** A bad plan caught at the gate costs one review.
+  Executed, it costs execution, debugging, rollback, re-execution.
+- **Smaller contexts.** Orchestrator stays lean; subagent is scoped and
+  discarded. Total across both may be less than one agent carrying everything.
+- **Compounding guardrails.** Each failure mode caught once installs a
+  permanent guard. Overhead is front-loaded; savings compound across sessions.
+- **Diagnostic precision.** The audit trail points at the failure stage. No
+  re-derivation, no guesswork.
 
-Whether the overhead is net positive depends on failure rate and failure cost.
-In a codebase where failures are cheap (quick to spot, quick to fix), the
-overhead may not pay. In one where failures are expensive (subtle, cascade,
-require re-derivation across sessions), it almost certainly does. This repo
-is the second kind.
+Whether overhead is net positive depends on failure rate and cost. Cheap
+failures (quick to spot, quick to fix): may not pay. Expensive failures
+(subtle, cascading, require cross-session re-derivation): almost certainly
+does. This repo is the second kind.
 
 ## Design questions
 
-1. **Intent declaration format.** S-expressions (consistent with the sexpr
-   direction)? Structured prose? A hybrid? The declaration needs to be both
-   machine-parseable (for guardrails and memory systems) and readable by
-   the orchestrator and user (for the audit trail).
+1. **Intent declaration format.** S-expressions (consistent with sexpr
+   direction)? Structured prose? Hybrid? Must be machine-parseable (for
+   guardrails, memory) and human-readable (for the audit trail).
 
-2. **Gate granularity.** Every individual action? Batched plans? The gate
-   per-action gives maximum accountability but maximum overhead. Batched
-   plans reduce overhead but create coarser checkpoints.
+2. **Gate granularity.** Per-action (max accountability, max overhead) or
+   batched plans (less overhead, coarser checkpoints)?
 
-3. **Subagent lifecycle.** One subagent per intent? A persistent subagent
-   that handles a sequence of intents? The former is cleaner; the latter
-   carries context between related actions.
+3. **Subagent lifecycle.** One per intent (cleaner) or persistent across a
+   sequence (carries context between related actions)?
 
-4. **Escalation protocol.** When the orchestrator escalates to the user,
-   what does the user see? The raw intent + plan? A summary? The format
-   determines whether escalation is useful or overwhelming.
+4. **Escalation protocol.** What does the user see on escalation? Raw intent
+   plus plan, or a summary? Determines whether escalation is useful or
+   overwhelming.
 
-5. **Bootstrap.** How does this architecture start? The orchestrator must
-   be running as a different mode of the same agent, or as a separate
-   process coordinating subagents. The daemon proposal provides the
+5. **Bootstrap.** How does the architecture start? Different mode of the same
+   agent, or a separate coordinating process? The daemon proposal provides
    coordination infrastructure; the question is how the orchestrator
-   itself is instantiated.
+   instantiates.
 
-## What this does NOT cover
+## Out of scope
 
 - Implementation (planning only this session)
-- The specific DSL for intent declarations (that emerges from design
-  questions 1 and 2)
-- Memory system design (that is a separate proposal; this describes
-  the integration surface)
+- The specific intent declaration DSL (emerges from design questions 1 and 2)
+- Memory system design (separate proposal; this describes the integration
+  surface)
 
