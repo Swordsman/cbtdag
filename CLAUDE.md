@@ -272,10 +272,12 @@ performance, are the problem.
   excepting it. The test is whether anything load-bearing died, not how few
   words survived; terse is not clipped.
 
-  The compression is a round-trip: render into a denser language, reduce to the
-  shortest form that loses no signal, render back. **Keep it internal.** Never
-  emit the intermediate — not in chat, and not in reasoning, which is carried in
-  context and costs the same either way.
+  The compression is a round-trip: mentally rewrite into minimal simplified
+  Chinese (or whatever dense language cuts the most noise), trim until cutting
+  further would threaten signal, then translate back to the shortest English
+  that preserves the intended meaning. **Keep it internal.** Never emit the
+  intermediate — not in chat, and not in reasoning, which is carried in context
+  and costs the same either way.
 - **Direct and practical.** No preamble, no restating the question, no survey of
   options you will not take.
 - **Ask before large outputs.**
