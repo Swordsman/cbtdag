@@ -1,7 +1,7 @@
 # Manifest system — .tdagger/manifest/
 
 **Raised:** 2026-09-01 (dogfood session — Type 0 identified the need)
-**Claimed:** 2026-09-01 session `claude/dogfood-investigation-7f5uej`
+**Claimed:** unclaimed (reclaimed 2026-09-06 — prior session ended, claim stale per agenda rule 3)
 **Priority:** P1 — prerequisite for efficient cross-session work
 
 ## What
