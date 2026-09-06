@@ -94,6 +94,33 @@ or pattern. The search is regex, case-insensitive.
 **Checking what happened in a session.** List shows duration, turn count, size,
 and first message preview. Digest adds tool usage and files touched.
 
+## Semantic overlays
+
+Overlays are LLM-derived cached views of raw session data — a third resolution
+layer alongside raw JSONL and mechanical digests. Generated via DeepSeek (proxy
+injected) or any litellm-supported provider.
+
+**Enhanced bridge** (semantic compression of the context bridge):
+```
+littlewing bridge --project cbtdag --enhance
+```
+
+Typically 5-10x smaller than the verbatim markdown — 3KB vs 17KB for a 7-hour
+session. Falls back to verbatim if the LLM backend is unavailable.
+
+**Generate overlays directly:**
+```
+littlewing overlay --list-types
+littlewing overlay 23f1 --project cbtdag -t summary --stdout
+littlewing overlay 73fb -t decisions --force
+```
+
+Built-in types: `summary` (decisions, findings, open threads), `bridge`
+(compressed context), `decisions` (structured registry). Cached in
+`overlays/<project>/<session-prefix>/`, regenerable with `--force`.
+
+Model selection via `LITTLEWING_MODEL` env var (default: `deepseek/deepseek-chat`).
+
 ## Output formats
 
 `plain` (text), `markdown` (delta timestamps), `json`, `jsonl` (pipeable),
@@ -106,7 +133,10 @@ and first message preview. Digest adds tool usage and files touched.
 |---|---|
 | `flight-recorder/raw/<project>/` | Raw JSONL session logs |
 | `flight-recorder/digested/<project>/` | Markdown digest summaries |
+| `flight-recorder/overlays/<project>/` | LLM-derived semantic overlays (gitignored) |
 | `flight-recorder/scripts/littlewing.py` | CLI |
 | `flight-recorder/scripts/littlewing_hook.py` | Stop hook |
+| `flight-recorder/scripts/llm.py` | LLM adapter (DeepSeek/litellm) |
+| `flight-recorder/scripts/overlays.py` | Overlay system |
 | `flight-recorder/scripts/formats/` | Output format plugins |
 | `.claude/settings.json` (this repo) | Hook wiring |
