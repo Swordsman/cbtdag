@@ -54,11 +54,39 @@ littlewing search "wash.*cycle" -n 5
 littlewing digest 73fb --stdout
 ```
 
+## Context bridge (session-start)
+
+The `bridge` command generates a context bridge from the most recent prior
+session — the user/assistant conversation as markdown, written to a file for
+size appraisal before reading.
+
+```
+littlewing bridge --project cbtdag -o /tmp/bridge.md
+```
+
+Output (to stdout):
+```
+bridge: /tmp/bridge.md
+session: 73fb986c  2026-09-06 13:31 UTC  7h22m
+size: 17634 bytes  296 lines  36 turns (8u/28a)
+```
+
+**Size guidelines:** Under ~20KB, read it all. Over ~50KB, read just the tail
+(last ~200 lines). The bridge gives continuity with the previous session's
+decisions, findings, and open threads.
+
+Use `--exclude <id>` to skip the current session if it has already been
+archived (e.g. `--exclude ee26da12`). Without `--project`, it defaults to
+the basename of the current working directory.
+
 ## When to use it
 
-**Loading prior session context.** Extract the conversation as markdown and
-read it. The dialogue-only format strips tool calls and reasoning, giving
-focused context at minimal token cost.
+**Session start.** Run `bridge` to load the previous session's context. This
+is the primary use case — it replaces the user having to re-explain what was
+done last time.
+
+**Loading a specific session.** Use `conversation` with a session ID when you
+need a particular session rather than the most recent.
 
 **Finding where something was discussed.** Search across sessions for a term
 or pattern. The search is regex, case-insensitive.

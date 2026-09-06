@@ -71,15 +71,24 @@ paragraph is evidence you have stopped reading it.
    problems. The failsafe for a genuinely broken multiedit is to tell Type 0.
    See `references/tool_call_economics.md` for the math.
 
-7. **Connect to flight-recorder for cross-session awareness.** Session history
+7. **Connect to flight-recorder and load the context bridge.** Session history
    is archived to a sibling repo (`Swordsman/flight-recorder`) via a Stop hook.
    If the repo is not already available in the session, connect it
-   (`add_repo`/clone) early — it holds raw JSONL logs and digests of every prior
-   session across all projects. Use `littlewing` (the CLI at
-   `flight-recorder/scripts/littlewing.py`) to search prior sessions, extract
-   conversations as markdown, or check what was decided in an earlier session.
-   Without it you have no cross-session memory. See `references/littlewing.md`
-   for the full CLI reference.
+   (`add_repo`/clone) early — without it you have no cross-session memory.
+
+   After connecting, generate the context bridge — the conversation from the
+   most recent prior session, stripped to user/assistant dialogue:
+   ```
+   python3 <flight-recorder>/scripts/littlewing.py bridge --project cbtdag -o /tmp/bridge.md
+   ```
+   This writes the file and prints its size. **Check the size before reading.**
+   Under ~20KB, read it all. Over ~50KB, read just the tail (last ~200 lines).
+   The bridge gives you continuity with the previous session's decisions,
+   findings, and open threads — context that would otherwise require the user to
+   re-explain everything.
+
+   Use `--exclude <session-id>` to skip the current session if it has already
+   been archived. See `references/littlewing.md` for the full CLI reference.
 
 ## Where to start (session orientation)
 
