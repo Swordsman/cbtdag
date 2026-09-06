@@ -37,3 +37,19 @@ and proposed rule 12 to prevent the class of failure.
 ## Branch reference
 
 - `origin/claude/hook-hardlock-investigation-qi501v` (PR #24)
+
+## Caveats (from wash)
+
+- `test_hook_safety.py` only tests hooks committed to `.claude/settings.json`,
+  not hooks a user adds to `settings.local.json`. Fine as a scope limitation
+  but worth documenting.
+- Rule 12 went through two rewrites on branch 24: first hook-specific, then
+  broadened to "all non-ephemeral code." The broadened version is better but
+  neither was vetted by Type 0. Needs clean wording before integration.
+- Branch 24 wash finding A-7: a fail-open hook wrapper was discussed during
+  that session but never built. The concept (a wrapper that catches exceptions
+  and exits 0 so hooks can never brick a session) is worth considering as a
+  companion to the test suite.
+- Branch 24 wash finding A-34: the test files on branch 24 are branch-locked
+  and won't reach master unless cherry-picked. This is true of all branch 24
+  artifacts.

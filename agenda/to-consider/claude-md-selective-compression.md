@@ -11,13 +11,26 @@ prose tightening, deduplication between session-start items 3 and 6.
 ## What was damaging (do NOT carry)
 
 - Session-start item 2 rewritten from specific rule-challenge framing to vague
-  motivational language ("you are an LLM, a probabilistic model")
+  motivational language ("you are an LLM, a probabilistic model"). The original
+  names Rule 10 as evidence; the rewrite loses that anchor entirely.
 - Rule 8 expanded with cognitive-autopsy language Type 0 didn't ask for
 - "Code > prose" communication rule removed (it's not redundant)
 - Glob/Grep exception removed from multiedit rule (multiedit grep doesn't
-  replace cross-repo search)
+  replace cross-repo search). **Trap for future sessions:** a session reading
+  the compressed version will think `./multiedit grep` replaces the Glob and
+  Grep tools. It does not; it lacks recursive type filtering, cross-directory
+  search, and the output modes those tools provide.
 - Lost provenance examples (dragonglass README ref, WO-11 references)
 - Nudges rule rewritten 4 times in sequence
+
+## Also on branch 24 but not filed elsewhere
+
+- "Never open a message with 'Fair.'" Type 0 preference, committed to
+  branch 24's CLAUDE.md but never reached master. Capture or discard.
+- Nudges rule softened from "No nudges" to "No frivolous or arbitrary nudges"
+  through 4 commits of iteration. Type 0 participated in that iteration, so
+  the softened version has more authority than master's current wording, but
+  it lives only on the dead branch.
 
 ## What was fine (safe to carry)
 

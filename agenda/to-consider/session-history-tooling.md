@@ -36,3 +36,16 @@ tool itself is fine; the hook deployment is what failed.
 
 - `origin/claude/hook-hardlock-investigation-qi501v` (PR #24)
 - `origin/claude/initial-investigation-eqd2gi` (PR #23, original source)
+
+## Caveats (from wash)
+
+- `session_log_format.md` was written from one session's observation, not
+  official documentation. The JSONL format could change between Claude Code
+  versions. The reference has no versioning or staleness check. If carried
+  forward, stamp it with the CLI version it was observed against.
+- `session_history.py` uses SQLite FTS5 for full-text search. FTS5 is not
+  guaranteed compiled into sqlite3 on all platforms. The test suite should
+  verify FTS5 availability or the tool should degrade gracefully without it.
+- Branch 24 wash finding A-10: `session_log_format.md` is not routed in
+  `skill/SKILL.md`. If it ships with the skill, it needs routing; if it stays
+  in `references/` as repo-only, it doesn't.

@@ -1,6 +1,6 @@
 # Dogfood taskdagger v2 on itself — Phase 0 design suite
 
-**Claimed:** 2026-09-01 by session claude/dogfood-investigation-7f5uej
+**Claimed:** unclaimed (reclaimed 2026-09-06 — prior session ended, claim stale per agenda rule 3)
 
 **Priority:** P1
 **Created:** 2026-08-31

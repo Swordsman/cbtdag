@@ -89,6 +89,12 @@ The first option (hook-mediated file injection) is most feasible with current
 architecture. The hook reads a well-known results file, emits contents to
 stdout (captured by the harness), and truncates the file.
 
+**Warning (wash finding C-9):** this injection mechanism is the same
+hook-mediated pattern that bricked sessions on branch 23. A crash or hang in
+the injection hook has the same failure mode. If this path is pursued, the hook
+must be covered by the generic hook safety tests (`test_hook_safety.py` from
+the control-plane-safety item) before deployment.
+
 ## Safety constraints
 
 - Fail-open hook: daemon not running = allow all tools = normal behavior.
