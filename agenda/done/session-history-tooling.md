@@ -2,6 +2,7 @@
 
 **Source:** Branches 23 and 24 (PRs #23, #24). 2026-09-01.
 **Priority:** medium
+**Outcome:** Integrated 2026-09-06. Cherry-picked from branch 24, all tests pass.
 
 ## What exists on branch 24
 
