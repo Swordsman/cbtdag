@@ -1,0 +1,10 @@
+This branch is abandoned as a working branch.
+
+It contains useful ideas and a full session transcript (__SESSION_TRANSCRIPT.md)
+but the CLAUDE.md compression work got too damaged to build on directly.
+
+Continue work from the most recent merge on main. Use this branch as reference.
+
+Do not merge. Do not delete without permission from Type 0.
+
+PR #24 is open for this branch. It should not be merged either.
