@@ -4,7 +4,7 @@ Contract-Based Task DAG. The deliverable of this repo is an **AI agent skill** �
 
 ## At the start of every session
 
-Six things to tell Type 0 before starting work. In your own words — a recited
+Seven things to tell Type 0 before starting work. In your own words — a recited
 paragraph is evidence you have stopped reading it.
 
 1. **A fix without a vaccine is half a fix.** Whenever a failure mode is
@@ -70,6 +70,16 @@ paragraph is evidence you have stopped reading it.
    fall back to Edit/Write as a workaround, because that reintroduces both
    problems. The failsafe for a genuinely broken multiedit is to tell Type 0.
    See `references/tool_call_economics.md` for the math.
+
+7. **Connect to flight-recorder for cross-session awareness.** Session history
+   is archived to a sibling repo (`Swordsman/flight-recorder`) via a Stop hook.
+   If the repo is not already available in the session, connect it
+   (`add_repo`/clone) early — it holds raw JSONL logs and digests of every prior
+   session across all projects. Use `littlewing` (the CLI at
+   `flight-recorder/scripts/littlewing.py`) to search prior sessions, extract
+   conversations as markdown, or check what was decided in an earlier session.
+   Without it you have no cross-session memory. See `references/littlewing.md`
+   for the full CLI reference.
 
 ## Where to start (session orientation)
 
