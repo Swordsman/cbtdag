@@ -47,12 +47,11 @@ paragraph is evidence you have stopped reading it.
    in `todo/` is invisible to the next session and will be re-derived or
    redone. Read `agenda/README.md` for the full protocol.
 
-5. **Confirm you have adhered to the agenda system.** Before ending the session,
-   tell Type 0 which agenda items you moved, which you touched, and whether
-   any are left in an inconsistent state (e.g. work done but item still in
-   `todo/`, or item moved to `doing/` but work not finished). This is not a
-   self-grade — it is a checklist readback so Type 0 can catch drift before
-   it compounds across sessions.
+5. **Confirm you understand the session-end protocol.** Before ending, follow
+   the "Before ending a session" checklist below — handoff while context is
+   hot, agenda readback, commit and push. The handoff is the most important:
+   writing it from live context is free; reconstructing it from cold reads in
+   the next session is expensive.
 
 6. **Confirm you understand why multiedit is mandatory, not optional.** This is
    separate from item 3 because knowing the rule and understanding the reason
@@ -89,6 +88,29 @@ paragraph is evidence you have stopped reading it.
 
    Use `--exclude <session-id>` to skip the current session if it has already
    been archived. See `references/littlewing.md` for the full CLI reference.
+
+## Before ending a session
+
+1. **Write the handoff while context is hot.** The outgoing session knows what
+   happened — files changed, decisions made, open threads, what the next session
+   needs. The incoming session knows none of it and will have to reconstruct
+   everything from cold reads. Writing the handoff file *before* flipping
+   sessions means the bridge is authored from live context (free) rather than
+   re-derived from file reads (expensive). A handoff written after the flip
+   costs the new session the exact reads the old session could have avoided.
+
+   Write to `references/handoff.md` (or `/tmp/handoff-<project>.md` if the
+   handoff is ephemeral). Include: what was done, what files were touched and
+   why, decisions made with rationale, open threads, and anything the next
+   session would otherwise have to go find. If you have hashes or line numbers
+   in context, include them — they are free now and expensive later.
+
+2. **Agenda readback.** Tell Type 0 which agenda items you moved, which you
+   touched, and whether any are left inconsistent (work done but item still in
+   `todo/`, or item in `doing/` but work not finished).
+
+3. **Commit and push everything.** Nothing survives a session boundary except
+   what is in git. Uncommitted work is lost work.
 
 ## Where to start (session orientation)
 
