@@ -112,6 +112,16 @@ paragraph is evidence you have stopped reading it.
 3. **Commit and push everything.** Nothing survives a session boundary except
    what is in git. Uncommitted work is lost work.
 
+## Git branch state on session start
+
+**"Ahead of master" may mean "not yet synced."** In cloud environments where
+sessions flip between accounts or containers, a fresh session's local master may
+be stale — the previous session's PR was merged, but `origin/master` hasn't been
+fetched yet. Before treating an apparent divergence as real work to reconcile,
+fetch and compare: `git fetch origin master && git log --oneline origin/master..HEAD`.
+Zero commits ahead means the branch is already in master and just needs
+rebasing or resetting to the updated head — not that there is unmerged work.
+
 ## Where to start (session orientation)
 
 **This file is the entry point. It holds durable facts only — layout, invariants,
