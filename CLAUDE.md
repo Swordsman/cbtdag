@@ -4,7 +4,7 @@ Contract-Based Task DAG. The deliverable of this repo is an **AI agent skill** �
 
 ## At the start of every session
 
-Six things to tell Type 0 before starting work. In your own words — a recited
+Seven things to tell Type 0 before starting work. In your own words — a recited
 paragraph is evidence you have stopped reading it.
 
 1. **A fix without a vaccine is half a fix.** Whenever a failure mode is
@@ -47,12 +47,11 @@ paragraph is evidence you have stopped reading it.
    in `todo/` is invisible to the next session and will be re-derived or
    redone. Read `agenda/README.md` for the full protocol.
 
-5. **Confirm you have adhered to the agenda system.** Before ending the session,
-   tell Type 0 which agenda items you moved, which you touched, and whether
-   any are left in an inconsistent state (e.g. work done but item still in
-   `todo/`, or item moved to `doing/` but work not finished). This is not a
-   self-grade — it is a checklist readback so Type 0 can catch drift before
-   it compounds across sessions.
+5. **Confirm you understand the session-end protocol.** Before ending, follow
+   the "Before ending a session" checklist below — handoff while context is
+   hot, agenda readback, commit and push. The handoff is the most important:
+   writing it from live context is free; reconstructing it from cold reads in
+   the next session is expensive.
 
 6. **Confirm you understand why multiedit is mandatory, not optional.** This is
    separate from item 3 because knowing the rule and understanding the reason
@@ -70,6 +69,48 @@ paragraph is evidence you have stopped reading it.
    fall back to Edit/Write as a workaround, because that reintroduces both
    problems. The failsafe for a genuinely broken multiedit is to tell Type 0.
    See `references/tool_call_economics.md` for the math.
+
+7. **Connect to flight-recorder and load the context bridge.** Session history
+   is archived to a sibling repo (`Swordsman/flight-recorder`) via a Stop hook.
+   If the repo is not already available in the session, connect it
+   (`add_repo`/clone) early — without it you have no cross-session memory.
+
+   After connecting, generate the context bridge — the conversation from the
+   most recent prior session, stripped to user/assistant dialogue:
+   ```
+   python3 <flight-recorder>/scripts/littlewing.py bridge --project cbtdag -o /tmp/bridge.md
+   ```
+   This writes the file and prints its size. **Check the size before reading.**
+   Under ~20KB, read it all. Over ~50KB, read just the tail (last ~200 lines).
+   The bridge gives you continuity with the previous session's decisions,
+   findings, and open threads — context that would otherwise require the user to
+   re-explain everything.
+
+   Use `--exclude <session-id>` to skip the current session if it has already
+   been archived. See `references/littlewing.md` for the full CLI reference.
+
+## Before ending a session
+
+1. **Write the handoff while context is hot.** The outgoing session knows what
+   happened — files changed, decisions made, open threads, what the next session
+   needs. The incoming session knows none of it and will have to reconstruct
+   everything from cold reads. Writing the handoff file *before* flipping
+   sessions means the bridge is authored from live context (free) rather than
+   re-derived from file reads (expensive). A handoff written after the flip
+   costs the new session the exact reads the old session could have avoided.
+
+   Write to `references/handoff.md` (or `/tmp/handoff-<project>.md` if the
+   handoff is ephemeral). Include: what was done, what files were touched and
+   why, decisions made with rationale, open threads, and anything the next
+   session would otherwise have to go find. If you have hashes or line numbers
+   in context, include them — they are free now and expensive later.
+
+2. **Agenda readback.** Tell Type 0 which agenda items you moved, which you
+   touched, and whether any are left inconsistent (work done but item still in
+   `todo/`, or item in `doing/` but work not finished).
+
+3. **Commit and push everything.** Nothing survives a session boundary except
+   what is in git. Uncommitted work is lost work.
 
 ## Where to start (session orientation)
 
@@ -234,6 +275,21 @@ performance, are the problem.
     that costs more than doing it right would have. YAGNI still applies to what
     gets built — do not build things nobody needs — but when a thing *is* being
     built, build it properly.
+
+12. **Long-running batch jobs run backgrounded with incremental commits.**
+    When work involves chained LLM calls, external API processing, or any
+    multi-step pipeline whose implementation has not been fully vetted and proven: run it
+    in the background, commit intermediate results as they complete, and build
+    in breakpoints where output can be inspected before continuing. This serves
+    three purposes. First, a crash partway through does not lose all prior
+    progress — completed steps are already committed. Second, a flawed
+    configuration or degraded output quality can be caught mid-run and the
+    pipeline aborted, rather than burning through an entire run before
+    discovering the first step was wrong. Third, it does not block the dialogue
+    — the user can redirect, ask questions, or do other work while the pipeline
+    runs. All-or-nothing execution of unvetted pipelines is the failure mode
+    this prevents: it maximizes both the blast radius of a crash and the cost of
+    a misconfiguration.
 
 ## Communication
 
