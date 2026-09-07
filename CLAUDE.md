@@ -254,9 +254,9 @@ performance, are the problem.
     gets built — do not build things nobody needs — but when a thing *is* being
     built, build it properly.
 
-12. **Long-running inference jobs run backgrounded with incremental commits.**
+12. **Long-running batch jobs run backgrounded with incremental commits.**
     When work involves chained LLM calls, external API processing, or any
-    multi-step pipeline whose implementation has not been fully vetted: run it
+    multi-step pipeline whose implementation has not been fully vetted and proven: run it
     in the background, commit intermediate results as they complete, and build
     in breakpoints where output can be inspected before continuing. This serves
     three purposes. First, a crash partway through does not lose all prior
