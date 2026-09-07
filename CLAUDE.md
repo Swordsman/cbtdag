@@ -254,6 +254,21 @@ performance, are the problem.
     gets built — do not build things nobody needs — but when a thing *is* being
     built, build it properly.
 
+12. **Long-running inference jobs run backgrounded with incremental commits.**
+    When work involves chained LLM calls, external API processing, or any
+    multi-step pipeline whose implementation has not been fully vetted: run it
+    in the background, commit intermediate results as they complete, and build
+    in breakpoints where output can be inspected before continuing. This serves
+    three purposes. First, a crash partway through does not lose all prior
+    progress — completed steps are already committed. Second, a flawed
+    configuration or degraded output quality can be caught mid-run and the
+    pipeline aborted, rather than burning through an entire run before
+    discovering the first step was wrong. Third, it does not block the dialogue
+    — the user can redirect, ask questions, or do other work while the pipeline
+    runs. All-or-nothing execution of unvetted pipelines is the failure mode
+    this prevents: it maximizes both the blast radius of a crash and the cost of
+    a misconfiguration.
+
 ## Communication
 
 - **Code > prose.** Show the diff, the command, the file. Explain only what the
