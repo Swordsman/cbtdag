@@ -96,30 +96,46 @@ and first message preview. Digest adds tool usage and files touched.
 
 ## Semantic overlays
 
-Overlays are LLM-derived cached views of raw session data — a third resolution
-layer alongside raw JSONL and mechanical digests. Generated via DeepSeek (proxy
-injected) or any litellm-supported provider.
+Overlays are LLM-derived cached views of raw session data, built as a
+resolution pyramid:
+
+    Level 0  — raw turns (the JSONL source, not generated)
+    Level 1  — per-turn tightening: 1:1 transform, same turn count,
+               noise stripped, signal preserved. Never merges turns.
+    Level 2  — cross-connecting bridges: narrative links over groups
+               of tightened turns, produced from temporal+size chunks.
+    Level 3+ — bridges of bridges, recursively synthesized upward.
+
+Each level is a complete alternative view at a different resolution.
+Generated via DeepSeek v4-pro (proxy injected, thinking enabled, no
+max_tokens) or any litellm-supported provider. System prompts are
+stable constants for DeepSeek prefix cache hits.
 
 **Enhanced bridge** (semantic compression of the context bridge):
 ```
 littlewing bridge --project cbtdag --enhance
 ```
 
-Typically 5-10x smaller than the verbatim markdown — 3KB vs 17KB for a 7-hour
-session. Falls back to verbatim if the LLM backend is unavailable.
+Falls back to verbatim markdown if the LLM backend is unavailable.
 
 **Generate overlays directly:**
 ```
 littlewing overlay --list-types
-littlewing overlay 23f1 --project cbtdag -t summary --stdout
-littlewing overlay 73fb -t decisions --force
+littlewing overlay 23f1 --project cbtdag -t l1_tighten --stdout
+littlewing overlay 73fb -t l2_bridge --force
+littlewing overlay 23f1 -t pyramid --stdout
 ```
 
-Built-in types: `summary` (decisions, findings, open threads), `bridge`
-(compressed context), `decisions` (structured registry). Cached in
-`overlays/<project>/<session-prefix>/`, regenerable with `--force`.
+Built-in types:
+- `l1_tighten` — per-turn tightening (1:1 transform)
+- `l2_bridge` — cross-connecting bridges over turn groups
+- `summary` — full pyramid: tighten, bridge, synthesize
+- `bridge` — Level 2 bridges (used by `--enhance`)
+- `decisions` — decision registry extracted from L1 output
+- `pyramid` — all levels concatenated
 
-Model selection via `LITTLEWING_MODEL` env var (default: `deepseek/deepseek-chat`).
+Cached in `overlays/<project>/<session-prefix>/`, regenerable with `--force`.
+Model selection via `LITTLEWING_MODEL` env var (default: `deepseek/deepseek-v4-pro`).
 
 ## Output formats
 
@@ -137,6 +153,7 @@ Model selection via `LITTLEWING_MODEL` env var (default: `deepseek/deepseek-chat
 | `flight-recorder/scripts/littlewing.py` | CLI |
 | `flight-recorder/scripts/littlewing_hook.py` | Stop hook |
 | `flight-recorder/scripts/llm.py` | LLM adapter (DeepSeek/litellm) |
-| `flight-recorder/scripts/overlays.py` | Overlay system |
+| `flight-recorder/scripts/overlays.py` | Resolution pyramid overlay system |
+| `flight-recorder/scripts/chunking.py` | Temporal+size turn grouping |
 | `flight-recorder/scripts/formats/` | Output format plugins |
 | `.claude/settings.json` (this repo) | Hook wiring |
