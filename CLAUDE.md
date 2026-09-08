@@ -81,7 +81,11 @@ paragraph is evidence you have stopped reading it.
    python3 <flight-recorder>/scripts/littlewing.py bridge --project cbtdag -o /tmp/bridge.md
    ```
    This writes the file and prints its size. **Check the size before reading.**
-   Under ~20KB, read it all. Over ~50KB, read just the tail (last ~200 lines).
+   Under ~20KB, read it all. Over ~20KB, regenerate with `--enhance` — this
+   runs the overlay pyramid (a separate model compresses the conversation),
+   producing a bridge small enough to read in full. The main thread never
+   decides what to trim from its own input; a separate agent does the
+   compression, and only the result enters this context window.
    The bridge gives you continuity with the previous session's decisions,
    findings, and open threads — context that would otherwise require the user to
    re-explain everything.
@@ -111,6 +115,16 @@ paragraph is evidence you have stopped reading it.
 
 3. **Commit and push everything.** Nothing survives a session boundary except
    what is in git. Uncommitted work is lost work.
+
+## Git branch state on session start
+
+**"Ahead of master" may mean "not yet synced."** In cloud environments where
+sessions flip between accounts or containers, a fresh session's local master may
+be stale — the previous session's PR was merged, but `origin/master` hasn't been
+fetched yet. Before treating an apparent divergence as real work to reconcile,
+fetch and compare: `git fetch origin master && git log --oneline origin/master..HEAD`.
+Zero commits ahead means the branch is already in master and just needs
+rebasing or resetting to the updated head — not that there is unmerged work.
 
 ## Where to start (session orientation)
 
@@ -348,6 +362,34 @@ performance, are the problem.
 This trims delivery, not substance. A finding dropped to be brief is a finding
 lost, and rule 7 still requires raising what you notice — say it in one line
 instead of not saying it.
+
+## Context window discipline
+
+The primary agent's CW is the session's most constrained resource. Every
+tool call re-sends the entire context; quota burn is proportional to tool
+call count × context size. A session that keeps discussion in the main
+thread and batches mechanical work into minimal tool calls will last
+dramatically longer than one that interleaves conversation with frequent
+file operations.
+
+**Discussion stays as dialogue.** Design, brainstorming, and intellectual
+collaboration are pure conversation — no tool calls needed. When the
+discussion reaches a checkpoint, batch the recording (agenda update, commit)
+into as few tool calls as possible.
+
+**Delegate mechanical work.** Subagents are disposable and cheap. Research,
+exploration, and multi-file reads that would pollute the main CW go to
+subagents. The primary agent gets the result, not the raw material.
+
+**Batch file operations.** multiedit exists for this reason — one call
+instead of N. But the principle extends beyond file I/O: stage multiple
+edits mentally, then execute them in one multiedit call. Read multiple files
+in one call. Commit and push in one call.
+
+**Measure in tool calls, not turns.** A ten-turn discussion with zero tool
+calls costs less than a two-turn exchange with twenty tool calls. The
+conversation itself is the cheapest thing in the CW — tool overhead is what
+burns quota.
 
 ## Cognitive posture
 

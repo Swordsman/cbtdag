@@ -1,111 +1,63 @@
-# Session handoff — ee26da12
+# Handoff — session 996dd329
 
-Written 2026-09-07 from live context, before session end.
+Date: 2026-09-08
+Commit at time of writing: 7a9d4d1 (branch claude/session-handoff-setup-sj4s8i)
+Assumes: agenda/to-consider/cw-management-architecture.md is current and complete.
 
-## What was done
+## What happened
 
-This session implemented the resolution pyramid architecture for littlewing's
-semantic overlay system in flight-recorder, and persisted operational rules
-to CLAUDE.md in cbtdag.
+Pure design session — CW management architecture. No code changes to the
+skill or deliverable. All work is in the agenda item and CLAUDE.md.
 
-### flight-recorder (pushed to main)
+## Files touched
 
-**`scripts/overlays.py`** — full rewrite. Replaced flat map-reduce with
-hierarchical pyramid:
-- Level 1: per-turn tightening. 1:1 transform, `[TURN N] [ROLE]:` format,
-  never merges turns. Large sessions chunk via `chunking.py` with global
-  turn numbering preserved across chunks.
-- Level 2: cross-connecting bridges over groups of tightened turns. Groups
-  by conceptual thread, not fixed count. Produces `## [Topic]` sections.
-- Level 3+: bridges of bridges, recursive `_generate_synthesis()`.
+| File | What changed |
+|---|---|
+| `agenda/to-consider/cw-management-architecture.md` | Major expansion: winnow convergence, reactive knowledge layer, L1 definition, wash resolutions, decisions section, refined open threads |
+| `CLAUDE.md` | Added "Context window discipline" section between Communication and Cognitive posture |
 
-Six registered overlay types: `l1_tighten`, `l2_bridge`, `summary` (full
-pyramid), `bridge` (L2, used by `--enhance`), `decisions` (extraction from
-L1 output), `pyramid` (all levels concatenated).
+## Key decisions made
 
-System prompts are stable string constants: `_SYSTEM_L1_TIGHTEN`,
-`_SYSTEM_L2_BRIDGE`, `_SYSTEM_L3_SYNTHESIS`, `_SYSTEM_DECISIONS`. Never
-interpolated with variable data — cache hits depend on byte-identical prefix.
+1. **Winnow is L2/L3, not L0/L1.** Winnow extraction produces typed
+   propositions — that's semantic decomposition, not cleaning. Pipeline:
+   L0 (raw) → L1 (clean) → winnow (L2/L3).
 
-**Tested on real data:**
-| Session | Raw | L1 | L2 | L3 |
-|---|---|---|---|---|
-| 73fb (36 turns) | ~16KB | 9.5KB | 6.9KB | 4.6KB |
-| 23f1 (94 turns, chunked) | ~70KB | 36.5KB | 14.7KB | 9.1KB |
+2. **L1 cleaning is inference (DeepSeek).** Not mechanical. Autocorrect
+   produces valid-but-wrong words. Preservation-grade: keeps emphasis,
+   emotion, register. Removes typos, verbosity, literal duplication
+   (annotated). Annotations are narrator voice, structurally distinct.
 
-All cached under `overlays/cbtdag/<session-prefix>/`. Overlays dir is
-gitignored (regenerable derived data).
+3. **Inference-only production pipeline.** DeepSeek v4 Pro for all
+   production. Embeddings for post-hoc addressing only ("gripping the parts").
 
-Other flight-recorder files (`chunking.py`, `llm.py`, `littlewing.py`,
-`littlewing_hook.py`) were written in earlier sessions and not modified
-this session.
+4. **Centralized state in flight-recorder.** All persistent state (winnow
+   logs, triggers, embeddings) lives in one place, not per-repo.
 
-### cbtdag (pushed to branch claude/little-wing-flight-recorder-hook-l9xiaj)
+5. **Reactive knowledge layer.** Cold storage watches conversation via
+   trigger scripts (sexpr), self-promotes when relevant. Three escalation
+   levels. Triggers are evolutionary — discovered from failures, not
+   designed upfront.
 
-**`references/littlewing.md`** — updated overlay section to document pyramid
-architecture, all six types, chunking.py in layout table, model default
-corrected to deepseek-v4-pro.
+6. **CW discipline codified.** Discussion as dialogue, delegate mechanical
+   work, batch operations, measure cost in tool calls not turns.
 
-**`CLAUDE.md`** — two additions:
-1. Rule 12 in Operating rules: long-running batch jobs run backgrounded
-   with incremental commits when implementation not fully vetted and proven.
-2. "Before ending a session" section: handoff while context is hot, agenda
-   readback, commit and push. Session-start item 5 updated to point there.
+7. **Handoff is indexing, not trimming.** Points to complete info, provides
+   priorities and discovery instructions.
 
-**`agenda/to-consider/multiedit-hash-tracking.md`** — proposal for automatic
-hash tracking in multiedit to eliminate redundant re-reads.
+## Open threads (for next session)
 
-## Decisions made
+See the "Open threads" section in the agenda item. Key ones:
+- Menu format (sexpr shape for frontier digest)
+- Hook integration for trigger scripts
+- Cold cluster formation timing
+- fold.py output mode mapping to bootstrap menu
+- Cross-conversation vocabulary divergence handling
 
-1. **Pyramid over map-reduce.** The original overlays.py used flat
-   map-reduce (chunk → summarize each → synthesize). Type 0 explicitly
-   rejected this: each turn should be tightened individually first (1:1),
-   then bridges built over groups, then synthesized upward. The pyramid
-   preserves turn structure at L1 and builds abstraction incrementally.
+## What the next session needs
 
-2. **L1 output format.** `[TURN N] [ROLE]: content` with blank-line
-   separators. Turn numbers are global (not per-chunk) for large sessions.
-
-3. **Bridge overlay = L2.** The `--enhance` flag on `littlewing bridge`
-   now runs L1+L2 (two LLM passes, not one). Heavier than the old
-   single-pass, but produces better output. May want a lighter "quick
-   bridge" option eventually.
-
-4. **Rule 12 wording.** "Batch jobs" (not "inference jobs") and "vetted
-   and proven" (not just "vetted"). Per Type 0's correction.
-
-## Open threads
-
-1. **Cross-conversation pyramid extension.** Type 0 mentioned extending
-   the pyramid across conversations (not just within one). Parked — solidify
-   single-session first.
-
-2. **Hash tracking for multiedit.** Proposal in
-   `agenda/to-consider/multiedit-hash-tracking.md`. Would eliminate
-   redundant re-reads by remembering hashes on read/write.
-
-3. **Enhanced bridge weight.** `--enhance` now runs two LLM passes (L1+L2)
-   instead of one. For the common session-start use case, this may be
-   heavier than needed. Consider a "quick" mode that skips L1 and bridges
-   raw turns directly.
-
-4. **PR #27** is open as draft on cbtdag. Contains littlewing reference
-   doc updates and CLAUDE.md rule additions.
-
-5. **Agenda todo/ unchanged.** `dogfood-v2-design-suite` (P1) and
-   `manifest-system` still in `todo/`. No agenda items were moved this
-   session — the overlay work lives in flight-recorder.
-
-## File hashes (staleness check)
-
-Compute with `sha256sum <path> | cut -c1-12`. If hash matches, line
-ranges and quoted text below are good. If not, relocate by grep anchor.
-
-These are the files this session touched or depends on:
-
-- `scripts/overlays.py` (flight-recorder) — `f318ca74e01e` — the rewrite
-- `scripts/chunking.py` (flight-recorder) — `0ee8761ae4cd` — unchanged this session
-- `scripts/llm.py` (flight-recorder) — `493d9feb9cf3` — unchanged this session
-- `scripts/littlewing.py` (flight-recorder) — `5c93118c3399` — unchanged this session
-- `references/littlewing.md` (cbtdag) — `b707e8974f7e` — updated overlay docs
-- `CLAUDE.md` (cbtdag) — `bac91345817b` — rule 12 + session-end section
+- Read `agenda/to-consider/cw-management-architecture.md` in full — it's
+  the complete architecture document.
+- The CW discipline section in CLAUDE.md is new — follow it.
+- PR #28 exists for this branch. No CI (rule 5).
+- winnow spec is at `/home/user/sync_swords_plugin/skills/winnow/SKILL.md`
+  if the plugin repo is cloned; otherwise clone swordsman/sync_swords_plugin.
