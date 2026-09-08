@@ -267,6 +267,15 @@ differently. This is where the bridge actually lives.
    formats menu → injects into primary CW. Ordering requests handled by
    subagent reading the aimpack.
 
+## Wash resolutions (session 996dd329)
+
+- **L1 cleaning is inference (DeepSeek).** Autocorrect produces valid-but-wrong
+  words; mechanical correction makes things worse. Same pipeline, same operator.
+- **Annotations are narrator voice.** Structurally distinct from conversation
+  turns. Inform atom comprehension without being atoms. No word-index collision.
+- **Handoff is indexing, not trimming.** It points to where complete info lives,
+  provides priorities and discovery instructions. The raw is still there.
+
 ## Open threads
 
 1. Menu format — the sexpr shape for the frontier digest delivered to a new
