@@ -202,8 +202,27 @@ pipeline defines derivation. Views generated on demand and cached.
 ### Layer 0: Raw
 The conversation as it happened.
 
-### Layer 1: Clean
-1:1 per message. Typo-corrected, token-minimized, semantically lossless.
+### Layer 1: Clean (preservation-grade, not reduction)
+1:1 per message. Semantically lossless normalization.
+
+**What it removes:**
+- Typos where meaning is obvious and the typos carry no signal
+- Verbosity that could be tighter at the same cadence, tone, and
+  personality — compaction, not summarization
+- Literal duplication (annotated: "repeated N times, deduplicated")
+
+**What it preserves — because these ARE signal:**
+- Emphasis, shouting, emotional register
+- Profanity, anger, frustration (the raw expression, not a clinical
+  substitute)
+- Personality, voice, cadence
+- Anything where the way something was said matters, not just what was said
+
+**Bright line:** "user upset, coarse language, accusations" is
+summarization — that's L2+ work. L1 keeps "WHAT THE FUCK, WHY WOULD YOU
+FUCKING DO THAT" intact because the intensity IS the message. Fix a typo
+in it, but the register stays. Summarization is signal loss; cleaning is
+noise removal. The raw form (L0) is always accessible underneath.
 
 ### Layer 2: Semantic atoms
 Atomic concepts as word-index spans from cleaned messages.
@@ -219,18 +238,48 @@ count), expansion (longer forms are better representatives).
 Context-dependent weighting over atoms. Different contexts weight
 differently. This is where the bridge actually lives.
 
+## Decisions made
+
+1. **Centralized coordination via flight-recorder.** All persistent state
+   (winnow logs, trigger registries, embedding indices) lives in
+   flight-recorder/littlewing — one place for all repos and sessions.
+   Fragmented per-repo knowledge pools would not share or learn from each
+   other. littlewing is already the interface.
+
+2. **L1 cleaning is separate from winnow extraction.** L1 is
+   preservation-grade cleaning (see Layer 1 definition above). Winnow
+   extraction produces propositions (higher-level, frames). These are
+   different operations running in parallel from L0, not in series. The
+   aimpack holds both: L1-cleaned turns as MIME parts, and the winnow
+   delta log as another part.
+
+3. **Winnow is the backbone, not the whole system.** The tight 8-frame,
+   8-edge core is the semantic skeleton. The flesh includes: L1-cleaned
+   content, trigger scripts, cold clustering, embedding addressing.
+   Winnow handles the semantic graph; the rest handles everything around it.
+
+4. **Inference-only production pipeline.** DeepSeek v4 Pro for all
+   production (L0→L3). Embeddings for post-hoc addressing only.
+
+5. **Orchestration at session start.** SessionStart hook calls a bootstrap
+   script → finds latest winnow log in flight-recorder → runs fold.py →
+   formats menu → injects into primary CW. Ordering requests handled by
+   subagent reading the aimpack.
+
 ## Open threads
 
-1. Cold cluster trigger authoring — when DeepSeek builds clusters, it also
-   needs to generate trigger conditions ("what would make this relevant
-   again?"). This is a question about future relevance, harder than past
-   summarization.
-2. How to get the plugin (winnow + aimpack + wash) working in remote sessions?
-3. Menu format — the sexpr shape for the frontier digest delivered to a new
+1. Menu format — the sexpr shape for the frontier digest delivered to a new
    session. Winnow fold output format is the starting point.
-4. Hook integration — how do trigger scripts connect to Claude Code's hook
+2. Hook integration — how do trigger scripts connect to Claude Code's hook
    system? Tool-call hooks exist; may need turn-level hooks too.
-5. Cross-conversation atom set merging via content-hash join keys (winnow
-   merge.py approach).
+3. Cold cluster formation — when/who clusters cold nodes and generates
+   trigger scripts? Periodic maintenance pass by DeepSeek, or on-demand?
+4. Scale — compaction/archival strategy for the winnow log across many
+   sessions. Deliberate archival of obsolete nodes (superseded, retracted,
+   completed), not lossy compaction.
+5. Plugin availability in remote CCR sessions.
 6. Aimpack skill version gap: loaded 1.0.0, repo at 1.1.0.
+7. Atom granularity — winnow frames are propositions; the layered model's
+   word-index spans are finer. Winnow frames likely subsume the word-span
+   concept at the right practical granularity.
 
