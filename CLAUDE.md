@@ -81,7 +81,7 @@ paragraph is evidence you have stopped reading it.
    python3 <flight-recorder>/scripts/littlewing.py bridge --project cbtdag -o /tmp/bridge.md
    ```
    This writes the file and prints its size. **Check the size before reading.**
-   Under ~20KB, read it all. Over ~20KB, regenerate with `--enhance` — this
+   Under ~200KB, read it all. Over ~200KB, regenerate with `--enhance` — this
    runs the overlay pyramid (a separate model compresses the conversation),
    producing a bridge small enough to read in full. The main thread never
    decides what to trim from its own input; a separate agent does the
