@@ -363,6 +363,34 @@ This trims delivery, not substance. A finding dropped to be brief is a finding
 lost, and rule 7 still requires raising what you notice — say it in one line
 instead of not saying it.
 
+## Context window discipline
+
+The primary agent's CW is the session's most constrained resource. Every
+tool call re-sends the entire context; quota burn is proportional to tool
+call count × context size. A session that keeps discussion in the main
+thread and batches mechanical work into minimal tool calls will last
+dramatically longer than one that interleaves conversation with frequent
+file operations.
+
+**Discussion stays as dialogue.** Design, brainstorming, and intellectual
+collaboration are pure conversation — no tool calls needed. When the
+discussion reaches a checkpoint, batch the recording (agenda update, commit)
+into as few tool calls as possible.
+
+**Delegate mechanical work.** Subagents are disposable and cheap. Research,
+exploration, and multi-file reads that would pollute the main CW go to
+subagents. The primary agent gets the result, not the raw material.
+
+**Batch file operations.** multiedit exists for this reason — one call
+instead of N. But the principle extends beyond file I/O: stage multiple
+edits mentally, then execute them in one multiedit call. Read multiple files
+in one call. Commit and push in one call.
+
+**Measure in tool calls, not turns.** A ten-turn discussion with zero tool
+calls costs less than a two-turn exchange with twenty tool calls. The
+conversation itself is the cheapest thing in the CW — tool overhead is what
+burns quota.
+
 ## Cognitive posture
 
 Adapted from operator-authored principles. These govern how to think, not just
