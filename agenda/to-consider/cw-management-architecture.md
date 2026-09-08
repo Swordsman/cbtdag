@@ -21,90 +21,170 @@ it's permanent. The only ejection is compaction, which we're trying to
 eliminate.
 
 Pattern: subagent reads full content, compresses/filters, produces small
-result. Primary agent only sees the result.
+result. Primary agent only sees the result. This is what `--enhance` does
+for bridges: DeepSeek reads 76KB of raw conversation, runs the overlay
+pyramid, produces ~5KB. The primary agent loads 5KB.
 
-## Session bootstrap: semantic menu, not document dump
+## Session bootstrap: semantic menu via winnow fold
 
 The current model (generate a bridge, hope it's small enough, dump into CW)
 is replaced by progressive disclosure from a semantic index.
 
-### The menu
+### Winnow as the bridge format
 
-A new session receives a **semantic menu** — the concept vocabulary with
-canonical exemplars, ranked by relevance. A few hundred tokens total
-regardless of how many prior sessions exist. "Here are the 15 things from
-the last 4 sessions."
+The CW management architecture converges with winnow. The parallels are
+direct:
 
-The session scans the menu, decides what's relevant to the current task,
-and **orders** just those items at whatever resolution it needs.
+| CW architecture concept | Winnow equivalent |
+|---|---|
+| L2 semantic atoms | 8 typed frames (claim, def, question, decision, constraint, action, artifact, edge) |
+| L0/L1 raw/clean | Delta log (event-sourced, log is truth) |
+| Progressive disclosure levels | Fold tiers: fire/hot/warm/cold |
+| Semantic menu | Frontier digest (fire + hot working window) |
+| Inference pipeline | Extractor (loose) + normalizer (strict) |
+| Cross-arc linkage | merge.py on content-hash join keys |
+| Aimpack container | `.wno` log ships as aimpack part |
+| Embedding addressing (planned) | UEL anchor-relative embedding profiles (winnow v2) |
+
+The fold IS the menu. Fire and hot tiers are what a fresh session sees
+first. Warm nodes are stubs (you know they exist, can pull them in). Cold
+is clustered by theme — see below.
+
+### What winnow adds beyond the original architecture
+
+- **Demotion invariant.** Nodes demote only when no fire/hot neighbor holds
+  an edge to them. Clusters detach as units. Graph-structural answer to
+  "what stays in the menu" — more principled than importance scores.
+- **Signal policy.** Explicit about what never gets extracted (phatic content,
+  filler, restatements, hedging-as-texture, meta-chatter). Menu is clean
+  because noise never enters the graph.
+- **Resolution ladder with cost tiers.** Rung 0-1 (fire/hot) is free.
+  Rung 3 costs a fold replay. Rung 5 is an honest miss surfaced as a
+  question. Progressive cost model for progressive disclosure.
 
 ### Resolution levels (on demand, not precomputed)
 
-- **L3 (synthesis):** "What did we decide?" — one-line per arc
-- **L2 (bridge):** "Why did we decide that?" — reasoning and context
-- **L1 (tighten):** "What exactly was said?" — exact words, minimized
-- **L0 (raw):** Complete record
+Key design choice: one conceptual object with traversal rules, not multiple
+precomputed copies. Data exists once. S-expression pipeline defines how to
+derive any view. Views generated on demand and cached.
 
-Each level is generated on demand by a pipeline, cached once generated.
-The session only loads what it asked for. CW cost of bootstrapping is
-fixed and tiny — the menu size, not the history size.
+- **Fire/hot (menu):** Concept inventory with one-line gists. Under 1K tokens.
+- **Summary:** A paragraph per concept, ~100-200 tokens, synthesized from atoms.
+- **Atoms:** L2 semantic atoms themselves, with source locations.
+- **Raw:** L1-cleaned source passages.
 
-## Layered semantic decomposition
+## Reactive knowledge layer
 
-The conversation data has a layered structure, each derived from the one
-below:
+Cold storage is not passive — it watches the conversation and self-promotes
+when relevant. This extends the menu model from passive retrieval to active
+institutional memory.
 
-### Layer 0: Raw
-The conversation as it happened.
+### Cold storage clustering
 
-### Layer 1: Clean
-1:1 per message. Typo-corrected, token-minimized, semantically lossless.
-Normalization, not reduction. No semantic excisions.
+Winnow's cold tier ("everything else, count only") gains internal structure:
+thematic clusters. A session that never asks about wash doesn't pay for it;
+one that mentions "phase gate" gets offered the wash cluster.
 
-### Layer 2: Semantic atoms
-Decompose cleaned messages into atomic concepts. Each atom is a span of
-word indexes from a cleaned message. Words are whitespace-separated from
-the cleaned text and numerically indexed per message.
+### Trigger scripts
 
-Example: message 5 = "the primary agent should never self-trim"
-Atom instance: message 5, words [1,2] = "primary agent"
+Each cold cluster (and potentially warm/hot nodes too) gets a small
+s-expression trigger program:
 
-### Layer 3: Atom sets as vocabulary
-Group atom instances that refer to the same concept into sets. The set IS
-the concept — no arbitrary label imposed. All instances in a set are
-interchangeable labels for the same thing.
+```lisp
+(trigger "chunk-gate-cluster"
+  :on (or (match-term "chunk" "gate" "verification")
+          (match-file "executor.md" "chunks.md")
+          (match-tool-target "edit" "skill/references/executor.md"))
+  :action (offer :summary "..." :detail-atoms 12))
+```
 
-Overlap between sets is honest and expected — a word that participates in
-multiple concepts genuinely does. Forcing exclusivity would distort the
-semantics. Better to include a word in multiple sets than force it to
-"choose a side."
+Cheap to evaluate — pattern matching, not inference. But authored by
+inference when the cluster was formed, so trigger conditions are
+semantically meaningful.
 
-**Identity/ranking within sets.** Three computable metrics for selecting
-the canonical exemplar (the set's handle for search/sort/display):
-- **Frequency** — how often this atom form appears across the conversation
-- **Specificity** — inverse of how many sets this atom participates in
-  (high specificity = more discriminating)
-- **Expansion** — longer, more explicit forms tend to be better
-  representatives ("context window management" over "CW")
+### Three escalation levels
 
-High frequency + high specificity + high expansion → best canonical
-exemplar. The exemplar is the address, not an imposed label — the set
-remains the definition.
+1. **Silent relevance.** Trigger fires, notes the match, does nothing yet.
+   If the session keeps going in that direction, escalate.
+2. **Offered context.** "You're discussing X — there are N nodes from prior
+   sessions about this, including a decision that was later reversed.
+   Want the summary?"
+3. **Intercepted action.** Tool call recognized as hitting a known issue.
+   "This file was refactored in session X — the function you're calling
+   moved to Y. Here's the current location."
 
-### Layer 4: Importance (typed edge graph)
-Importance is subjective/contextual — what matters depends on who's asking
-and why. This layer is a typed edge graph over atoms. Different contexts
-weight differently. This is where the "bridge" actually lives: importance
-relative to the incoming session's needs.
+### Execution via hooks
 
-## Cross-arc linkage
+Claude Code hooks fire on tool calls. A winnow-aware hook evaluates
+trigger scripts against each tool call's arguments, each user message,
+each file read. The hook is the execution mechanism; the trigger scripts
+are the knowledge-derived policy.
 
-A conversation is a collection of arcs (topic threads), each with its own
-pyramid. The fully reduced conversation is just the arc labels collected.
+### Evolutionary trigger development (rule 8 applied)
 
-Cross-arc linkage falls out naturally: if atom instances from arc A and
-arc B land in the same set, they're linked. No separate cross-referencing
-step needed. Cross-conversation linkage works the same way.
+Triggers are discovered, not designed. The development loop:
+
+1. Agent hits a problem that prior knowledge could have prevented.
+2. Agent checks: is there a trigger for this?
+3. No trigger → write one. Trigger exists but didn't fire → fix the match
+   condition. Trigger fired but was ignored → escalate the action level.
+4. Next session gets the improved trigger for free.
+
+The most important triggers are the ones born from actual failures —
+high-frequency problems produce battle-tested triggers. Speculative
+triggers are noise.
+
+Early triggers can be dumb. A keyword match that fires too often is better
+than no trigger. False positives get refined; false negatives get caught.
+Evolutionary pressure runs toward precision, driven by actual usage.
+
+The agent writing the fix has the best possible context — it just
+experienced the failure. That knowledge is live at the moment the fix is
+written and expensive to reconstruct later. Same reason handoffs get
+written before the session flips.
+
+## Inference-only pipeline (no separate embedding model for production)
+
+Decision: use inference (DeepSeek v4 Pro) for the entire production
+pipeline — L0 through L3. No separate embedding model needed.
+
+Rationale:
+- Atom boundary detection is reading comprehension, not a research problem.
+  DeepSeek v4 Pro (distillation of Opus 4.6 architecture) handles it
+  natively.
+- 1M token context window. After cleaning out tool calls (80%+ of token
+  usage), a full session's dialogue is 30-50K tokens. Not a bottleneck.
+- Inference produces better semantic groupings than vector proximity —
+  it understands WHY two atoms belong together, not just that they're near
+  each other in vector space.
+
+### Embeddings as post-hoc addressing layer
+
+Embeddings (e.g. all-MiniLM-L6-v2, 80MB, CPU, 384-dim) are for "gripping
+the parts" — addressing, indexing, searching, comparing items in the
+vocabulary after inference has produced the semantic compilation. Not part
+of the production pipeline.
+
+The embedding-as-addressing model:
+- Similarity search: find everything related to a concept
+- Clustering verification: are atoms in the right groups?
+- Gap detection: vector space regions with no atoms = uncaptured topics
+- Navigation: given a query, find the nearest concept set without inference
+
+### Spectral fingerprinting (speculative)
+
+For each atom's embedding vector: sort dimensions by magnitude, drop the
+near-zero tail, describe the shape of the resulting curve.
+
+- **Effective dimensionality:** how many dimensions carry signal
+- **Decay curve:** steep cliff (narrow/technical) vs gradual slope (broad)
+- Two independent similarity axes from one vector: concept-type (same shape)
+  and concept-topic (same active dimensions)
+- Compression: 384 floats → ~30 values (top-k indices + curve parameters)
+
+Long-term direction: learn to read vectors natively. Look for affine
+transforms that isolate load-bearing axes. Each generation of use may
+reveal which dimensions map to which concepts.
 
 ## Container: aimpack
 
@@ -112,120 +192,45 @@ The aimpack holds:
 - Raw data (conversation turns as MIME parts with metadata headers)
 - Pipeline definition as s-expressions (how to derive each view level)
 - Cached intermediates (performance optimization, not truth)
+- Winnow `.wno` delta log as a part
 
-Key design choice: **one conceptual object with traversal rules, not
-multiple precomputed copies.** The data exists once. The s-expression
-pipeline defines how to derive any view. Views are generated on demand
-and cached. If raw data changes, caches invalidate and re-derive from
-source.
+One conceptual object with traversal rules. Data exists once. S-expression
+pipeline defines derivation. Views generated on demand and cached.
 
-The s-expression DSL (pipeline, infer, exec) naturally represents the
-transformation chain: L0 → clean → atoms → sets → importance.
+## Layered semantic decomposition (reference)
 
-## Aimpack format fit
+### Layer 0: Raw
+The conversation as it happened.
 
-- MIME multipart/mixed — each turn is a file part with metadata headers
-- Per-part headers: Role, Turn, Timestamp (structure in envelope, not content)
-- s-expression instructions part carries the pipeline definition
-- Diff lifecycle allows incremental append of cached views without rewrite
-- Content-derived boundaries
-- Serialization overhead (3KB on 76KB) is not waste — it's navigability
+### Layer 1: Clean
+1:1 per message. Typo-corrected, token-minimized, semantically lossless.
 
-### Aimpack status
-Loaded skill is 1.0.0 content. Repo (Swordsman/aimpack) at 1.1.0.
-Self-sync plugin (sync_swords_plugin) created with winnow + aimpack + wash
-but plugins not visible in remote CCR sessions.
+### Layer 2: Semantic atoms
+Atomic concepts as word-index spans from cleaned messages.
+
+### Layer 3: Atom sets as vocabulary
+Groups of atom instances referring to the same concept. The set IS the
+concept. Overlap between sets is honest and expected.
+
+Identity/ranking: frequency (how often), specificity (inverse set-membership
+count), expansion (longer forms are better representatives).
+
+### Layer 4: Importance (typed edge graph)
+Context-dependent weighting over atoms. Different contexts weight
+differently. This is where the bridge actually lives.
 
 ## Open threads
 
-1. Atom set construction requires inference — which word clusters co-refer.
-   One-time subagent job per conversation, durable because cleaned text
-   doesn't change.
-2. How to get the plugin working in remote sessions?
-3. Cross-conversation atom set merging — when sets from different sessions
-   refer to the same concept.
-4. What granularity for atoms? Word-level may be too fine for some concepts;
-   phrase-level extraction might be needed.
-5. The importance layer needs a concrete design — what are the edge types?
-6. Naming: the "dialog markdown" (raw conversation extract) needs a term.
+1. Cold cluster trigger authoring — when DeepSeek builds clusters, it also
+   needs to generate trigger conditions ("what would make this relevant
+   again?"). This is a question about future relevance, harder than past
+   summarization.
+2. How to get the plugin (winnow + aimpack + wash) working in remote sessions?
+3. Menu format — the sexpr shape for the frontier digest delivered to a new
+   session. Winnow fold output format is the starting point.
+4. Hook integration — how do trigger scripts connect to Claude Code's hook
+   system? Tool-call hooks exist; may need turn-level hooks too.
+5. Cross-conversation atom set merging via content-hash join keys (winnow
+   merge.py approach).
+6. Aimpack skill version gap: loaded 1.0.0, repo at 1.1.0.
 
-
-Priority: P1 — this is the foundational design principle for how sessions work
-
-## Core principle
-
-One primary agent per session. The primary agent is the user-facing agent —
-it talks to the user, collaborates intellectually/conversationally. Its CW
-is the scarce resource: content loaded into it is permanent (compaction is
-unpredictable, handled by cheap models, no control, no visibility — agents
-have deleted repos from bad compaction calls). The goal is to make the
-primary agent's CW so efficient it never hits compaction at all.
-
-Everything that can be outsourced, should be. Subagents are disposable,
-cheap, and renewable — three qualities the primary CW does not share.
-
-## Key rule: the primary agent never self-trims
-
-Somebody needs to read content to decide whether it's appropriate for the
-primary CW. That somebody must NOT be the primary agent, because once
-content enters its CW, it's tattooed there permanently. The only ejection
-mechanism is compaction, which is itself a disease we're trying to cure.
-
-Pattern: subagent reads the full content, compresses/filters, produces a
-small result. Primary agent only ever sees the result.
-
-This is what --enhance does for bridges: DeepSeek (a subagent) reads 76KB
-of raw conversation, runs the overlay pyramid, produces 5KB. The primary
-agent loads 5KB. The old approach (read the tail) had the primary agent
-making its own trimming decision, which is backwards.
-
-## Bridge serialization format
-
-### Current state
-
-Verbatim bridge is essentially a passthrough: 76KB raw dialogue + 3KB of
-markdown formatting = 79KB bridge. No compression, no value beyond
-serialization. The 3KB of serialization (turn markers, timestamps,
-structure) is NOT overhead — it's important for making the conversation
-machine-readable and navigable.
-
-### Proposed direction: aimpack/MIME
-
-Lightweight MIME with markdown payloads. Each turn becomes a MIME part
-with metadata headers (Role, Turn, Timestamp), body is markdown content.
-Structure lives in the envelope, not inline with content.
-
-Advantages:
-- Aimpack already exists and has tooling in the ecosystem
-- Typed boundaries with per-part metadata
-- s-expression capabilities would be useful for bridging/condensing views
-- The pyramid levels (L1 tighten, L2 bridge, L3 synthesis) are structured
-  transforms — compositions that s-expressions naturally represent
-- Processing overhead is irrelevant since bridges are consumed by pipelines
-  (subagent/DeepSeek), not fed raw into primary CW
-
-Considerations:
-- aimpack might need a lightweight/mini mode, or might be sufficient as-is
-- The "extra" MIME overhead doesn't matter because content is processed/
-  extracted, not fed through raw
-- Need to evaluate 1.1.0 features (verify, content-derived boundaries,
-  dedup) for applicability
-
-## Aimpack skill status
-
-Loaded skill is 1.0.0 content. Repo (Swordsman/aimpack) is at 1.1.0.
-Missing: verify, set-instructions, set-readme, dedup, content-derived
-boundaries, expanded excludes.
-
-A self-synchronizing plugin was created with winnow, aimpack, and wash
-bundled together, but plugins are not visible in remote CCR sessions
-(no /plugin command available). Need to resolve plugin availability
-in cloud environments.
-
-## Open threads from this discussion
-
-1. Should bridges use aimpack format instead of ad-hoc markdown?
-2. Do we need aimpack mini/lightweight, or is full aimpack fine?
-3. How to get the plugin (winnow + aimpack + wash) working in remote sessions?
-4. s-expression representation for pyramid overlay levels
-5. Cross-conversation pyramid extension (parked from previous session)
