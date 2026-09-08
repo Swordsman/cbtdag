@@ -37,9 +37,9 @@ direct:
 
 | CW architecture concept | Winnow equivalent |
 |---|---|
-| L2 semantic atoms | 8 typed frames (claim, def, question, decision, constraint, action, artifact, edge) |
-| L0/L1 raw/clean | Delta log (event-sourced, log is truth) |
-| Progressive disclosure levels | Fold tiers: fire/hot/warm/cold |
+| L2/L3 semantic decomposition | 8 typed frames + atom set grouping |
+| L4 importance graph | Fold tiers: fire/hot/warm/cold |
+| Progressive disclosure levels | Resolution ladder (rung 0-5) |
 | Semantic menu | Frontier digest (fire + hot working window) |
 | Inference pipeline | Extractor (loose) + normalizer (strict) |
 | Cross-arc linkage | merge.py on content-hash join keys |
@@ -246,12 +246,13 @@ differently. This is where the bridge actually lives.
    Fragmented per-repo knowledge pools would not share or learn from each
    other. littlewing is already the interface.
 
-2. **L1 cleaning is separate from winnow extraction.** L1 is
-   preservation-grade cleaning (see Layer 1 definition above). Winnow
-   extraction produces propositions (higher-level, frames). These are
-   different operations running in parallel from L0, not in series. The
-   aimpack holds both: L1-cleaned turns as MIME parts, and the winnow
-   delta log as another part.
+2. **L1 cleaning feeds winnow extraction.** L1 is preservation-grade
+   cleaning (see Layer 1 definition above). Winnow extraction (L2/L3)
+   operates on L1 output — it produces typed propositions and semantic
+   graphs from cleaned content. The pipeline is sequential:
+   L0 (raw) → L1 (clean) → winnow (L2/L3). The aimpack holds both:
+   L1-cleaned turns as MIME parts, and the winnow delta log as another
+   part.
 
 3. **Winnow is the backbone, not the whole system.** The tight 8-frame,
    8-edge core is the semantic skeleton. The flesh includes: L1-cleaned
