@@ -1,4 +1,15 @@
 {
+  "extraKnownMarketplaces": {
+    "sync-swords": {
+      "source": {
+        "source": "github",
+        "repo": "Swordsman/sync_swords_plugin"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "sync-swords-plugin@sync-swords": true
+  },
   "hooks": {
     "PreToolUse": [
       {
