@@ -131,19 +131,30 @@ pinned URLs and snapshots.
 **Bootstrap.** A minimal reader and the linter come first. Dogfooding is the
 leading option: design the next taskdagger version in the new format.
 
-**Open decisions, asked 2026-10-17.**
+**Decisions so far.**
 
-1. Hy or the in-house reader. This item's own caution prefers the in-house
-   reader; Type 0 said "Hy is ideal". Does Hy become the reader, and so a
-   dependency of the shipped skill, or only Type 0's own tooling?
-2. Source of truth. WO-21 makes the prose mission and spec normative and the
-   companions non-normative. Does the tree become the source, with the prose
-   generated from it?
-3. Independent cross-checks. If 2 is yes, do the scenarios and the walkthrough
-   stay hand-written, so they keep their value as independent checks?
-4. Dogfood headline. `todo/dogfood-v2-design-suite.md` names the context cache
-   as highest priority. Does the fold replace it, sit alongside it, or follow
-   it?
+1. Hy or the in-house reader: open. On 2026-10-17 Type 0 set the dependency
+   argument aside (Hy is pure Python) and would weigh token cost and Hy's
+   standing as a mainstream language instead, leaning towards letting the user
+   choose. Measured the same day with Hy 1.3.1: the readers agree on symbols,
+   keywords, strings and nesting, and disagree on bare section numbers. Hy
+   reads `1.10` as the float 1.1, so `1.1` and `1.10` collide, and it rejects
+   `1.2.3` as a malformed dotted identifier; the in-house reader keeps all
+   three as text. Hy 1.x ships as source only: pip built it cleanly in a
+   virtual environment and failed against this container's system setuptools.
+   Proposed: one grammar both readers accept, with section numbers written so
+   that Hy reads them as text, enforced by running both readers over the same
+   fixtures.
+2. Source of truth: decided 2026-10-17. A new stage comes before both the prose
+   and the DAG, and both derive from it, so "there's absolutely no room for
+   divergence". The DAG may be that stage itself or a reduction of it; either
+   way the why and the citations still reach the subagents.
+3. Scenarios and walkthrough: leaning, pending a worked example. They stay
+   authored rather than derived, as their own branch of the tree, linked to the
+   core nodes they exercise and handed to subagents with their tasks. Plain
+   prose first; a gloss-syntax form later, or both.
+4. Dogfood headline: open until the context cache is defined; see
+   `todo/dogfood-v2-design-suite.md`.
 
 The representation experiment is not among them: design/12 already made it
 "empirical confirmation, not a gate".
