@@ -51,8 +51,9 @@ the cause was found.
   check active.
 - Case-insensitive grep for `chl`: nothing under `skill/`. The remaining hits
   are the tests that exercise the old suffix, the `RESERVED_TERMS` entry, the
-  history in `CLAUDE.md`, one annotated line in `agenda/README.md`, and the
-  measurement row named below.
+  history in `CLAUDE.md`, the hand-written state summary in
+  `agenda/README.md`, which a separate change replaces with a generated report,
+  and the measurement row named below.
 
 ## Not changed
 

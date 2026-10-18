@@ -7,14 +7,22 @@ defects, unambiguous fixes, cheap to reverse.
 ## multiedit: traceback when output is piped into `head`
 
 `./multiedit grep ... | head` ended with `BrokenPipeError: [Errno 32] Broken
-pipe` on stderr once the reader closed the pipe. The entry point now flushes
-stdout inside a `try`, and on `BrokenPipeError` points stdout at devnull and
-exits 1, which is the handling the Python `signal` docs give for SIGPIPE.
+pipe` on stderr once the reader closed the pipe. The first fix, earlier the same day, exited quietly, as the Python `signal`
+docs suggest for SIGPIPE. That was the wrong direction. Type 0 pointed out that
+multiedit output is meant to be read whole, so piping it into `head` is misuse,
+and the traceback was the only thing saying so: the quiet exit turned a loud
+failure into a silent one.
 
-Verified: a 50,000-line grep piped into `head -n 1` ended with that error
-before the change and wrote 0 bytes to stderr after it. Regression test:
-`test_grep_piped_into_head_exits_without_a_traceback` in
-`tests/test_multiedit.py`.
+Now it fails loudly and usefully: a one-line message on stderr naming the
+misuse and the fix, exit status 141, no traceback. With `2>&1 | head` the
+message goes down the same closed pipe and is lost, which is why `CLAUDE.md`
+also states the rule under multiedit's common failure modes. The general lesson
+went into Design posture: before silencing a crash, check whether it was the
+only sign of misuse.
+
+Verified by `test_truncating_the_output_fails_loudly` in
+`tests/test_multiedit.py`: a 50,000-line grep piped into `head -n 1` exits 141
+with that message and no traceback.
 
 ## packager: a binary file under `skill/` crashed validation
 

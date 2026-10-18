@@ -438,7 +438,7 @@ Structure them so meaningful execution is trivial.
 **Design posture.**
 Top-down: Design by Contract, Intent-Driven Design, Black-Box Design. Modular
 over monolithic. Elegant over brute force. Creativity over cargo cult. YAGNI.
-Idempotent where appropriate. Loud failures over silent poison. No placeholders
+Idempotent where appropriate. Loud failures over silent poison, fixes included: before silencing a crash, check whether it was the only sign of misuse, and if it was, make the signal clearer instead of quieter. No placeholders
 without prior agreement. Prefer parsing over regex. Regex is fine
 for development use — grepping during sessions, ad-hoc searches — but never
 embed regex in delivered code without rigorous testing first.
@@ -819,6 +819,14 @@ stage all edits with `me.edit()` before a single `me.apply()` call -- multiedit
 resolves all markers against the original content atomically. For files needing
 many scattered edits, use a large granularity (`granularity=10000`) so the whole
 file is one block, making any unique string a valid marker.
+
+**"the reader closed the pipe before the output ended"**: multiedit's output
+was piped into `head`, `sed q` or the like, and it exited 141. Its output is
+meant to be read whole: a truncated read drops blocks and markers without
+saying which, which makes multiedit worse than a plain read. Narrow the request
+instead: fewer paths, a tighter pattern, a different `--granularity`. `cut`,
+`awk`, `tail` and `2>&1 | head` drop content too and escape the check, so don't
+pipe multiedit output into anything that discards part of it.
 
 ### What multiedit does NOT replace
 
