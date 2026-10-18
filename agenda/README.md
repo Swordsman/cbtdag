@@ -101,7 +101,7 @@ flight.
   satisfy the gate). Done 2026-08-25.
 - `WO-21` multi-document design suite. Shipped 2026-08-23. Phase 0 now produces
   six documents; `design_suite_chl.md` and `design_suite_check.py` are new in the
-  bundle.
+  bundle. The companion doc is `design_suite_companion.md` since 2026-10-17.
 - `WO-22` multiedit full CLI. Done 2026-08-30. `mv/cp/rm/mkdir`, `grep/hash/wc`,
   conditional routing.
 - `batch-read-write-helper` — built as `skill/references/multiedit.py`.

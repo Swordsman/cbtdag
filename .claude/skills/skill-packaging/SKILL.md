@@ -47,6 +47,7 @@ The script refuses to build on any of these, rather than shipping a broken bundl
 - a dangling symlink under `skill/`
 - a base64-wrapped doc that fails to decode, or decodes without its end marker — a truncated payload is still *valid* base64 and passes every other check, so the marker (`SENTINEL` in the script) is the only thing that distinguishes a whole document from half of one
 - a shipped `.py` that does not parse — this specifically catches a clone made with `core.symlinks=false` (the Windows default), where `skill/references/taskdagger-cli.py` arrives as a 19-byte text file containing `../../taskdagger-cli.py`. It is a real file, not a dangling symlink, so nothing else notices; without this check the build would succeed and ship a bundle with no CLI in it
+- a reserved term anywhere in the bundle, as a word in the text or part of a file name. `RESERVED_TERMS` in the script lists each one with the reason it is taken: a term the operator already uses for something else
 
 ## After building
 

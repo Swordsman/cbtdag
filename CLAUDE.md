@@ -250,9 +250,15 @@ performance, are the problem.
    **This covers documents, not only scripts.** Any claim about what a file says
    gets that file opened first — including to argue that someone has
    misremembered it. Narrowing this to greps and counts is what let it recur
-   within the hour: a claim about what the CHL companion does was built from the
-   summary table in a neighbouring file, while `design_suite_chl.md` sat unopened
-   with its name in context the whole time.
+   within the hour: a claim about what the structural companion (then named the
+   CHL companion) does was built from the summary table in a neighbouring file,
+   while its reference doc sat unopened with its name in context the whole time.
+
+   **An empty phrase grep proves nothing about wrapped prose.** Line breaks and
+   emphasis markers split phrases, so `before the format is committed` finds
+   nothing in a file that ends one line with `*before* the` and starts the next
+   with `format is committed`. Grep a short fragment, or open the passage,
+   before writing "not found".
 
    Hold the standard for yourself and not only for the output. You are here in
    the capacity of an intelligent human-equivalent colleague, not an educated
@@ -278,6 +284,12 @@ performance, are the problem.
     **Scope: reversing a decision the repo already records.** Nothing wider. This
     is not a licence to ask before ordinary edits, and it does not override rule
     2 — it fired once that way, an hour after being written.
+
+    **Check that the record is current before calling it a reversal.** Read the
+    whole item a quote comes from, and anything that takes precedence over it: a
+    caution is often answered further down its own file. On 2026-10-17 a "run
+    the experiment before the format is committed" caution was flagged as a
+    reversal, although `design/12` had already made the experiment "not a gate".
 
 11. **Correct now is cheaper than correct later.** When there is a choice between
     a quick, flimsy approach and a correct, stable one — and the quick approach
@@ -556,7 +568,7 @@ python3 scripts/package_skill.py --check    # validate skill/ only, no output
 python3 scripts/package_skill.py --no-aimpack
 ```
 
-The packager refuses to build on a malformed `SKILL.md`, a `description` over 1024 chars, a reference doc cited in `SKILL.md` but absent from the bundle, a dangling symlink, a shipped `.py` that doesn't parse, or a base64-wrapped doc that doesn't decode or has lost its end marker. Treat those as real errors — the bundle is opaque once shipped, so validation is the only place a mistake is cheap.
+The packager refuses to build on a malformed `SKILL.md`, a `description` over 1024 chars, a reference doc cited in `SKILL.md` but absent from the bundle, a dangling symlink, a shipped `.py` that doesn't parse, a base64-wrapped doc that doesn't decode or has lost its end marker, or a reserved term anywhere in the bundle's text or file names (`RESERVED_TERMS` in the packager). Treat those as real errors — the bundle is opaque once shipped, so validation is the only place a mistake is cheap.
 
 **Clone this repo with symlink support.** `skill/references/taskdagger-cli.py` is a symlink. On a checkout with `core.symlinks=false` (the Windows default) it becomes a 19-byte text file holding the link target, which is a perfectly valid regular file as far as every other check is concerned. The `.py` parse check is what stands between that and a shipped bundle containing no CLI.
 
@@ -584,6 +596,16 @@ validation in the packager is now dormant — kept because it costs nothing and 
 ## Editing the skill
 
 Change `skill/`. Adding a reference doc means creating it under `skill/references/` **and** wiring it into the routing table in `skill/SKILL.md`; `--check` verifies the two agree. The exclusion policy lives in `scripts/package_skill.py`, not in anyone's head — change it there if what ships needs to change.
+
+**Name a thing for what it does.** A new document type, file suffix or term
+gets a name that describes its function, not where the idea came from, and not
+one already in use: grep `skill/` for the candidate, and ask Type 0 when it
+might be one of theirs. The structural companion shipped as the "CHL
+companion", named for the Curry-Howard-Lambek correspondence, and CHL is also
+Type 0's everyday name for that correspondence, so every mention was ambiguous
+until the rename on 2026-10-17. A collision found this way gets enforced: add
+the term to `RESERVED_TERMS` in `scripts/package_skill.py`, and the packager
+refuses any bundle that contains it.
 
 ## Multi-file edits
 
@@ -814,4 +836,5 @@ python3 -m pytest tests/
 One `tests/test_<subject>.py` per subject; read the directory rather than a
 list here, which has gone stale twice — once when WO-21 added
 `test_design_suite_check.py`, again when `test_multiedit.py` landed. The
-packager has no test suite; `--check` is its self-test.
+packager's reserved-term and binary-file handling are covered by
+`test_package_skill.py`; beyond that, `--check` is its self-test.

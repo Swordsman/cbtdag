@@ -292,6 +292,17 @@ def test_a_failed_batch_leaves_the_tree_untouched(tree):
 
 # -------------------------------------------------------- CLI: edit subcommand
 
+def test_grep_piped_into_head_exits_without_a_traceback(tmp_path):
+    big = tmp_path / "big.txt"
+    big.write_text("needle\n" * 50000)
+    proc = subprocess.run(
+        f'"{sys.executable}" "{MULTIEDIT}" grep needle "{big}" | head -n 1',
+        shell=True, capture_output=True, text=True)
+    assert len(proc.stdout.splitlines()) == 1
+    assert "Traceback" not in proc.stderr
+    assert "BrokenPipeError" not in proc.stderr
+
+
 def test_cli_edit_basic(tree, tmp_path):
     a, _ = tree
     spec = json.dumps([{"block": 0, "start": "line 02\n", "text": "REPLACED\n"}])
