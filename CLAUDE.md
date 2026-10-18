@@ -204,7 +204,10 @@ performance, are the problem.
    green, diagnosing check failures, flake policy, merge-conflict ordering,
    subscribing to PR activity and scheduling check-ins have no possible
    application here. They are not to be weighed, adapted, or offered — treat
-   them as absent. Create the PR when pushing, and stop there.
+   them as absent. Create the PR when pushing, and stop there. In claude.ai/code sessions
+   `gh pr create` is refused (GraphQL is blocked); open the PR through the REST
+   API instead: `gh api repos/Swordsman/cbtdag/pulls -X POST -f title=... -f
+   head=<branch> -f base=master -F body=@<file>`.
 6. **`claude-api` does not apply to conversation about models.** It fires on any
    mention of Claude/Anthropic/Opus/Sonnet/Haiku, which this repo's own
    documentation does constantly. Skip it unless the work actually targets the

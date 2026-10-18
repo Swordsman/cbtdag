@@ -90,6 +90,64 @@ Migration constraints resolved: JSON stays as interchange (Design 13 §6),
 canonical form is defined over structure not syntax (Design 13 §6.2),
 CLI changes deferred to implementation phase.
 
+## Direction proposed 2026-10-17 (not decided)
+
+Discussed with Type 0 and recorded before the decisions below are made. Read
+it as the shape of a proposal, not a plan.
+
+**Idea.** Fold a constrained spec format into taskdagger so that the spec is the
+build plan: one s-expression tree that a linter checks, a glosser renders as
+prose, and an exporter turns into the DAG and the work orders.
+
+**Layers.** Every node is a why, a what or a how. The why is authored and never
+generated; a what derives from a why, a how from a what, and each node links
+upward with `:for`. Lint: a what with no why is unjustified, a how with no what
+is untraceable, and a why that nothing serves is unmet unless tagged
+aspirational.
+
+**Negatives and open items.** `why-not`, `what-not` and `how-not` record
+rejected options with `:reason` and `:revisit-when`. The stances `maybe` and
+`maybe-not` mark undecided items with `:decide-when`; nothing freezes on top of
+a maybe.
+
+**Qualifiers, not layers.** When, where, which and who qualify a node, with a
+small temporal vocabulary: always, never, before, after, until, while.
+
+**Glosses as code.** A gloss is written in symbols, not strings. Each verb in
+the closed vocabulary owns a prose generator, and the generated prose is
+checked against ASD-STE100-style rules, so the rendering is unambiguous by
+construction.
+
+**Safety.** The vocabulary is closed. Specs are read as data and dispatched,
+never evaluated.
+
+**Interpreters.** Lint, verify (citations), gloss, schema and `dag.json`
+export, work-order generation.
+
+**Citations.** Each carries a URL, an exact quote and a prefix. The verifier
+fetches and matches, and returns VERIFIED, NO_MATCH, DEAD or BLOCKED, against
+pinned URLs and snapshots.
+
+**Bootstrap.** A minimal reader and the linter come first. Dogfooding is the
+leading option: design the next taskdagger version in the new format.
+
+**Open decisions, asked 2026-10-17.**
+
+1. Hy or the in-house reader. This item's own caution prefers the in-house
+   reader; Type 0 said "Hy is ideal". Does Hy become the reader, and so a
+   dependency of the shipped skill, or only Type 0's own tooling?
+2. Source of truth. WO-21 makes the prose mission and spec normative and the
+   companions non-normative. Does the tree become the source, with the prose
+   generated from it?
+3. Independent cross-checks. If 2 is yes, do the scenarios and the walkthrough
+   stay hand-written, so they keep their value as independent checks?
+4. Dogfood headline. `todo/dogfood-v2-design-suite.md` names the context cache
+   as highest priority. Does the fold replace it, sit alongside it, or follow
+   it?
+
+The representation experiment is not among them: design/12 already made it
+"empirical confirmation, not a gate".
+
 ## Migration constraints
 
 - JSON stays as an interchange mode, so the round-trip must be lossless in both
