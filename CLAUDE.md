@@ -132,7 +132,8 @@ rebasing or resetting to the updated head — not that there is unmerged work.
 how to build. It does not hold status, and status claims elsewhere do not
 override it.**
 
-Live state is exactly one place: **`agenda/`**. Start at `agenda/README.md`.
+Live state is exactly one place: **`agenda/`**. Start at `agenda/README.md`,
+then run `python3 scripts/agenda_report.py` for what each state holds now.
 
 **An item's directory is its state** — `todo/`, `doing/`, `done/`, `blocked/`,
 `to-consider/`. Changing state means moving the file, so there is no status field
@@ -168,6 +169,10 @@ Rules that keep this from rotting:
    documents what this costs: `wash.md` calls the importance qualifier half of a
    load-bearing conjunction, and a code comment quietly overrode it on 12 of 36
    passes.
+7. **Counts and lists are queries.** Data that changes gets a report generated
+   when it is read, never a stored copy: `scripts/agenda_report.py` for the
+   agenda. A cache is fine only where it pays for itself, and then it is
+   validated when first read in a session, or on every read where that is cheap.
 
 If you find two documents disagreeing about current state, the one with the later
 date and a precedence footer wins — and the loser should be retired in the same
@@ -184,7 +189,9 @@ performance, are the problem.
    default, not a fact. Where observation contradicts it, the observation wins.
    Never rewrite an existing artifact to match a convention — commit trailers
    especially: attribute the model that did the work, and leave earlier
-   attributions alone.
+   attributions alone. Record an observed fact about the environment with where
+   you saw it ("seen in a claude.ai session on 2026-10-17"), not a guess at
+   which surfaces it covers: a session link's path does not name the surface.
 2. **A question is not a request — and an obvious fix is not a question.**
    "Did X work?", "is this right?", "what happened here?" ask for an answer:
    report and stop. The mirror error costs just as much — when you have found a
@@ -204,7 +211,12 @@ performance, are the problem.
    green, diagnosing check failures, flake policy, merge-conflict ordering,
    subscribing to PR activity and scheduling check-ins have no possible
    application here. They are not to be weighed, adapted, or offered — treat
-   them as absent. Create the PR when pushing, and stop there.
+   them as absent. Create the PR when pushing, and stop there. Where the session's GitHub proxy
+   blocks GraphQL, `gh pr create` fails; open the PR through the REST API
+   instead: `gh api repos/Swordsman/cbtdag/pulls -X POST -f title=... -f
+   head=<branch> -f base=master -F body=@<file>`. Seen in a claude.ai session on
+   2026-10-17, where the proxy's error said it covers Claude Code sessions in
+   general; not yet checked in claude.ai/code.
 6. **`claude-api` does not apply to conversation about models.** It fires on any
    mention of Claude/Anthropic/Opus/Sonnet/Haiku, which this repo's own
    documentation does constantly. Skip it unless the work actually targets the
@@ -364,11 +376,16 @@ performance, are the problem.
   times from the trailing position of a long reply and never got an answer —
   the position was the reason, and re-appending it a fourth time would have been
   the same mistake again.
-- **A question carries its own context.** Asking about `§3`, `WO-21 §10`, or
-  `example 4.2.1` is unanswerable by anyone who does not have that document open
-  at that line — and Type 0 usually does not. Quote the text you are asking
-  about, in the question. This costs a few tokens and is the difference between
-  a decision and a round trip; it burned one this session.
+- **A reference carries its own context.** Anything you point at that Type 0
+  cannot see right now (a component, a file, a setting, an old name) gets the
+  few words that pin it down: what it is and where it lives, or a path and a
+  line. "The old name" is unanswerable; "the old companion name, CHL companion"
+  is not. Questions above all: asking about `§3`, `WO-21 §10`, or
+  `example 4.2.1` is unanswerable by anyone who does not have that document
+  open at that line, so quote the text you are asking about, in the question.
+  Missing words cost a round trip, or a point skipped because it could not be
+  understood; the chatter that says little is what buries them, so cut that
+  instead.
 - **Minimize token cost**, both directions.
 
 This trims delivery, not substance. A finding dropped to be brief is a finding

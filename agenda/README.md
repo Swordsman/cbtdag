@@ -44,95 +44,15 @@ flight.
 
 ## Current state
 
-**Updated 2026-08-31.** Dogfooding round queued.
+Not stored here. Counts and lists are queries, so ask for them when you need
+them:
 
-**Doing (0)** — nothing claimed.
+    python3 scripts/agenda_report.py          # counts, plus every open item
+    python3 scripts/agenda_report.py --all    # done items listed too
 
-**Blocked (0)**
-
-**Todo (1)**
-
-- `dogfood-v2-design-suite` — P1. Use taskdagger's brownfield protocol on
-  itself. Phase 0 design suite for the next version. Key new feature:
-  context-cache / session-bootstrap mechanism (every managed project produces a
-  pre-computed context artifact for zero-exploration session startup). 9
-  to-consider items plus the context-cache feature are the raw input.
-
-**Done (24)** — 22 work orders plus 2 helpers
-
-- `WO-01` freeze gate consistency. Six checks added to `freeze-contract` in CLI.
-- `WO-02` external library contracts. Freeze requirement in `contracts.md`;
-  `orchestrator.md` 4.6a covers verify-now vs provisional-pending-verification.
-- `WO-03` precedence between conventions and contracts. Frozen contract wins;
-  conventions govern where no contract speaks; labels constrain nothing.
-- `WO-04` wash cycle interruption. **Shelved 2026-08-30** — one-shot prompt
-  replaces multi-pass cycles; machine preserved as cold storage under `--multi-pass`.
-- `WO-05` wash record consumption. **Shelved 2026-08-30** — same reason as WO-04.
-  Two sub-items survive: AAR trigger gate, Dragonglass numbers as first data point.
-- `WO-06` worker loss and executor durability. Checkpoint commits, unreported-worker
-  recovery, compaction guidance in `executor.md`; ephemeral strategy in `state.md`;
-  lost-worker detection in `distributed_execution.md`.
-- `WO-07` test path allocation. Work order template carries `{test_artifact_path}`;
-  `orchestrator.md` Phase 3.5 adds collision checking and scoping rule.
-- `WO-08` runtime dependency closure gets an owner. Phase 1.5 is optional for
-  planning and not optional before a build.
-- `WO-09` contract hash reproducibility. Canonical form defined.
-- `WO-10` sanctioned executor intervention. Four conjunctive conditions plus
-  mandatory recording of executor authorship.
-- `WO-11` wash budget, scope injection, washer identity, pool widening. All six
-  defects addressed in `washing_machine.py`. Merged via PR #8, 2026-08-24.
-- `WO-12` adversarial verification. No-peeking split between implementer and test
-  author documented in `executor.md`, test-authoring brief in
-  `work_order_template.md`, authorship distinction in `SKILL.md`.
-- `WO-13` six orchestration rules in `executor.md`.
-- `WO-14` rescue and preserve the AAR corpus. Both halves complete 2026-08-08.
-- `WO-15` three CLI state-machine bugs. Freeze/break symmetry, chunk rollup
-  cross-reference, tier filtering on `ready`. `verify-state` command added.
-  16 regression tests.
-- `WO-16` drone/pilot pattern. `drone_execution.md` added to the bundle; wired
-  into `SKILL.md`, `work_order_template.md`, `manifest.md`, `executor.md`.
-- `WO-17` recursive black-box decomposition to axioms. Done 2026-08-30. Integrated
-  into `design_phase.md`, `manifest.md`, `CLAUDE.md`.
-- `WO-18` integration must gate completion. Integration gate in `executor.md`,
-  per-pool verification in `chunks.md`, integration placement in `orchestrator.md`,
-  `verification_coverage` in `aar.md`.
-- `WO-19` session handoff policy. Seven conventions added to `executor.md`.
-- `WO-20` chunk gate in spec-only mode. Chose option 3 (frozen boundary contracts
-  satisfy the gate). Done 2026-08-25.
-- `WO-21` multi-document design suite. Shipped 2026-08-23. Phase 0 now produces
-  six documents; `design_suite_chl.md` and `design_suite_check.py` are new in the
-  bundle.
-- `WO-22` multiedit full CLI. Done 2026-08-30. `mv/cp/rm/mkdir`, `grep/hash/wc`,
-  conditional routing.
-- `batch-read-write-helper` — built as `skill/references/multiedit.py`.
-- `oneshot-wash-primary` — one-shot is now default, multi-pass available via flag.
-
-**To consider (9)** — five added 2026-08-23/24 from Type 0 direction
-
-- **The shipped documents are optimised for neither reader.** Measured: `wash.md`
-  is 93 prose lines to 4 of code, `executor_impl.md` is 1 to 149, `state.md` is 4
-  prose to 63 table — peers in one directory, three unrelated registers, no rule
-  saying which form a document takes. The two readers' content is tangled inside
-  each document, so separating them comes before any question of two versions.
-  The s-expression item is the same complaint in the data layer.
-- **Modularity principle + a tracked file index.** The modularity half largely
-  restates existing doctrine less precisely; the index half is new, and is the
-  bridge between greenfield and brownfield.
-- **Cross-session knowledgebase mechanism.** Intent settled, mechanism open; the
-  obvious implementation is known to be wrong.
-- **A general repo-state convention + workspace setup check.** Generalises this
-  directory beyond taskdagger. Blocked on two cheap decisions — the bucket set,
-  and where the convention lives — both expensive to change later.
-- **Work orders that cite the spec by section.** Now possible because WO-21 gave the
-  spec addressable section numbers; whether it is worth doing turns on a
-  worker-autonomy question, not a formatting one.
-- **Prewash redactions.** Redactions from the original wash prompt committed in
-  `799d31c`. Candidates for remerge if the shipped version underperforms.
-- **Rename CLI importable.** `taskdagger-cli.py` has a hyphen, making it
-  unimportable via normal Python import.
-- **Repo exploration findings (2026-08-30).** Verified inconsistencies and
-  recommended actions from a systematic repo audit. Several fixed same-session;
-  design/08 action items and dependency manifest gap remain open.
+This section used to be a hand-written summary. It went stale at least twice,
+and a stale summary misleads the next session silently; the directories are
+the state, so the report reads them directly.
 
 ## Where the rest lives
 

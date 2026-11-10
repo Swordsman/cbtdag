@@ -43,7 +43,9 @@ someone hopes is spelled right.
   a skill people install and point at their own repos. Sandboxing is a real
   design problem, not a footnote, and it should be settled before contracts
   become callable rather than after.
-- **Prefer the in-house reader to Hy.** Hy is a niche dependency that tracks
+- **Prefer the in-house reader to Hy.** *Superseded 2026-11-10: Hy is Type 0's
+  default s-expression dialect, and decision 1 below records the dependency
+  argument as set aside.* Hy is a niche dependency that tracks
   Python releases with lag, and betting the DAG format on it is a supply-chain
   risk. Two in-house precedents already exist — see below.
 - **The premise is untested and cheap to test.** That a model reads s-expressions
@@ -89,6 +91,75 @@ JSON round-trip is lossless by construction; the representation experiment
 Migration constraints resolved: JSON stays as interchange (Design 13 §6),
 canonical form is defined over structure not syntax (Design 13 §6.2),
 CLI changes deferred to implementation phase.
+
+## Direction proposed 2026-10-17 (not decided)
+
+Discussed with Type 0 and recorded before the decisions below are made. Read
+it as the shape of a proposal, not a plan.
+
+**Idea.** Fold a constrained spec format into taskdagger so that the spec is the
+build plan: one s-expression tree that a linter checks, a glosser renders as
+prose, and an exporter turns into the DAG and the work orders.
+
+**Layers.** Every node is a why, a what or a how. The why is authored and never
+generated; a what derives from a why, a how from a what, and each node links
+upward with `:for`. Lint: a what with no why is unjustified, a how with no what
+is untraceable, and a why that nothing serves is unmet unless tagged
+aspirational.
+
+**Negatives and open items.** `why-not`, `what-not` and `how-not` record
+rejected options with `:reason` and `:revisit-when`. The stances `maybe` and
+`maybe-not` mark undecided items with `:decide-when`; nothing freezes on top of
+a maybe.
+
+**Qualifiers, not layers.** When, where, which and who qualify a node, with a
+small temporal vocabulary: always, never, before, after, until, while.
+
+**Glosses as code.** A gloss is written in symbols, not strings. Each verb in
+the closed vocabulary owns a prose generator, and the generated prose is
+checked against ASD-STE100-style rules, so the rendering is unambiguous by
+construction.
+
+**Safety.** The vocabulary is closed. Specs are read as data and dispatched,
+never evaluated.
+
+**Interpreters.** Lint, verify (citations), gloss, schema and `dag.json`
+export, work-order generation.
+
+**Citations.** Each carries a URL, an exact quote and a prefix. The verifier
+fetches and matches, and returns VERIFIED, NO_MATCH, DEAD or BLOCKED, against
+pinned URLs and snapshots.
+
+**Bootstrap.** A minimal reader and the linter come first. Dogfooding is the
+leading option: design the next taskdagger version in the new format.
+
+**Decisions so far.**
+
+1. Hy or the in-house reader: open. On 2026-10-17 Type 0 set the dependency
+   argument aside (Hy is pure Python) and would weigh token cost and Hy's
+   standing as a mainstream language instead, leaning towards letting the user
+   choose. Measured the same day with Hy 1.3.1: the readers agree on symbols,
+   keywords, strings and nesting, and disagree on bare section numbers. Hy
+   reads `1.10` as the float 1.1, so `1.1` and `1.10` collide, and it rejects
+   `1.2.3` as a malformed dotted identifier; the in-house reader keeps all
+   three as text. Hy 1.x ships as source only: pip built it cleanly in a
+   virtual environment and failed against this container's system setuptools.
+   Proposed: one grammar both readers accept, with section numbers written so
+   that Hy reads them as text, enforced by running both readers over the same
+   fixtures.
+2. Source of truth: decided 2026-10-17. A new stage comes before both the prose
+   and the DAG, and both derive from it, so "there's absolutely no room for
+   divergence". The DAG may be that stage itself or a reduction of it; either
+   way the why and the citations still reach the subagents.
+3. Scenarios and walkthrough: leaning, pending a worked example. They stay
+   authored rather than derived, as their own branch of the tree, linked to the
+   core nodes they exercise and handed to subagents with their tasks. Plain
+   prose first; a gloss-syntax form later, or both.
+4. Dogfood headline: open until the context cache is defined; see
+   `todo/dogfood-v2-design-suite.md`.
+
+The representation experiment is not among them: design/12 already made it
+"empirical confirmation, not a gate".
 
 ## Migration constraints
 
