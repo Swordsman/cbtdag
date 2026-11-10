@@ -29,7 +29,7 @@ Populated entries:
 - `agenda/to-consider/repo-state-convention.md`
 - `skill/README.md`, `skill/contributing.md`, `skill/resilience.md`
 - `skill/references/executor.md` (exemplar), `executor_impl.md`,
-  `design_suite_chl.md`, `parallelism.md`, `build_briefing.md`,
+  `design_suite_companion.md`, `parallelism.md`, `build_briefing.md`,
   `worker_autonomy.md`, `drone_execution.md`, `dependency_analysis.md`,
   `distributed_execution.md`, `aar.md`
 

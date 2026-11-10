@@ -97,7 +97,7 @@ def suite(tmp_path):
         (tmp_path / f"{name}_v0.1.0.md").write_text(PROSE.format(name=name))
         body = WALK_NODES if name == "walkthrough" else NODES.format(
             p="mission" if name == "mission" else "spec")
-        (tmp_path / f"{name}_chl_v0.1.0.md").write_text(f"# {name} companion\n\n{body}")
+        (tmp_path / f"{name}_companion_v0.1.0.md").write_text(f"# {name} companion\n\n{body}")
     return tmp_path
 
 
@@ -121,8 +121,13 @@ def test_summary_counts_nodes_and_edges(suite):
 
 
 def test_missing_companion_is_reported(suite):
-    (suite / "scenarios_chl_v0.1.0.md").unlink()
+    (suite / "scenarios_companion_v0.1.0.md").unlink()
     assert "missing" in kinds(run(suite))
+
+
+def test_missing_companion_names_files_under_an_old_suffix(suite):
+    (suite / "spec_companion_v0.1.0.md").rename(suite / "spec_chl_v0.1.0.md")
+    assert any("spec_chl_v0.1.0.md" in str(d) for d in run(suite) if d.kind == "missing")
 
 
 def test_mixed_versions_are_reported(suite):
@@ -131,7 +136,7 @@ def test_mixed_versions_are_reported(suite):
 
 
 def test_unsafe_reference_when_dependency_undefined(suite):
-    path = suite / "spec_chl_v0.1.0.md"
+    path = suite / "spec_companion_v0.1.0.md"
     path.write_text(path.read_text().replace(";; 1.2 ← 1.1", ";; 1.2 ← 9.9"))
     defects = run(suite)
     assert "unsafe" in kinds(defects)
@@ -139,33 +144,33 @@ def test_unsafe_reference_when_dependency_undefined(suite):
 
 
 def test_orphan_when_nothing_depends_on_a_node(suite):
-    path = suite / "spec_chl_v0.1.0.md"
+    path = suite / "spec_companion_v0.1.0.md"
     path.write_text(path.read_text().replace(":tags (root internal)", ":tags (internal)"))
     assert "orphan" in kinds(run(suite))
 
 
 def test_cycle_is_detected(suite):
-    path = suite / "spec_chl_v0.1.0.md"
+    path = suite / "spec_companion_v0.1.0.md"
     path.write_text(path.read_text().replace(";; 1.2 ← 1.1", ";; 1.2 ← 1.1\n;; 1 ← ↗1.2"))
     defects = run(suite)
     assert "cycle" in kinds(defects)
 
 
 def test_forward_dependency_must_be_marked(suite):
-    path = suite / "spec_chl_v0.1.0.md"
+    path = suite / "spec_companion_v0.1.0.md"
     path.write_text(path.read_text().replace(";; 1.1 ← 1", ";; 1.1 ← 1, 1.2"))
     defects = run(suite)
     assert "unmarked-forward" in kinds(defects)
 
 
 def test_marked_forward_dependency_is_accepted(suite):
-    path = suite / "spec_chl_v0.1.0.md"
+    path = suite / "spec_companion_v0.1.0.md"
     path.write_text(path.read_text().replace(";; 1.1 ← 1", ";; 1.1 ← 1, ↗1.2"))
     assert "unmarked-forward" not in kinds(run(suite))
 
 
 def test_duplicate_edge_is_reported(suite):
-    path = suite / "spec_chl_v0.1.0.md"
+    path = suite / "spec_companion_v0.1.0.md"
     path.write_text(path.read_text().replace(";; 1.2 ← 1.1", ";; 1.2 ← 1.1\n;; 1.2 ← 1.1"))
     assert "duplicate-edge" in kinds(run(suite))
 
@@ -179,27 +184,27 @@ def test_section_without_a_node_is_a_coverage_gap(suite):
 
 
 def test_node_without_a_section_is_a_coverage_gap(suite):
-    path = suite / "spec_chl_v0.1.0.md"
+    path = suite / "spec_companion_v0.1.0.md"
     path.write_text(path.read_text().replace("(node 1.2", "(node 7.4"))
     defects = run(suite)
     assert any("7.4" in str(d) for d in defects)
 
 
 def test_walkthrough_must_cover_every_spec_node(suite):
-    path = suite / "walkthrough_chl_v0.1.0.md"
+    path = suite / "walkthrough_companion_v0.1.0.md"
     path.write_text(path.read_text().replace(":corresponds-to 1.2", ":corresponds-to 1.1"))
     defects = run(suite)
     assert any("not covered by the walkthrough" in str(d) for d in defects)
 
 
 def test_walkthrough_node_needs_validates(suite):
-    path = suite / "walkthrough_chl_v0.1.0.md"
+    path = suite / "walkthrough_companion_v0.1.0.md"
     path.write_text(path.read_text().replace('  :validates "mechanism-matches-spec")', "  )", 1))
     assert any(":validates" in str(d) for d in run(suite))
 
 
 def test_scenarios_may_not_introduce_mechanisms(suite):
-    path = suite / "scenarios_chl_v0.1.0.md"
+    path = suite / "scenarios_companion_v0.1.0.md"
     path.write_text(path.read_text().replace("spec-parser", "invented-parser"))
     assert "scope" in kinds(run(suite))
 
@@ -240,7 +245,7 @@ def test_invalid_glosses(gloss, fragment):
 
 
 def test_bad_category_and_tag_are_reported(suite):
-    path = suite / "spec_chl_v0.1.0.md"
+    path = suite / "spec_companion_v0.1.0.md"
     text = path.read_text().replace(":cat thesis", ":cat wibble").replace(":tags (durable)", ":tags (sturdy)")
     path.write_text(text)
     defects = run(suite)
@@ -250,7 +255,7 @@ def test_bad_category_and_tag_are_reported(suite):
 
 
 def test_duplicate_term_is_reported(suite):
-    path = suite / "spec_chl_v0.1.0.md"
+    path = suite / "spec_companion_v0.1.0.md"
     path.write_text(path.read_text().replace("spec-writer", "spec-parser"))
     assert any("more than one node" in str(d) for d in run(suite))
 
@@ -267,7 +272,7 @@ MATRIX = """```
 
 
 def test_matrix_edges_are_parsed(suite):
-    path = suite / "spec_chl_v0.1.0.md"
+    path = suite / "spec_companion_v0.1.0.md"
     text = path.read_text()
     text = text[:text.index("```\n;; §1 edges")] + MATRIX
     path.write_text(text)
@@ -286,7 +291,7 @@ def test_matrix_forward_mark_is_honoured():
 
 
 def test_main_exits_nonzero_on_defects(suite, capsys):
-    (suite / "spec_chl_v0.1.0.md").unlink()
+    (suite / "spec_companion_v0.1.0.md").unlink()
     assert dsc.main([str(suite)]) == 1
     assert "missing" in capsys.readouterr().out
 

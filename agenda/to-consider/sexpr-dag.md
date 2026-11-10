@@ -55,8 +55,8 @@ someone hopes is spelled right.
 
 ## taskdagger already ships s-expressions
 
-This is not a new format decision. `skill/references/design_suite_chl.md`
-specifies CHL companion nodes as s-expressions —
+This is not a new format decision. `skill/references/design_suite_companion.md`
+specifies structural companion nodes as s-expressions —
 `(node ID :cat ... :term ... :gloss ... :tags ...)` — and
 `skill/references/design_suite_check.py` already parses and validates them.
 aimpack, per its own description, supports S-expression instructions.
