@@ -43,7 +43,9 @@ someone hopes is spelled right.
   a skill people install and point at their own repos. Sandboxing is a real
   design problem, not a footnote, and it should be settled before contracts
   become callable rather than after.
-- **Prefer the in-house reader to Hy.** Hy is a niche dependency that tracks
+- **Prefer the in-house reader to Hy.** *Superseded 2026-11-10: Hy is Type 0's
+  default s-expression dialect, and decision 1 below records the dependency
+  argument as set aside.* Hy is a niche dependency that tracks
   Python releases with lag, and betting the DAG format on it is a supply-chain
   risk. Two in-house precedents already exist — see below.
 - **The premise is untested and cheap to test.** That a model reads s-expressions
