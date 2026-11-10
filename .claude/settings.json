@@ -1,4 +1,15 @@
 {
+  "extraKnownMarketplaces": {
+    "sync-swords": {
+      "source": {
+        "source": "github",
+        "repo": "Swordsman/sync_swords_plugin"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "sync-swords-plugin@sync-swords": true
+  },
   "hooks": {
     "PreToolUse": [
       {
@@ -7,17 +18,6 @@
           {
             "type": "command",
             "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-history-rewrite.py\""
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 /home/user/flight-recorder/scripts/littlewing_hook.py"
           }
         ]
       }
