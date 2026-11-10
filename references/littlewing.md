@@ -71,8 +71,8 @@ session: 73fb986c  2026-09-06 13:31 UTC  7h22m
 size: 17634 bytes  296 lines  36 turns (8u/28a)
 ```
 
-**Size guidelines:** Under ~20KB, read it all. Over ~50KB, read just the tail
-(last ~200 lines). The bridge gives continuity with the previous session's
+**Size guidelines:** Under ~200KB, read it all. Over ~200KB, regenerate with `--enhance`
+(the overlay pyramid compresses it), as CLAUDE.md says. The bridge gives continuity with the previous session's
 decisions, findings, and open threads.
 
 Use `--exclude <id>` to skip the current session if it has already been

@@ -21,17 +21,6 @@
           }
         ]
       }
-    ],
-    "Stop": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 /home/user/flight-recorder/scripts/littlewing_hook.py"
-          }
-        ]
-      }
     ]
   }
 }

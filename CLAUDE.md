@@ -70,8 +70,10 @@ paragraph is evidence you have stopped reading it.
    problems. The failsafe for a genuinely broken multiedit is to tell Type 0.
    See `references/tool_call_economics.md` for the math.
 
-7. **Connect to flight-recorder and load the context bridge.** Session history
-   is archived to a sibling repo (`Swordsman/flight-recorder`) via a Stop hook.
+7. **Connect to flight-recorder and load the context bridge.** Sessions are
+   recorded by the sync-swords plugin's littlewing hooks (the plugin is enabled
+   in `.claude/settings.json`); the sibling repo `Swordsman/flight-recorder`
+   holds the older archive.
    If the repo is not already available in the session, connect it
    (`add_repo`/clone) early — without it you have no cross-session memory.
 
@@ -439,7 +441,8 @@ to runtime may be better than picking one.
 
 **Communication addenda.**
 BLUF — bottom line up front. No nudges: never end a message with an unsolicited
-offer. Do not ask questions whose answers you already know. When you have
+offer. Never open a message with "Fair." Do not ask questions whose answers
+you already know. When you have
 multiple questions, ask them all at once. Do not apologize for failures that are
 not yours — attribute failures to their genuine source; misattribution is license
 for repetition. Calibrate explanation depth to the user: track which terms and
