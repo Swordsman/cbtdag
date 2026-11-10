@@ -20,6 +20,14 @@ Three requirements, all from a real operational failure:
 - **Heredoc request bodies.** The contract text is what the drone is asked to implement. Shell inlining mangles it silently — escaped quotes, interpolated variables, truncated arguments. Use a heredoc.
 - **The pilot sends the work order, the contract, and the fixtures. It withholds its own test suite.** A pilot that shows the drone its tests has spent the cost and kept none of the verification value.
 
+> **Note, added 2026-11-02, corrected 2026-11-10 (likely cause of the hang, not confirmed): the DeepSeek call had no client timeout.** The first requirement above records the diagnosis as made at the time: a backgrounded job that never sends a completion notification. A likelier cause: if the drone ran through the sync-swords plugin's `drone_uav.py`, its DeepSeek call had no client timeout at all, so neither a provider's `timeout_seconds` (manifest, 120 by default) nor a work order's **Timeout** field reached it. Two different waits can hang such a call. Before the first token, DeepSeek's docs say the server closes the connection if inference hasn't started within 10 minutes, sending keep-alive lines meanwhile, so the server bounds that wait. After tokens start, a stall with keep-alives still arriving is bounded by nothing unless the client times the gap between tokens. Nothing has reproduced the hang, so treat the notification diagnosis as unconfirmed, not refuted. Rewrite the diagnosis once the cause is confirmed.
+>
+> Timeout policy for any drone call:
+>
+> - **Client timeout.** Use the provider's `timeout_seconds` or the work order's **Timeout** on the connection, so a dead call fails instead of waiting.
+> - **Stall timeout once tokens flow.** Bound the gap between tokens, not bytes: keep-alive lines keep the socket busy. `drone_uav.py` does both since plugin 0.15.2 (`DRONE_STALL_TIMEOUT_S`, default 300 s).
+> - **Retry with backoff**, within `drone.providers.*.max_rounds_per_task` (see Failure handling).
+
 ## Failure handling
 
 A drone round-trip can time out, truncate, or return something unusable. The pilot owns retry and knows when to report `stuck`. Retries are where unbounded repetition at full context becomes possible — the pilot must bound them (`drone.providers.*.max_rounds_per_task` in the manifest). See `manifest.md` → Wash configuration for the token budget mechanism that backstops runaway cycles.
