@@ -13,7 +13,7 @@ bind it. It never says where in the design that came from.
 That was reasonable while the spec was one prose document with no addressable
 interior: there was nothing to cite. WO-21 changed that. The spec now carries
 correct, consistent section numbering by rule, and every statement in it has a
-node ID in the CHL companion that matches. A work order could now say "per Design
+node ID in the structural companion that matches. A work order could now say "per Design
 Spec §4.2" and mean something a worker could act on.
 
 ## Why it is not obviously a good idea

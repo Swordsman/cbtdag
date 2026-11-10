@@ -34,6 +34,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
+from itertools import groupby
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -62,6 +63,17 @@ ZIP_EPOCH = (1980, 1, 1, 0, 0, 0)
 
 # End marker every base64-wrapped doc must carry, so truncation is detectable.
 SENTINEL = "<!-- end of operator notes -->"
+
+# Terms that may not appear anywhere in the bundle, as a word in the text or a
+# part of a file name. Each one is already in use by the operator for something
+# else, so a skill that borrows it makes every use of the term ambiguous. The
+# reason travels with the entry, so nobody removes one without knowing what it
+# guards. Matching is by whole token and ignores case: "chl" catches `CHL` and
+# `design_suite_chl.md`, not "archly".
+RESERVED_TERMS = {
+    "chl": "the operator's name for the Curry-Howard-Lambek correspondence, "
+           "retired as a taskdagger name on 2026-10-17",
+}
 
 
 class PackagingError(Exception):
@@ -168,7 +180,10 @@ def validate(source: Path, files: list[Path]) -> dict[str, str]:
     # hand-edited payload would ship silently and the documentation inside it
     # would simply be gone.
     for rel in files:
-        body = (source / rel).resolve().read_text(encoding="utf-8")
+        try:
+            body = (source / rel).resolve().read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue  # not text, so no base64 block; non_text_files() reports it
         if "base64 -d <<'EOF'" not in body:
             continue
         try:
@@ -206,7 +221,42 @@ def validate(source: Path, files: list[Path]) -> dict[str, str]:
                 f"re-clone with symlink support."
             ) from exc
 
+    # A reserved term anywhere in the bundle refuses the build. The fix is a
+    # rename; RESERVED_TERMS says why each term is taken.
+    hits = reserved_term_hits(source, files)
+    if hits:
+        terms = sorted({term.lower() for _, term in hits})
+        raise PackagingError(
+            "reserved term in the bundle. "
+            + " ".join(f"{t!r} is {RESERVED_TERMS[t]}." for t in terms)
+            + " Rename every use:\n  "
+            + "\n  ".join(f"{where}: {term}" for where, term in hits)
+        )
+
     return fields
+
+
+def _tokens(text: str):
+    """Maximal runs of letters and digits; anything else separates them."""
+    for is_word, run in groupby(text, str.isalnum):
+        if is_word:
+            yield "".join(run)
+
+
+def reserved_term_hits(source: Path, files: list[Path]) -> list[tuple[str, str]]:
+    """(where, term) for every reserved term in the bundle's paths and text."""
+    hits: list[tuple[str, str]] = []
+    for rel in files:
+        name = rel.as_posix()
+        hits += [(name, t) for t in _tokens(name) if t.lower() in RESERVED_TERMS]
+        try:
+            text = (source / rel).resolve().read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        for lineno, line in enumerate(text.splitlines(), 1):
+            hits += [(f"{name}:{lineno}", t) for t in _tokens(line)
+                     if t.lower() in RESERVED_TERMS]
+    return hits
 
 
 def non_text_files(source: Path, files: list[Path]) -> list[Path]:

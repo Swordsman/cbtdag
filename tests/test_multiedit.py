@@ -292,6 +292,23 @@ def test_a_failed_batch_leaves_the_tree_untouched(tree):
 
 # -------------------------------------------------------- CLI: edit subcommand
 
+def test_truncating_the_output_fails_loudly(tmp_path):
+    big = tmp_path / "big.txt"
+    big.write_text("needle\n" * 50000)
+    me = subprocess.Popen([sys.executable, MULTIEDIT, "grep", "needle", str(big)],
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    head = subprocess.Popen(["head", "-n", "1"], stdin=me.stdout,
+                            stdout=subprocess.PIPE)
+    me.stdout.close()  # head now holds the only read end
+    first, _ = head.communicate(timeout=60)
+    err = me.stderr.read().decode()
+    me.stderr.close()
+    assert me.wait(timeout=60) == 141
+    assert len(first.splitlines()) == 1
+    assert "read whole" in err
+    assert "Traceback" not in err
+
+
 def test_cli_edit_basic(tree, tmp_path):
     a, _ = tree
     spec = json.dumps([{"block": 0, "start": "line 02\n", "text": "REPLACED\n"}])

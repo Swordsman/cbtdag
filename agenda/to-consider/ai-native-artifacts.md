@@ -91,7 +91,7 @@ From the same message, on `dag.json`:
 
 ## What already exists, and its polarity
 
-`skill/references/design_suite_chl.md` specifies CHL companions as s-expression
+`skill/references/design_suite_companion.md` specifies structural companions as s-expression
 nodes with adjacency matrices, and `design_suite_check.py` validates them —
 dangling references, orphaned definitions, cycles, node/section correspondence.
 So a formal, machine-navigable representation of a prose document is already

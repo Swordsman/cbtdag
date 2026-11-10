@@ -26,3 +26,18 @@ no invalidation mechanism. Every session that touches agenda items must also
 update the README, and the failure mode (forgetting to update) is silent and
 misleading. The agenda system was designed so that `git mv` is the state change;
 a summary that requires separate maintenance undermines that design.
+
+## Outcome (done 2026-10-17)
+
+Type 0, 2026-10-17: "the count should be dynamic, not stored in a text file.
+it should be generated via a script as a report by looking at the agenda
+items". Done as point 1 proposed: `scripts/agenda_report.py` prints counts and
+open items on demand, and the "Current state" section of `agenda/README.md`
+now points at it. Point 3 holds by construction.
+
+Point 2 was narrowed. The report prints each `doing/` item's claim line and
+flags a missing one; judging whether a claim is stale stays with the reader.
+"A claim older than the last commit touching the item" describes ordinary
+progress rather than a dead claim, so it was not adopted as the test.
+
+Covered by `tests/test_agenda_report.py`.

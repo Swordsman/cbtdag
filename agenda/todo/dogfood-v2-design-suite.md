@@ -92,7 +92,7 @@ substantially enhanced with untested features. The dogfood is testing the new
 features, not the concept — expect something to break.
 
 **2026-09-01 session also built:** the `.tdagger/manifest/` system (see
-`agenda/doing/manifest-system.md`). This was a detour from the dogfood — Type 0
+`agenda/todo/manifest-system.md`). This was a detour from the dogfood — Type 0
 identified the need during the substrate survey and prioritized it immediately.
 The manifest is now infrastructure for the dogfood itself.
 

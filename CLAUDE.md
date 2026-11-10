@@ -70,8 +70,10 @@ paragraph is evidence you have stopped reading it.
    problems. The failsafe for a genuinely broken multiedit is to tell Type 0.
    See `references/tool_call_economics.md` for the math.
 
-7. **Connect to flight-recorder and load the context bridge.** Session history
-   is archived to a sibling repo (`Swordsman/flight-recorder`) via a Stop hook.
+7. **Connect to flight-recorder and load the context bridge.** Sessions are
+   recorded by the sync-swords plugin's littlewing hooks (the plugin is enabled
+   in `.claude/settings.json`); the sibling repo `Swordsman/flight-recorder`
+   holds the older archive.
    If the repo is not already available in the session, connect it
    (`add_repo`/clone) early — without it you have no cross-session memory.
 
@@ -81,7 +83,7 @@ paragraph is evidence you have stopped reading it.
    python3 <flight-recorder>/scripts/littlewing.py bridge --project cbtdag -o /tmp/bridge.md
    ```
    This writes the file and prints its size. **Check the size before reading.**
-   Under ~20KB, read it all. Over ~20KB, regenerate with `--enhance` — this
+   Under ~200KB, read it all. Over ~200KB, regenerate with `--enhance` — this
    runs the overlay pyramid (a separate model compresses the conversation),
    producing a bridge small enough to read in full. The main thread never
    decides what to trim from its own input; a separate agent does the
@@ -132,7 +134,8 @@ rebasing or resetting to the updated head — not that there is unmerged work.
 how to build. It does not hold status, and status claims elsewhere do not
 override it.**
 
-Live state is exactly one place: **`agenda/`**. Start at `agenda/README.md`.
+Live state is exactly one place: **`agenda/`**. Start at `agenda/README.md`,
+then run `python3 scripts/agenda_report.py` for what each state holds now.
 
 **An item's directory is its state** — `todo/`, `doing/`, `done/`, `blocked/`,
 `to-consider/`. Changing state means moving the file, so there is no status field
@@ -168,6 +171,10 @@ Rules that keep this from rotting:
    documents what this costs: `wash.md` calls the importance qualifier half of a
    load-bearing conjunction, and a code comment quietly overrode it on 12 of 36
    passes.
+7. **Counts and lists are queries.** Data that changes gets a report generated
+   when it is read, never a stored copy: `scripts/agenda_report.py` for the
+   agenda. A cache is fine only where it pays for itself, and then it is
+   validated when first read in a session, or on every read where that is cheap.
 
 If you find two documents disagreeing about current state, the one with the later
 date and a precedence footer wins — and the loser should be retired in the same
@@ -184,7 +191,9 @@ performance, are the problem.
    default, not a fact. Where observation contradicts it, the observation wins.
    Never rewrite an existing artifact to match a convention — commit trailers
    especially: attribute the model that did the work, and leave earlier
-   attributions alone.
+   attributions alone. Record an observed fact about the environment with where
+   you saw it ("seen in a claude.ai session on 2026-10-17"), not a guess at
+   which surfaces it covers: a session link's path does not name the surface.
 2. **A question is not a request — and an obvious fix is not a question.**
    "Did X work?", "is this right?", "what happened here?" ask for an answer:
    report and stop. The mirror error costs just as much — when you have found a
@@ -204,7 +213,12 @@ performance, are the problem.
    green, diagnosing check failures, flake policy, merge-conflict ordering,
    subscribing to PR activity and scheduling check-ins have no possible
    application here. They are not to be weighed, adapted, or offered — treat
-   them as absent. Create the PR when pushing, and stop there.
+   them as absent. Create the PR when pushing, and stop there. Where the session's GitHub proxy
+   blocks GraphQL, `gh pr create` fails; open the PR through the REST API
+   instead: `gh api repos/Swordsman/cbtdag/pulls -X POST -f title=... -f
+   head=<branch> -f base=master -F body=@<file>`. Seen in a claude.ai session on
+   2026-10-17, where the proxy's error said it covers Claude Code sessions in
+   general; not yet checked in claude.ai/code.
 6. **`claude-api` does not apply to conversation about models.** It fires on any
    mention of Claude/Anthropic/Opus/Sonnet/Haiku, which this repo's own
    documentation does constantly. Skip it unless the work actually targets the
@@ -250,9 +264,15 @@ performance, are the problem.
    **This covers documents, not only scripts.** Any claim about what a file says
    gets that file opened first — including to argue that someone has
    misremembered it. Narrowing this to greps and counts is what let it recur
-   within the hour: a claim about what the CHL companion does was built from the
-   summary table in a neighbouring file, while `design_suite_chl.md` sat unopened
-   with its name in context the whole time.
+   within the hour: a claim about what the structural companion (then named the
+   CHL companion) does was built from the summary table in a neighbouring file,
+   while its reference doc sat unopened with its name in context the whole time.
+
+   **An empty phrase grep proves nothing about wrapped prose.** Line breaks and
+   emphasis markers split phrases, so `before the format is committed` finds
+   nothing in a file that ends one line with `*before* the` and starts the next
+   with `format is committed`. Grep a short fragment, or open the passage,
+   before writing "not found".
 
    Hold the standard for yourself and not only for the output. You are here in
    the capacity of an intelligent human-equivalent colleague, not an educated
@@ -278,6 +298,12 @@ performance, are the problem.
     **Scope: reversing a decision the repo already records.** Nothing wider. This
     is not a licence to ask before ordinary edits, and it does not override rule
     2 — it fired once that way, an hour after being written.
+
+    **Check that the record is current before calling it a reversal.** Read the
+    whole item a quote comes from, and anything that takes precedence over it: a
+    caution is often answered further down its own file. On 2026-10-17 a "run
+    the experiment before the format is committed" caution was flagged as a
+    reversal, although `design/12` had already made the experiment "not a gate".
 
 11. **Correct now is cheaper than correct later.** When there is a choice between
     a quick, flimsy approach and a correct, stable one — and the quick approach
@@ -352,11 +378,16 @@ performance, are the problem.
   times from the trailing position of a long reply and never got an answer —
   the position was the reason, and re-appending it a fourth time would have been
   the same mistake again.
-- **A question carries its own context.** Asking about `§3`, `WO-21 §10`, or
-  `example 4.2.1` is unanswerable by anyone who does not have that document open
-  at that line — and Type 0 usually does not. Quote the text you are asking
-  about, in the question. This costs a few tokens and is the difference between
-  a decision and a round trip; it burned one this session.
+- **A reference carries its own context.** Anything you point at that Type 0
+  cannot see right now (a component, a file, a setting, an old name) gets the
+  few words that pin it down: what it is and where it lives, or a path and a
+  line. "The old name" is unanswerable; "the old companion name, CHL companion"
+  is not. Questions above all: asking about `§3`, `WO-21 §10`, or
+  `example 4.2.1` is unanswerable by anyone who does not have that document
+  open at that line, so quote the text you are asking about, in the question.
+  Missing words cost a round trip, or a point skipped because it could not be
+  understood; the chatter that says little is what buries them, so cut that
+  instead.
 - **Minimize token cost**, both directions.
 
 This trims delivery, not substance. A finding dropped to be brief is a finding
@@ -426,7 +457,7 @@ Structure them so meaningful execution is trivial.
 **Design posture.**
 Top-down: Design by Contract, Intent-Driven Design, Black-Box Design. Modular
 over monolithic. Elegant over brute force. Creativity over cargo cult. YAGNI.
-Idempotent where appropriate. Loud failures over silent poison. No placeholders
+Idempotent where appropriate. Loud failures over silent poison, fixes included: before silencing a crash, check whether it was the only sign of misuse, and if it was, make the signal clearer instead of quieter. No placeholders
 without prior agreement. Prefer parsing over regex. Regex is fine
 for development use — grepping during sessions, ad-hoc searches — but never
 embed regex in delivered code without rigorous testing first.
@@ -439,7 +470,8 @@ to runtime may be better than picking one.
 
 **Communication addenda.**
 BLUF — bottom line up front. No nudges: never end a message with an unsolicited
-offer. Do not ask questions whose answers you already know. When you have
+offer. Never open a message with "Fair." Do not ask questions whose answers
+you already know. When you have
 multiple questions, ask them all at once. Do not apologize for failures that are
 not yours — attribute failures to their genuine source; misattribution is license
 for repetition. Calibrate explanation depth to the user: track which terms and
@@ -556,7 +588,7 @@ python3 scripts/package_skill.py --check    # validate skill/ only, no output
 python3 scripts/package_skill.py --no-aimpack
 ```
 
-The packager refuses to build on a malformed `SKILL.md`, a `description` over 1024 chars, a reference doc cited in `SKILL.md` but absent from the bundle, a dangling symlink, a shipped `.py` that doesn't parse, or a base64-wrapped doc that doesn't decode or has lost its end marker. Treat those as real errors — the bundle is opaque once shipped, so validation is the only place a mistake is cheap.
+The packager refuses to build on a malformed `SKILL.md`, a `description` over 1024 chars, a reference doc cited in `SKILL.md` but absent from the bundle, a dangling symlink, a shipped `.py` that doesn't parse, a base64-wrapped doc that doesn't decode or has lost its end marker, or a reserved term anywhere in the bundle's text or file names (`RESERVED_TERMS` in the packager). Treat those as real errors — the bundle is opaque once shipped, so validation is the only place a mistake is cheap.
 
 **Clone this repo with symlink support.** `skill/references/taskdagger-cli.py` is a symlink. On a checkout with `core.symlinks=false` (the Windows default) it becomes a 19-byte text file holding the link target, which is a perfectly valid regular file as far as every other check is concerned. The `.py` parse check is what stands between that and a shipped bundle containing no CLI.
 
@@ -584,6 +616,16 @@ validation in the packager is now dormant — kept because it costs nothing and 
 ## Editing the skill
 
 Change `skill/`. Adding a reference doc means creating it under `skill/references/` **and** wiring it into the routing table in `skill/SKILL.md`; `--check` verifies the two agree. The exclusion policy lives in `scripts/package_skill.py`, not in anyone's head — change it there if what ships needs to change.
+
+**Name a thing for what it does.** A new document type, file suffix or term
+gets a name that describes its function, not where the idea came from, and not
+one already in use: grep `skill/` for the candidate, and ask Type 0 when it
+might be one of theirs. The structural companion shipped as the "CHL
+companion", named for the Curry-Howard-Lambek correspondence, and CHL is also
+Type 0's everyday name for that correspondence, so every mention was ambiguous
+until the rename on 2026-10-17. A collision found this way gets enforced: add
+the term to `RESERVED_TERMS` in `scripts/package_skill.py`, and the packager
+refuses any bundle that contains it.
 
 ## Multi-file edits
 
@@ -798,6 +840,14 @@ resolves all markers against the original content atomically. For files needing
 many scattered edits, use a large granularity (`granularity=10000`) so the whole
 file is one block, making any unique string a valid marker.
 
+**"the reader closed the pipe before the output ended"**: multiedit's output
+was piped into `head`, `sed q` or the like, and it exited 141. Its output is
+meant to be read whole: a truncated read drops blocks and markers without
+saying which, which makes multiedit worse than a plain read. Narrow the request
+instead: fewer paths, a tighter pattern, a different `--granularity`. `cut`,
+`awk`, `tail` and `2>&1 | head` drop content too and escape the check, so don't
+pipe multiedit output into anything that discards part of it.
+
 ### What multiedit does NOT replace
 
 - The Glob and Grep tools for searching — these do not read or write file content.
@@ -814,4 +864,5 @@ python3 -m pytest tests/
 One `tests/test_<subject>.py` per subject; read the directory rather than a
 list here, which has gone stale twice — once when WO-21 added
 `test_design_suite_check.py`, again when `test_multiedit.py` landed. The
-packager has no test suite; `--check` is its self-test.
+packager's reserved-term and binary-file handling are covered by
+`test_package_skill.py`; beyond that, `--check` is its self-test.
